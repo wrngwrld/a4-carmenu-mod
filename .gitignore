@@ -1,0 +1,7 @@
+# Audi firmware files: never commit (rebuild with ./make_files.sh)
+*.kzb
+*.img
+*.7z
+.DS_Store
+# made by MIB Updater / zip by hand
+*.zip

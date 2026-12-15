@@ -1,0 +1,28 @@
+# Rescue card: MMI stuck on the Audi logo after the car menu install
+
+Use this only if the MMI no longer starts (logo over and over, Green Engineering Menu unreachable).
+It puts Audi's original `CARMENU_AU492.kzb` back through the MMI's software-update mode, which runs
+even when the normal MMI does not. Based on the CarPlay mod's rescue card (confirmed on a car, issue #24).
+It touches nothing else (the CarPlay mod stays installed).
+
+## Prepare (now, before installing anything)
+
+1. A FAT32 SD card with **M.I.B. 3.7.1** on it as usual
+   (https://github.com/Mr-MIBonk/M.I.B._More-Incredible-Bash/releases/tag/V3.7.1).
+2. Copy this folder's contents over the card root, replacing existing files:
+   - `Swdlautorun.txt` -> card root (empty file; it switches on SWDL autorun)
+   - `Launcher/stuff.sh` -> replaces M.I.B.'s `Launcher/stuff.sh` (M.I.B. 3.7.1's own script with one
+     block added at the start)
+   - `a4carmenu/CARMENU_AU492.orig.kzb` -> `a4carmenu/` in the card root
+3. Keep this card separate from your normal M.I.B. card, labelled.
+
+## Use
+
+1. Battery off.
+2. Insert the rescue card.
+3. Battery on.
+4. Ignition on, or start the engine.
+5. Wait. The screen may go logo -> black -> logo a few times; a hard reset with the button combination
+   may be needed.
+6. The red SWDL menu appears. Press **Continue**, then **Cancel**, and remove the card.
+7. The MMI starts normally, with the original car menu model.
