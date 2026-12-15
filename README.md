@@ -14,7 +14,7 @@ from the firmware archive (see *Setup*). Keep the folder and the repo private.
 | `rescue_card/` | SWDL rescue card for an MMI that no longer starts (see its README) |
 | `files/` | `dir_AU492.json` (file directory, input for the build), `SHA256SUMS`; the `.kzb` files after setup |
 | `make_files.sh` | rebuilds all `.kzb` files from the firmware archive and checks them |
-| `tools/` | `qnx6_extract.py`, `build_au492_mod.py`, `render_car.py` |
+| `tools/` | `qnx6_extract.py`, `build_au492_mod.py`, `render_car.py` (preview), `rim_sheet.py` (rims of all car menu files) |
 | `tests/` | host tests: `test_custom_sh.sh [/bin/ksh]`, `test_rescue_block.sh` |
 
 Changes: paint, window trim/roof rails/grille frame ("B9_Alu") black, plastic darker, rear lights
@@ -39,6 +39,23 @@ with `tools/build_au492_mod.py`, checks both against `files/SHA256SUMS` and copi
 To change the look, edit the values in `tools/build_au492_mod.py`, run
 `python3 tools/build_au492_mod.py files/dir_AU492.json files/CARMENU_AU492.orig.kzb files/CARMENU_AU492.mod.kzb`
 and update the modified file's SHA-256 in `files/SHA256SUMS` and `sd_package/mod/custom.sh` (`MOD_SHA`).
+
+## Preview
+
+```sh
+python3 tools/render_car.py files/dir_AU492.json OBJ_DIR files/CARMENU_AU492.orig.kzb files/CARMENU_AU492.mod.kzb preview.png
+```
+
+Renders stock and modified side by side (3/4 front, side, 3/4 rear) from the files themselves: material
+values, textures, reflection maps, the car menu's lights and the ride height come from each `.kzb`; the
+shading is a per-pixel port of the MMI's own shaders stored in the file. Not the MMI pixel for pixel (own
+camera angles; cubemap face layout and glass blending inferred). `SS=3` for smoother edges (default 2).
+Needs numpy and Pillow. `OBJ_DIR`: the meshes as OBJ, made with `kzb_extract.py` from Toprr's repo (linked
+below) on `CARMENU_AU492.kzb`.
+
+`tools/rim_sheet.py` renders the rim of every car menu file in the firmware (scratch paths inside;
+it was a one-off check). Result: only the A4 files share our rim; the A5 rim fits our wheel mesh, the
+Q-model rims are bigger. Decision: keep the stock rims (low risk).
 
 ## Tests
 
