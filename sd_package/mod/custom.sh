@@ -58,6 +58,8 @@ if [ -z "$mp" ]; then
 fi
 [ -n "$mp" ] || fail "micropython from M.I.B. not found on the card"
 sha() { "$mp" "$PKG/sha256.py" "$1" 2>/dev/null; }
+# Flush to disk if the unit has sync (the RCC has none, the MMX is not confirmed): never a reason to stop.
+flush() { ${A4_SYNC:-sync} 2>/dev/null; return 0; }      # A4_SYNC: host tests only
 
 [ -f "$TARGET" ] || fail "$TARGET not found (wrong firmware?)"
 now=$(sha "$TARGET")
@@ -72,7 +74,7 @@ say "unit file: $state"
 BK=$CARD/a4carmenu_backup
 if [ "$state" = original ] && [ "$(sha "$BK/CARMENU_AU492.kzb")" != "$ORIG_SHA" ]; then
     mkdir -p "$BK" || fail "cannot create $BK"
-    cp "$TARGET" "$BK/CARMENU_AU492.kzb" && sync
+    cp "$TARGET" "$BK/CARMENU_AU492.kzb"; flush
     [ "$(sha "$BK/CARMENU_AU492.kzb")" = "$ORIG_SHA" ] || fail "backup to $BK did not verify"
     say "original saved to $BK/CARMENU_AU492.kzb"
 fi
@@ -87,18 +89,41 @@ else
 fi
 [ "$(sha "$SRC")" = "$WANT" ] || fail "$SRC on the card is damaged or missing (copy the package again)"
 
-# Write to a temporary name next to the target, check it, then swap it in.
-mount -uw /mnt/app 2>/dev/null || true
+# put FILE SHA: write FILE to a temporary name next to the target, check it, then swap it in.
+# Returns non-zero (with a message in ERR) if anything fails; the target is only touched by the final mv.
 TMP=$TARGET.a4new
-rm -f "$TMP"
-cp -p "$TARGET" "$TMP" || fail "cannot write next to $TARGET"      # keeps owner and mode
-set -- $(ls -l "$TARGET"); tmode=$1
-chmod u+w "$TMP" 2>/dev/null
-cat "$SRC" > "$TMP" && sync || { rm -f "$TMP"; fail "copy to $TMP failed"; }
-case $tmode in ??w*) ;; *) chmod u-w "$TMP" 2>/dev/null ;; esac
-[ "$(sha "$TMP")" = "$WANT" ] || { rm -f "$TMP"; fail "written file did not verify"; }
-mv -f "$TMP" "$TARGET" && sync || { rm -f "$TMP"; fail "could not replace $TARGET"; }
-[ "$(sha "$TARGET")" = "$WANT" ] || fail "$TARGET did not verify after the swap: run restore"
+put() {
+    rm -f "$TMP"
+    cp -p "$TARGET" "$TMP" || { rm -f "$TMP"; ERR="cannot write next to $TARGET"; return 1; }   # keeps owner and mode
+    tmode=$(set -- $(ls -l "$TARGET"); echo "$1")
+    chmod u+w "$TMP" 2>/dev/null
+    cat "$1" > "$TMP" || { rm -f "$TMP"; ERR="copy to $TMP failed"; return 1; }
+    flush
+    case $tmode in ??w*) ;; *) chmod u-w "$TMP" 2>/dev/null ;; esac
+    [ "$(sha "$TMP")" = "$2" ] || { rm -f "$TMP"; ERR="written file did not verify"; return 1; }
+    mv -f "$TMP" "$TARGET" || { rm -f "$TMP"; ERR="could not replace $TARGET"; return 1; }
+    flush
+    [ "$(sha "$TARGET")" = "$2" ] || { ERR="$TARGET did not verify after the swap"; return 2; }
+    return 0
+}
+
+mount -uw /mnt/app 2>/dev/null || true
+put "$SRC" "$WANT"
+case $? in
+    0) ;;
+    1) fail "$ERR" ;;
+    *)  # the swap happened but the result is wrong: put the original back straight away
+        say "$ERR: putting the original back"
+        RS=$PKG/CARMENU_AU492.orig.kzb
+        [ "$(sha "$RS")" = "$ORIG_SHA" ] || RS=$BK/CARMENU_AU492.kzb
+        if put "$RS" "$ORIG_SHA"; then
+            say "FAILED: install did not verify; the original is back in place."
+        else
+            say "FAILED: install did not verify and putting the original back failed too ($ERR)."
+            say "Do not restart the MMI: run the script again with MODE restore, or use the rescue card."
+        fi
+        exit 1 ;;
+esac
 
 if [ "$MODE" = install ]; then
     say "DONE: modified car menu model installed."

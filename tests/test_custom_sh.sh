@@ -51,6 +51,27 @@ chmod u+w "$UNIT"; cp "$ORIG" "$UNIT"
 # no MODE: refuse
 check "bad MODE rc" "$(run nonsense)" 1
 check "unit untouched (MODE)" "$(sh256 "$UNIT")" "$OSHA"
+# no sync on the unit (command not found): install still works
+check "install without sync rc" "$(echo install > "$T/card/mod/a4carmenu/MODE"; A4_SYNC="$T/no-such-sync" "$SHELL_UNDER_TEST" "$T/card/mod/command.sh" >/dev/null 2>&1; echo $?)" 0
+check "installed without sync" "$(sh256 "$UNIT")" "$MSHA"
+run restore >/dev/null
+
+# the swap happens but the target does not verify afterwards: the original must be put back automatically
+cat > "$T/liar" <<LIAR
+#!/bin/sh
+# python3 stand-in: the 2nd hash of the unit file is reported wrong
+if [ "\$2" = "$UNIT" ]; then
+    n=\$(cat "$T/liar.n" 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > "$T/liar.n"
+    [ \$n = 2 ] && { echo 0000; exit 0; }
+fi
+exec $(command -v python3) "\$@"
+LIAR
+chmod +x "$T/liar"; rm -f "$T/liar.n"
+check "bad swap rc" "$(echo install > "$T/card/mod/a4carmenu/MODE"; A4_MP="$T/liar" "$SHELL_UNDER_TEST" "$T/card/mod/command.sh" >/dev/null 2>&1; echo $?)" 1
+check "bad swap rolled back" "$(sh256 "$UNIT")" "$OSHA"
+check "bad swap: no temp left" "$(ls "$T/unit" | wc -l | tr -d ' ')" 1
+grep -q "the original is back in place" "$T/card/a4carmenu_log.txt" && pass=$((pass+1)) || { failn=$((failn+1)); echo "FAIL: rollback log"; }
+
 grep -q "DONE: modified car menu model installed." "$T/card/a4carmenu_log.txt" && pass=$((pass+1)) || { failn=$((failn+1)); echo "FAIL: log"; }
 
 echo "$SHELL_UNDER_TEST: $pass passed, $failn failed"
