@@ -1,10 +1,23 @@
-# A4 Avant (B9) car menu: lowered, black paint and trim
+# A4 Avant (B9) on the MMI screens: lowered, black paint and trim
 
 Personal mod of the MMI car menu model, **only** for `MHI2Q_ER_AUG22_P5092` (MU1329), A4 Avant (AU492).
 The `.kzb` files are Audi's, so they are **not in git** (`.gitignore`). After cloning, rebuild them
 from the firmware archive (see *Setup*). Keep the folder and the repo private.
 
 ![preview](preview.png)
+
+(`preview.png` shows the first version of the 3D model. `render_car.py` reflects along the camera view, the
+MMI shader along the position of the car, so the preview was darker and glossier than the real screen.)
+
+| Screen | File | What |
+|---|---|---|
+| Car menu, Audi drive select | `CARMENU_AU492.kzb` | 3D model |
+| Main menu | `MAINWIZARD_AU492.kzb` | picture, also lowered |
+| Navigation compass | `MEKKA_COMPASS_AU492.kzb` | picture |
+| Parking aid | `OPS_AU492.kzb` | 3 pictures from above (the tiny cars in the parking icons stay silver) |
+| Trailer assist | `ARA_AU492.kzb` | picture |
+
+The virtual cockpit is a separate unit with its own firmware; nothing here changes it.
 
 ## What's here
 
@@ -14,31 +27,31 @@ from the firmware archive (see *Setup*). Keep the folder and the repo private.
 | `rescue_card/` | SWDL rescue card for an MMI that no longer starts (see its README) |
 | `files/` | `dir_AU492.json` (file directory, input for the build), `SHA256SUMS`; the `.kzb` files after setup |
 | `make_files.sh` | rebuilds all `.kzb` files from the firmware archive and checks them |
-| `tools/` | `qnx6_extract.py`, `build_au492_mod.py`, `render_car.py` (preview), `rim_sheet.py` (rims of all car menu files) |
+| `tools/` | `qnx6_extract.py`, `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `render_car.py` (preview), `rim_sheet.py` (rims of all car menu files) |
 | `tests/` | host tests: `test_custom_sh.sh [/bin/ksh]`, `test_rescue_block.sh` |
 
-Changes: paint, window trim/roof rails/grille frame ("B9_Alu") black, plastic darker, rear lights
-smoked, body + glass + interior about 9 cm lower (LHD and RHD Avant). Rims, wheels and the floor
-reflection unchanged. 145 bytes in 23 values; size, directory and all meshes identical.
+3D model: paint, window trim/roof rails/grille frame ("B9_Alu") black, plastic darker, rear lights smoked,
+glass more opaque, body + glass + interior about 9 cm lower (LHD and RHD). Rims, wheels and the floor
+reflection unchanged. Pictures: same size, colour type and byte length as Audi's (padded with an ignorable
+PNG chunk). File sizes and directories are identical in all files.
 
-SHA-256: original `9f218ed7…be91f`, modified `b5548581…6414f` (full values in `sd_package/mod/custom.sh`).
+SHA-256 of all files: `files/SHA256SUMS` and `sd_package/mod/custom.sh`.
 
 ## Setup (after cloning)
 
-Needs `python3` and `7zz` (`brew install sevenzip`), plus the firmware archive
+Needs `python3` with numpy and Pillow 11.3.0, and `7zz` (`brew install sevenzip`), plus the firmware archive
 `MHI2Q_ER_AUG22_P5092_MU1329 (A4-A5-Q5-Q7).7z`.
 
 ```sh
 ./make_files.sh "/path/to/MHI2Q_ER_AUG22_P5092_MU1329 (A4-A5-Q5-Q7).7z"
 ```
 
-It extracts `app.img` from the archive, takes `CARMENU_AU492.kzb` out of it, builds the modified file
-with `tools/build_au492_mod.py`, checks both against `files/SHA256SUMS` and copies them into
-`sd_package/` and `rescue_card/`.
+It extracts `app.img` from the archive, takes the five `.kzb` files out of it, builds the modified ones,
+checks them against `files/SHA256SUMS` and copies them into `sd_package/` and `rescue_card/`.
 
-To change the look, edit the values in `tools/build_au492_mod.py`, run
-`python3 tools/build_au492_mod.py files/dir_AU492.json files/CARMENU_AU492.orig.kzb files/CARMENU_AU492.mod.kzb`
-and update the modified file's SHA-256 in `files/SHA256SUMS` and `sd_package/mod/custom.sh` (`MOD_SHA`).
+To change the look, edit `tools/build_au492_mod.py` or `tools/build_images_mod.py`, rebuild, and update the
+SHA-256 in `files/SHA256SUMS` and `sd_package/mod/custom.sh` (`MSHA`; add the previous value to `OLD`, or
+the script refuses to update a car that has it).
 
 ## Preview
 
@@ -68,7 +81,8 @@ Both need the `.kzb` files (run setup first).
 
 ## Install
 
-Before anything else: prepare the rescue card (`rescue_card/README.md`).
+Before anything else: prepare the rescue card (`rescue_card/README.md`). A card made before the main menu was
+included restores only the car menu file: copy `rescue_card/` onto it again.
 
 1. Put `sd_package/mod/` on the M.I.B. SD card: in MIB Updater pick `sd_package` as the source (it
    shows as *Car menu* with a mode switch), or copy it in Finder, replacing `custom.sh` and `command.sh`.
@@ -78,15 +92,15 @@ Before anything else: prepare the rescue card (`rescue_card/README.md`).
    (MIB Updater: the mode switch. By hand: edit the file in TextEdit, plain text, one word.)
 3. Engine running or a charger on. Phone unplugged.
    Green Engineering Menu -> m.i.b. -> Advanced Settings -> **Run Custom Script**.
-   Expected: `unit file: original`, `original saved to …/a4carmenu_backup/…`, `DONE: original car menu model in place.`
-4. Set `MODE` to `install`, run it again. Expected: `DONE: modified car menu model installed.`
+   Expected: `original saved: …` for each new file, then `DONE: original car in place on all screens.`
+4. Set `MODE` to `install`, run it again. Expected: `DONE: modified car installed on all screens.`
 5. Restart the MMI, open the car menu.
 
-Every run appends to `a4carmenu_log.txt` on the card; the unit's own original is kept in
+Every run appends to `a4carmenu_log.txt` on the card; the unit's own originals are kept in
 `a4carmenu_backup/` on the card.
 
-The script refuses (and changes nothing) if the file on the MMI is neither the original nor the
-modified one, or if a file on the card is damaged.
+The script refuses (and changes nothing) if any file on the MMI is neither the original nor one of
+our modified ones, or if a file on the card is damaged.
 
 ## Undo
 

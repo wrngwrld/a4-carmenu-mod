@@ -13,22 +13,25 @@ echo -ne "[stuffScript] Cool stuff found and executing...\n" | $TEE -i -a $LOG
 export GEM=1
 export SWDLAUTORUN=1 # allows Swdlautorun.txt in root of SD during SWDL process
 
-# A4 Avant car menu rescue: put Audi's original CARMENU_AU492.kzb back so the HMI boots.
-# Only a file of exactly the original's size is copied; written under a temporary name first.
+# A4 Avant car menu rescue: put Audi's original *_AU492.kzb files back so the HMI boots.
+# Only files of exactly the original's size are copied; written under a temporary name first.
 # Direct over /net/mmx first, then on the MMX itself; errors ignored (the MMX may keep rebooting).
-echo -ne "\n--- A4 car menu rescue: restoring original CARMENU_AU492.kzb --\n" | $TEE -i -a $LOG
-A4K=/mnt/app/eso/hmi/lsd/kzbs/HMISystemEvoHigh/CARMENU_AU492.kzb
-A4SIZE=6339462
+echo -ne "\n--- A4 car menu rescue: restoring the original car files --\n" | $TEE -i -a $LOG
+A4D=/mnt/app/eso/hmi/lsd/kzbs/HMISystemEvoHigh
+A4LIST="MAINWIZARD_AU492:1539571 CARMENU_AU492:6339462 MEKKA_COMPASS_AU492:125906 OPS_AU492:732139 ARA_AU492:1077474"
 mount -uw /net/mmx/mnt/app 2>/dev/null
-for c in ${2} /net/mmx/fs/sda0 /net/mmx/fs/sdb0; do
-    A4S=$c/a4carmenu/CARMENU_AU492.orig.kzb
-    [ -f "$A4S" ] || continue
-    A4SZ=$(set -- $(ls -l "$A4S"); echo "$5"); [ "$A4SZ" = "$A4SIZE" ] || continue   # subshell: keeps ${2}
-    cp "$A4S" /net/mmx$A4K.a4new 2>/dev/null && mv -f /net/mmx$A4K.a4new /net/mmx$A4K 2>/dev/null && break
+for f in $A4LIST; do
+    A4N=${f%%:*}; A4SIZE=${f##*:}; A4K=$A4D/$A4N.kzb
+    for c in ${2} /net/mmx/fs/sda0 /net/mmx/fs/sdb0; do
+        A4S=$c/a4carmenu/$A4N.orig.kzb
+        [ -f "$A4S" ] || continue
+        A4SZ=$(set -- $(ls -l "$A4S"); echo "$5"); [ "$A4SZ" = "$A4SIZE" ] || continue   # subshell: keeps ${2}
+        cp "$A4S" /net/mmx$A4K.a4new 2>/dev/null && mv -f /net/mmx$A4K.a4new /net/mmx$A4K 2>/dev/null && break
+    done
 done
-on -f mmx /bin/sh -c "mount -uw /mnt/app; for c in /fs/sda0 /fs/sdb0; do S=\$c/a4carmenu/CARMENU_AU492.orig.kzb; [ -f \$S ] || continue; set -- \$(ls -l \$S); [ \"\$5\" = $A4SIZE ] || continue; cp \$S $A4K.a4new && mv -f $A4K.a4new $A4K && break; done; sync" 2>/dev/null
+on -f mmx /bin/sh -c "mount -uw /mnt/app; for f in $A4LIST; do N=\${f%%:*}; Z=\${f##*:}; K=$A4D/\$N.kzb; for c in /fs/sda0 /fs/sdb0; do S=\$c/a4carmenu/\$N.orig.kzb; [ -f \$S ] || continue; set -- \$(ls -l \$S); [ \"\$5\" = \$Z ] || continue; cp \$S \$K.a4new && mv -f \$K.a4new \$K && break; done; done; sync" 2>/dev/null
 sync 2>/dev/null
-ls -l /net/mmx$A4K* 2>&1 | $TEE -i -a $LOG
+ls -l /net/mmx$A4D/*_AU492.kzb* 2>&1 | $TEE -i -a $LOG
 
 echo -ne "\n--- Load PNG to display during finalscript --\n" | $TEE -i -a $LOG
 ${2}/apps/showimage -load 0 ${2}/mod/images/showimage/ finalscript.png SWDL

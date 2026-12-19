@@ -14,18 +14,20 @@ LOWER = 0.136          # mesh units (~0.66 m per unit) = about 9 cm
 
 # property ids in this file (car_cubeMapShader materials)
 DIFFUSE, AMBIENT, CUBEMAP, SPECULAR, SPEC_EXP = 0x728, 0x20, 0x72F, 0x733, 0x734
+GLASS_OPACITY = 0x729     # GlassShader BlendIntensity
 # node transform: 0x6B2 = [?, sx, sy, sz, rx, ry, rz, tx, ty, tz]; 0x6BB = translation y field
 SRT, TRANS_Y = 0x6B2, 0x6BB
 
 MATERIALS = {
     # material: {property: rgb or float}
     'B9_CarPaintMaterial': {DIFFUSE: (0.02, 0.02, 0.024), AMBIENT: (0.012, 0.012, 0.014),
-                            CUBEMAP: (0.75, 0.75, 0.75)},
+                            CUBEMAP: (0.32, 0.32, 0.34), SPECULAR: (0.6, 0.6, 0.62)},   # 0.75 looked grey in the car
     'B9_Alu': {DIFFUSE: (0.025, 0.025, 0.028), AMBIENT: (0.01, 0.01, 0.01),
-               SPECULAR: (0.6, 0.6, 0.6), SPEC_EXP: 30.0, CUBEMAP: (0.5, 0.5, 0.5)},
+               SPECULAR: (0.2, 0.2, 0.2), SPEC_EXP: 30.0, CUBEMAP: (0.18, 0.18, 0.18)},
     'B9_Plastic': {DIFFUSE: (0.06, 0.06, 0.065)},
     'B9_Plastic_darker': {DIFFUSE: (0.03, 0.03, 0.034)},
     'B9_RearLights': {DIFFUSE: (0.6, 0.6, 0.6)},
+    'GlassShader/Glass_New': {GLASS_OPACITY: 0.82},      # stock 0.6: the interior shone through
 }
 LOWERED_NODES = [
     '/Prefabs/AU492/b9/Au492/Exterior', '/Prefabs/AU492/b9/Au492/Glas',
@@ -71,7 +73,7 @@ def main():
         changes.append((off, len(values) * 4, what, old, list(values)))
 
     for mat, props in MATERIALS.items():
-        s, e = entry('/Materials/car_cubeMapShader/' + mat)
+        s, e = entry('/Materials/' + (mat if '/' in mat else 'car_cubeMapShader/' + mat))
         for pid, val in props.items():
             off, n = find_record(buf, s, e, pid)
             vals = [val] if isinstance(val, float) else list(val)

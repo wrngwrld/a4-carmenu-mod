@@ -1,34 +1,41 @@
 #!/bin/ksh
-# Host test of the rescue block in rescue_card/Launcher/stuff.sh: /net/mmx is a temp dir,
-# `on` and `mount` are stubs, ${2} is the card.
+# Host test of the rescue block in rescue_card/Launcher/stuff.sh: /net/mmx is a temp dir, `mount` is a stub,
+# ${2} is the card. Both ways are tested: directly over /net/mmx, and on the MMX itself (`on -f mmx`).
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-OSHA=9f218ed70c5608857b677989610db9e411e436a54948cbcba6bf65e8e34be91f
-K=$T/mmx/mnt/app/eso/hmi/lsd/kzbs/HMISystemEvoHigh/CARMENU_AU492.kzb
-mkdir -p "${K%/*}" "$T/card"; cp -R "$ROOT/rescue_card/a4carmenu" "$T/card/"
+NAMES="MAINWIZARD_AU492 CARMENU_AU492 MEKKA_COMPASS_AU492 OPS_AU492 ARA_AU492"
+K=$T/mmx/mnt/app/eso/hmi/lsd/kzbs/HMISystemEvoHigh
+mkdir -p "$K" "$T/card" "$T/mmx/fs"; cp -R "$ROOT/rescue_card/a4carmenu" "$T/card/"
 blk=$(sed -n '/^# A4 Avant car menu rescue/,/^ls -l \/net\/mmx/p' "$ROOT/rescue_card/Launcher/stuff.sh" | sed "s#/net/mmx#$T/mmx#g")
 pass=0; failn=0
 check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else failn=$((failn+1)); echo "FAIL: $1 (got $2, want $3)"; fi; }
+# run CARD: the launcher passes CARD as ${2}; `on -f mmx /bin/sh -c CMD` runs CMD inside the fake MMX
 run() {
     cat > "$T/run.sh" <<SH
 mount() { :; }
-on() { :; }
+on() { c=\$(echo "\$5" | sed "s#mount -uw /mnt/app;##; s#/mnt/app/eso#$T/mmx/mnt/app/eso#g; s#/fs/sd#$T/mmx/fs/sd#g"); /bin/sh -c "\$c"; }
 TEE=tee LOG=$T/log
-set -- launcher "$T/card"
+set -- launcher "$1"
 $blk
 echo "after: \${2}"
 SH
-    ksh "$T/run.sh"
+    ksh "$T/run.sh" 2>&1
 }
-printf 'broken modified file' > "$K"
-out=$(run)
-check "restored" "$(shasum -a 256 "$K" | cut -d' ' -f1)" "$OSHA"
+break_all() { for n in $NAMES; do printf broken > "$K/$n.kzb"; done; }
+good() { for n in $NAMES; do cmp -s "$K/$n.kzb" "$ROOT/files/$n.orig.kzb" || { echo "no: $n"; return; }; done; echo yes; }
+
+break_all; out=$(run "$T/card")
+check "restored directly" "$(good)" yes
 check "\${2} kept" "$(echo "$out" | grep '^after:')" "after: $T/card"
-check "no temp left" "$(ls "${K%/*}" | wc -l | tr -d ' ')" 1
-printf 'x' >> "$T/card/a4carmenu/CARMENU_AU492.orig.kzb"
-printf 'broken' > "$K"
-run >/dev/null
-check "wrong-size source skipped" "$(cat "$K")" "broken"
+check "no temp left" "$(ls "$K" | wc -l | tr -d ' ')" 5
+# only the MMX-side copy can find the card
+blk0=$blk; blk=$(echo "$blk" | sed "s#for c in \${2} .*; do\$#for c in /nowhere; do#")
+mv "$T/card" "$T/mmx/fs/sda0"; break_all; run /nowhere >/dev/null
+check "restored on the MMX" "$(good)" yes
+blk=$blk0; mv "$T/mmx/fs/sda0" "$T/card"
+printf x >> "$T/card/a4carmenu/CARMENU_AU492.orig.kzb"; break_all; run "$T/card" >/dev/null
+check "wrong-size source skipped" "$(cat "$K/CARMENU_AU492.kzb")" broken
+cmp -s "$K/MAINWIZARD_AU492.kzb" "$ROOT/files/MAINWIZARD_AU492.orig.kzb"; check "others still restored" $? 0
 echo "rescue block: $pass passed, $failn failed"
 [ $failn = 0 ]
