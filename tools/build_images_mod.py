@@ -18,7 +18,7 @@ import zlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-LOWER_PX = 5                     # main menu picture, about 8 cm at this scale
+LOWER_PX = 9                     # main menu picture: wheel arches right at the rims (11 cuts into them)
 # main menu picture, coordinates at 4x
 REAR_WHEEL = [(46, 360), (60, 325), (90, 304), (120, 310), (150, 345), (170, 390), (185, 430), (205, 455),
               (228, 468), (230, 520), (180, 545), (110, 550), (40, 530), (20, 440)]
@@ -50,8 +50,14 @@ def black(rgb, kind):
     """grey paint -> gloss black: crush the midtones, keep the highlights; red lamps only smoked"""
     v = rgb.max(-1, keepdims=True)
     sat = (v - rgb.min(-1, keepdims=True)) / np.maximum(v, 1e-3)
-    gain, gamma = {'main': (0.62, 3.0), 'rear': (0.75, 2.4), 'top': (0.42, 3.0), 'ara': (0.75, 2.2)}[kind]
+    gain, gamma = {'main': (0.20, 4.0), 'rear': (0.75, 2.4), 'top': (0.42, 3.0), 'ara': (0.75, 2.2)}[kind]
     paint = gain * v ** gamma * np.array([0.97, 0.98, 1.03], np.float32) + 0.16 * np.minimum(v, 0.25)
+    if kind == 'main':           # the big picture: extra gloss, i.e. darker base, lit highlights, crisp edges
+        soft = Image.fromarray((v[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5))
+        soft = np.asarray(soft, np.float32)[..., None] / 255
+        t = np.clip((v - 0.62) / 0.30, 0, 1)
+        shine = 0.27 * t * t * (3 - 2 * t) + 0.4 * np.clip(v - soft - 0.02, 0, 1)
+        paint = (gain * v ** gamma + shine) * np.array([0.97, 0.985, 1.03], np.float32) + 0.06 * np.minimum(v, 0.25)
     red = np.clip((sat - 0.25) / 0.25, 0, 1) * (rgb[..., :1] >= v - 1e-6)
     return paint * (1 - red) + 0.75 * rgb * red
 
