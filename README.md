@@ -6,8 +6,8 @@ from the firmware archive (see *Setup*). Keep the folder and the repo private.
 
 ![preview](preview.png)
 
-(`preview.png` shows the first version of the 3D model. `render_car.py` reflects along the camera view, the
-MMI shader along the position of the car, so the preview was darker and glossier than the real screen.)
+(Main menu: the pictures themselves. The other two are drawn from the 3D model, not photos: the light lines
+sit a little differently on the real screen, see *Preview*.)
 
 | Screen | File | What |
 |---|---|---|
@@ -27,7 +27,7 @@ The virtual cockpit is a separate unit with its own firmware; nothing here chang
 | `rescue_card/` | SWDL rescue card for an MMI that no longer starts (see its README) |
 | `files/` | `dir_AU492.json` (file directory, input for the build), `SHA256SUMS`; the `.kzb` files after setup |
 | `make_files.sh` | rebuilds all `.kzb` files from the firmware archive and checks them |
-| `tools/` | `qnx6_extract.py`, `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `render_car.py` (preview), `rim_sheet.py` (rims of all car menu files) |
+| `tools/` | `qnx6_extract.py`, `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `render_screens.py` and `render_car.py` (preview), `rim_sheet.py` (rims of all car menu files) |
 | `tests/` | host tests: `test_custom_sh.sh [/bin/ksh]`, `test_rescue_block.sh` |
 
 3D model: the headlights are painted in the same texture and share the paint's material, so the material
@@ -58,13 +58,14 @@ the script refuses to update a car that has it).
 ## Preview
 
 ```sh
-python3 tools/render_car.py files/dir_AU492.json OBJ_DIR files/CARMENU_AU492.orig.kzb files/CARMENU_AU492.mod.kzb preview.png
+python3 tools/render_screens.py OBJ_DIR preview.png
 ```
 
-Renders stock and modified side by side (3/4 front, side, 3/4 rear) from the files themselves: material
-values, textures, reflection maps, the car menu's lights and the ride height come from each `.kzb`; the
-shading is a per-pixel port of the MMI's own shaders stored in the file. Not the MMI pixel for pixel (own
-camera angles; cubemap face layout and glass blending inferred). `SS=3` for smoother edges (default 2).
+Stock and modified side by side: the main menu pictures, and the 3D model with the cameras, lights and car
+position of the drive select and car menu scenes. Material values, textures and reflection maps come from each
+`.kzb`; the shading (`tools/render_car.py`) is a per-pixel port of the MMI's own shaders. Not the MMI pixel for
+pixel: the MMI moves the point the reflections are calculated from while running (`ReflectionAdjustment`), here it
+is the camera; cubemap face layout and glass blending are inferred.
 Needs numpy and Pillow. `OBJ_DIR`: the meshes as OBJ, made with `kzb_extract.py` from Toprr's repo (linked
 below) on `CARMENU_AU492.kzb`.
 
