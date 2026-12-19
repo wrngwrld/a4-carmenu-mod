@@ -30,8 +30,10 @@ The virtual cockpit is a separate unit with its own firmware; nothing here chang
 | `tools/` | `qnx6_extract.py`, `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `render_car.py` (preview), `rim_sheet.py` (rims of all car menu files) |
 | `tests/` | host tests: `test_custom_sh.sh [/bin/ksh]`, `test_rescue_block.sh` |
 
-3D model: paint, window trim/roof rails/grille frame ("B9_Alu") black, plastic darker, rear lights smoked,
-glass more opaque, body + glass + interior about 9 cm lower (LHD and RHD). Rims, wheels and the floor
+3D model: the headlights are painted in the same texture and share the paint's material, so the material
+stays bright and the body, grille frame and roof rails are made black in the texture (`AU492_Atlas_BW.png`). Gloss: studio
+reflection images with steep edges. Rear lights brighter, grey haze on the glass removed, glass more opaque,
+body + glass + interior about 9 cm lower (LHD and RHD). Rims, wheels and the floor
 reflection unchanged. Pictures: same size, colour type and byte length as Audi's (padded with an ignorable
 PNG chunk). File sizes and directories are identical in all files.
 

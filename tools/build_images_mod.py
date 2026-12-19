@@ -47,19 +47,22 @@ def poly(size, polys, scale=1 / 4, blur=0.6):
 
 
 def black(rgb, kind):
-    """grey paint -> gloss black: crush the midtones, keep the highlights; red lamps only smoked"""
+    """grey paint -> gloss black: crush the midtones, keep the highlights; red lamps stay red"""
     v = rgb.max(-1, keepdims=True)
     sat = (v - rgb.min(-1, keepdims=True)) / np.maximum(v, 1e-3)
-    gain, gamma = {'main': (0.20, 4.0), 'rear': (0.75, 2.4), 'top': (0.42, 3.0), 'ara': (0.75, 2.2)}[kind]
-    paint = gain * v ** gamma * np.array([0.97, 0.98, 1.03], np.float32) + 0.16 * np.minimum(v, 0.25)
-    if kind == 'main':           # the big picture: extra gloss, i.e. darker base, lit highlights, crisp edges
-        soft = Image.fromarray((v[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5))
-        soft = np.asarray(soft, np.float32)[..., None] / 255
-        t = np.clip((v - 0.62) / 0.30, 0, 1)
-        shine = 0.27 * t * t * (3 - 2 * t) + 0.4 * np.clip(v - soft - 0.02, 0, 1)
-        paint = (gain * v ** gamma + shine) * np.array([0.97, 0.985, 1.03], np.float32) + 0.06 * np.minimum(v, 0.25)
+    # darker base, lit highlights, crisp edges: base gain and power, where highlights start and end, highlight, edges
+    gain, gamma, lo, hi, shine, edge = {'main': (0.20, 4.0, 0.62, 0.92, 0.27, 0.4),
+                                        'rear': (0.18, 3.0, 0.55, 0.85, 0.30, 0.9),
+                                        'top': (0.10, 3.0, 0.72, 1.00, 0.20, 0.9),
+                                        'ara': (0.25, 3.0, 0.35, 0.75, 0.30, 0.7)}[kind]
+    soft = Image.fromarray((v[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5))
+    soft = np.asarray(soft, np.float32)[..., None] / 255
+    t = np.clip((v - lo) / (hi - lo), 0, 1)
+    lit = shine * t * t * (3 - 2 * t) + edge * np.clip(v - soft - 0.02, 0, 1)
+    paint = (gain * v ** gamma + lit) * np.array([0.97, 0.985, 1.03], np.float32) + 0.06 * np.minimum(v, 0.25)
     red = np.clip((sat - 0.25) / 0.25, 0, 1) * (rgb[..., :1] >= v - 1e-6)
-    return paint * (1 - red) + 0.75 * rgb * red
+    lamp = 0.75 if kind == 'main' else 1.35             # rear lights glow
+    return paint * (1 - red) + lamp * rgb * red
 
 
 def recolour(im, kind):
