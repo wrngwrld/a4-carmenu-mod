@@ -1,7 +1,6 @@
 // WebGL2 preview of the car menu model with the MMI's own data: meshes, materials, textures, reflection
 // images and the lights of the two scenes. Shading is a per-pixel port of car_cubeMapShader and GlassShader
-// (as tools/render_car.py). The MMI moves the reflections a little while running; here they come from the
-// position, as the shader does with ReflectionAdjustment = 0.
+// (as tools/render_car.py). Reflections are looked up from the scene's ReflectionAdjustment point (REFL_DS).
 import { MAT } from './kzb.js';
 
 const GLASS = new Set([MAT.GLASS, MAT.HEADLIGHT_GLASS]);
@@ -56,8 +55,13 @@ function lookAtRot(eye, target) {   // camera-to-world rotation (row-major), as 
 }
 
 // the two MMI scenes: car turn and scale, camera, field of view, and the part of the 800x480 screen shown
+// Where the reflections are looked up from (the shader's ReflectionAdjustment). In drive select the car's
+// prefab nodes carry ReflectionAdjustment_DS (Prefabs/AU492/b9/Au492/Exterior and …/Glas), in the car's own
+// frame; this matches photos of the real screen. Elsewhere the materials' own value, 0, is used.
+const REFL_DS = { body: [64, 21, 92], glass: [-20, 9, 26] };
+
 export const VIEWS = {
-  driveSelect: { lights: 'driveSelect', turn: 51, scale: 0.936, eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 34, crop: [325, 195, 630, 371] },
+  driveSelect: { refl: REFL_DS, lights: 'driveSelect', turn: 51, scale: 0.936, eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 34, crop: [325, 195, 630, 371] },
   carMenu: { lights: 'carMenu', turn: 0, scale: 1, eye: [18.2, 3.6, 4.5], cam: mul3(mat3RotY(92), mat3RotX(-7.7)), fov: 30, crop: [560, 180, 800, 319] },
 };
 
@@ -78,7 +82,7 @@ uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 un
 uniform sampler2D uBW, uRGB; uniform samplerCube uCube, uCubeWin;
 uniform vec3 uAmb, uDif, uSpec, uCubeCol; uniform float uExp, uBlend;
 uniform vec3 uLPos[2], uLCol[2]; uniform float uLAtt[2];
-uniform vec3 uEye;
+uniform vec3 uEye, uRA;
 out vec4 o;
 void main() {
   vec3 tex = (uMode == 1 || uMode == 3) ? texture(uRGB, vUv).rgb : vec3(texture(uBW, vUv).r);
@@ -91,7 +95,7 @@ void main() {
     ad += max(dot(L, n), 0.0) * uDif * uLAtt[k] * uLCol[k];
     sp += uSpec * pow(max(dot(n, H), 0.0), uExp) * uLAtt[k] * uLCol[k];
   }
-  vec3 R = reflect(normalize(vPos), n);                         // ReflectionAdjustment = 0
+  vec3 R = reflect(normalize(vPos - uRA), n);
   if (uMode == 4) { o = vec4(sp + texture(uCubeWin, R).r * uCubeCol, uBlend); return; }
   o = vec4(ad * tex + sp + texture(uCube, R).r * uCubeCol, 1.0);
 }`;
@@ -256,7 +260,9 @@ export class Preview {
     if (w / h < aspect) w = h * aspect; else h = w / aspect;
     x0 = cx - w / 2; x1 = cx + w / 2; y0 = cy - h / 2; y1 = cy + h / 2;
     const l = (x0 / 400 - 1) * tx, r = (x1 / 400 - 1) * tx, t = (1 - y0 / 240) * ty, b = (1 - y1 / 240) * ty;
-    return { eye: v.eye, C: v.cam, proj: frustum(l, r, b, t, n, f), lights: v.lights, R: mat3RotY(v.turn), s: v.scale };
+    const R = mat3RotY(v.turn), toWorld = (q) => [0, 1, 2].map((i) => v.scale * (R[3 * i] * q[0] + R[3 * i + 1] * q[1] + R[3 * i + 2] * q[2]));
+    const refl = v.refl && { body: toWorld(v.refl.body), glass: toWorld(v.refl.glass) };
+    return { eye: v.eye, C: v.cam, proj: frustum(l, r, b, t, n, f), lights: v.lights, R, s: v.scale, refl };
   }
 
   draw() {
@@ -315,6 +321,7 @@ export class Preview {
           const m = L.materials[s.mat];
           const mode = glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
           gl.uniform1i(P.u.uMode, mode);
+          gl.uniform3fv(P.u.uRA, cam.refl ? (glass ? cam.refl.glass : cam.refl.body) : [0, 0, 0]);
           if (m) {
             gl.uniform3fv(P.u.uAmb, m.ambient); gl.uniform3fv(P.u.uDif, m.diffuse); gl.uniform3fv(P.u.uSpec, m.spec);
             gl.uniform3fv(P.u.uCubeCol, m.cube); gl.uniform1f(P.u.uExp, m.exp);

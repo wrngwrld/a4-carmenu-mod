@@ -157,9 +157,10 @@ needed in between.
 - The pictures must keep their exact size in bytes (the MMI's file index is not rewritten). Busy colours
   can need slightly coarser colour steps in the small parking aid and trailer assist pictures; the build
   log says when.
-- The preview is the MMI's own model, materials, reflection images and lights, drawn in the browser. The MMI
-  moves its reflections a little while running, so on the real screen the light lines sit slightly
-  differently. The stock comparison helps to judge it.
+- The preview is the MMI's own model, materials, reflection images and lights, drawn in the browser. In drive
+  select the reflections are placed with the scene's own reflection points (`ReflectionAdjustment_DS` on the
+  car's prefab nodes), which matches photos of the real screen. For the car menu no such point is known yet,
+  so its light lines can sit slightly differently. The stock comparison helps to judge it.
 - The ride height of the 3D model is moved as a whole; the wheels stay where they are. More than about
   11 cm and the body cuts into the tyres.
 
