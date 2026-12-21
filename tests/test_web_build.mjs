@@ -20,7 +20,7 @@ const check = (what, ok, info = '') => { if (ok) pass++; else { fail++; console.
 const t0 = Date.now();
 const built = buildAll(orig, data, DEFAULTS);
 console.log(`built in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-// the main menu wheels follow the rim choice in the customizer; version 4 kept them silver
+// the main menu wheels follow the rim choice in the customizer; the ready-made look keeps them silver
 built.MAINWIZARD_AU492 = buildAll(orig, data, { ...DEFAULTS, rims: 'stock' }).MAINWIZARD_AU492;
 
 for (const n of NAMES) {

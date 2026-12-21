@@ -44,7 +44,7 @@ info() {
         MAINWIZARD_AU492) OSHA=68d312736968af37d683f37d8df040ec48a9ad389e3752c6422eb9f6b2d999af
             MSHA=ae11526a0ba74a6e5882baa630cb99ec1060d5ee8b14a0c5b56ec9c0bf5b2e30 ;;
     esac
-    # versions 1 (car menu only) and 2 (2026-12-19), 3 and a first 4 (2026-12-21; rims not yet in the texture)
+    # earlier builds of this repo, so a car that has one can be updated or restored
     # (one line each: the hashes are matched between spaces)
     case $1 in
         MEKKA_COMPASS_AU492) OLD="c96b6b993701b951059e7d2128cdfbdcfae02e2ac9f082b1d049a56bf577eaa3" ;;

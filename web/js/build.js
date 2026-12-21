@@ -1,5 +1,5 @@
 // The modification itself, as functions of the options. Port of tools/build_au492_mod.py (3D model) and
-// tools/build_images_mod.py (pictures); with DEFAULTS it gives the look of version 4.
+// tools/build_images_mod.py (pictures); with DEFAULTS it gives the ready-made look.
 // Everything is an in-place edit: file sizes and directories stay the same.
 import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
 import { decodePng, encodePngExact, pngLength } from './png.js';

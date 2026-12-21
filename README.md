@@ -149,7 +149,7 @@ needed in between.
 - The ride height of the 3D model is moved as a whole; the wheels stay where they are. More than about
   11 cm and the body cuts into the tyres.
 
-## The ready-made version ("version 4")
+## The ready-made look
 
 The repository also has a fixed look, made by the Python scripts in `tools/`: gloss black, black optic,
 gunmetal rims with polished faces, about 9 cm lower, darker windows, brighter rear lights. The customizer's
@@ -157,7 +157,7 @@ defaults give the same look, except that its main menu wheels follow the rim cho
 
 | | |
 |---|---|
-| ![Stock against version 4](preview.png) | Stock (left) and version 4 (right): the main menu picture, and the 3D model drawn from the files with the drive select and car menu camera and lights. |
+| ![Stock against the ready-made look](preview.png) | Stock (left) and the ready-made look (right): the main menu picture, and the 3D model drawn from the files with the drive select and car menu camera and lights. |
 
 To install it without the customizer you need the firmware archive (see *For developers*): it builds the
 modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5 with `sd_package/mod/`.
@@ -169,7 +169,7 @@ modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5
 | `sd_package/mod/` | the M.I.B. script (`custom.sh`; `command.sh` forwards to it for older M.I.B. releases), `a4carmenu/MODE`, `a4carmenu/sha256.py` (checksums with M.I.B.'s micropython) |
 | `web/` | the customizer (static HTML and JavaScript, no build step; uses [fflate](https://github.com/101arrowz/fflate), MIT) |
 | `rescue_card/` | SWDL rescue card (see its README) |
-| `files/` | `SHA256SUMS` (all original and version 4 files), `dir_AU492.json` (file directory of the car menu file, input for the build); after setup also the `.kzb` files |
+| `files/` | `SHA256SUMS` (the original and the ready-made files), `dir_AU492.json` (file directory of the car menu file, input for the build); after setup also the `.kzb` files |
 | `make_files.sh` | builds all `.kzb` files from the firmware archive and checks them |
 | `tools/` | `qnx6_extract.py` (reads the firmware image), `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `render_car.py` and `render_screens.py` (preview image), `make_web_data.py` (`web/data/au492.json`) |
 | `tests/` | host tests of the script, the rescue card and the customizer |
@@ -194,11 +194,11 @@ will not match), `7zz` (`brew install sevenzip`) and the firmware archive
 ./make_files.sh "/path/to/MHI2Q_ER_AUG22_P5092_MU1329 (A4-A5-Q5-Q7).7z"
 ```
 
-It extracts `app.img`, takes the five `.kzb` files out of it, builds version 4, checks everything against
+It extracts `app.img`, takes the five `.kzb` files out of it, builds the ready-made look, checks everything against
 `files/SHA256SUMS` and copies the files into `sd_package/` and `rescue_card/`. With `files/` filled, the
 customizer shows *Load from this repo*.
 
-To change version 4: edit `tools/build_au492_mod.py` or `tools/build_images_mod.py`, rebuild, and update
+To change the ready-made look: edit `tools/build_au492_mod.py` or `tools/build_images_mod.py`, rebuild, and update
 the SHA-256 in `files/SHA256SUMS` and `sd_package/mod/custom.sh` (`MSHA`; move the previous value to `OLD`,
 or the script refuses to update a car that has it).
 
@@ -234,7 +234,7 @@ A5 rim fits the wheel mesh, the Q models' rims are bigger. Swapping rims was lef
 `web/js/build.js` is a port of the two Python build scripts with the options as parameters; `kzb.js` reads
 the car menu file, `png.js` decodes and writes PNGs of an exact length, `render.js` is the WebGL preview (a
 port of the MMI's car_cubeMapShader and GlassShader with the scenes' cameras and lights), `pack.js` makes the
-zip with `sd_package/mod/custom.sh` and the new checksums (the repo's version 4 goes into its accepted list).
+zip with `sd_package/mod/custom.sh` and the new checksums (the ready-made files go into its accepted list).
 `web/data/au492.json` holds only checksums, offsets and sizes (`tools/make_web_data.py`).
 
 ### Preview image
