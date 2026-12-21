@@ -1,6 +1,7 @@
 # On every push to main: the checks that work without Audi's files.
 # On a tag v*: the same checks, then a GitHub release with the SD card and rescue card zips.
-# Make a release:  git tag v1.0 && git push origin v1.0
+# Make a release: write release_notes/v1.1.md (first line: one-line summary, then the notes; the install
+# section is added by tools/release_notes.sh), commit it, then  git tag v1.1 && git push origin v1.1
 name: release
 
 on:
@@ -39,24 +40,11 @@ jobs:
         run: tools/make_release.sh "$GITHUB_REF_NAME" dist
       - name: Release notes
         run: |
-          prev=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
-          {
-            echo "**Downloads**"
-            echo "- \`a4carmenu-sd-card-$GITHUB_REF_NAME.zip\`: the installer for your M.I.B. card. \`MODE\` says \`backup\`: it copies your car's original files and changes nothing."
-            echo "- \`a4carmenu-rescue-card-$GITHUB_REF_NAME.zip\`: the rescue card (add your five original files, see its README)."
-            echo
-            echo "Then choose your look and build the package in the customizer: https://wrngwrld.github.io/a4-carmenu-mod/"
-            echo "Step by step: https://github.com/$GITHUB_REPOSITORY#step-by-step"
-            echo
-            if [ -n "$prev" ]; then
-              echo "**Changes since $prev**"
-              git log --no-merges --format='- %s' "$prev..$GITHUB_REF_NAME"
-            else
-              echo "First release."
-            fi
-          } > notes.md
-          cat notes.md
+          tools/release_notes.sh "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" dist/notes
+          cat dist/notes/title.txt dist/notes/notes.md
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.zip --title "$(cat dist/notes/title.txt)" \
+            --notes-file dist/notes/notes.md --verify-tag

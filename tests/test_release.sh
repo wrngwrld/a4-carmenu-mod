@@ -39,6 +39,12 @@ for sh in $SHELLS; do
     check "$sh no backup made" "$(ls "$T/card/a4carmenu_backup" 2>/dev/null | wc -l | tr -d ' ')" 0
 done
 
+for f in "$ROOT"/release_notes/*.md; do
+    t=$(basename "$f" .md)
+    "$ROOT/tools/release_notes.sh" "$t" o/r "$T/notes" >/dev/null 2>&1; check "notes $t" $? 0
+    check "notes $t: install section" "$(grep -c "a4carmenu-sd-card-$t.zip" "$T/notes/notes.md")" 1
+done
+"$ROOT/tools/release_notes.sh" v0.0-missing o/r "$T/notes" >/dev/null 2>&1; check "notes missing" $? 1
 for f in "$ROOT"/web/js/*.js; do node --check "$f" 2>/dev/null; check "node --check ${f##*/}" $? 0; done
 
 echo "release: $pass passed, $failn failed"

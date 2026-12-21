@@ -186,9 +186,11 @@ modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5
 
 `.kzb` files are never committed (`.gitignore`).
 
-**Releases:** `git tag v1.1 && git push origin v1.1`. The workflow `.github/workflows/release.yml` runs
+**Releases:** write `release_notes/v1.1.md` (first line: a one-line summary for the title; then the notes,
+like `release_notes/v1.0.md`; the install section is added by `tools/release_notes.sh`), commit it, then
+`git tag v1.1 && git push origin v1.1`. The workflow `.github/workflows/release.yml` runs
 `tests/test_release.sh` (the checks that need no Audi files; they also run on every push to `main`), builds
-both zips with `tools/make_release.sh` and publishes the release with the commits since the last tag.
+both zips with `tools/make_release.sh` and publishes the release with those notes.
 The installer logs its release (`a4carmenu/VERSION`) in `a4carmenu_log.txt`. `index.html` and `.nojekyll` in the root are for GitHub
 Pages (the root redirects to `web/`).
 
