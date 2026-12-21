@@ -38,16 +38,18 @@ info() {
         ARA_AU492) OSHA=855f1ce3c4d5dc0600aed4f1ee63fd1bc5c0d8cb9e9ea0d71cb2c2e1b175c46b
             MSHA=d71a3b17765f4328c6d1b7506cd47dc4b31436bb41abf16549776c7e21cacc32 ;;
         CARMENU_AU492) OSHA=9f218ed70c5608857b677989610db9e411e436a54948cbcba6bf65e8e34be91f
-            MSHA=b07cc769f9dc8f97bb73e0b406e18eef9fd6c60706d6eda50bbb80a14041aee6 ;;
+            MSHA=01581b22d5224d675ccca9943f49fcd1a73caf8cfaf324c8efbba68088e524ac ;;
         MAINWIZARD_AU492) OSHA=68d312736968af37d683f37d8df040ec48a9ad389e3752c6422eb9f6b2d999af
-            MSHA=004c72b7621c7e7ddadad657e8ea4eea010e81bf531f2db20d9afae063457a03 ;;
+            MSHA=ae11526a0ba74a6e5882baa630cb99ec1060d5ee8b14a0c5b56ec9c0bf5b2e30 ;;
     esac
-    # versions 1 (car menu only) and 2, 2026-12-19
+    # versions 1 (car menu only) and 2 (2026-12-19), 3 (2026-12-21: car menu and main menu changed since)
+    # (one line each: the hashes are matched between spaces)
     case $1 in
         MEKKA_COMPASS_AU492) OLD="c96b6b993701b951059e7d2128cdfbdcfae02e2ac9f082b1d049a56bf577eaa3" ;;
         OPS_AU492) OLD="54b6fea52561003c8f87a612b8c7dbe72f33deed3a84282d994a9e3e73c84d50" ;;
         ARA_AU492) OLD="cebf24bb4cc59cd4cbed6b852f3ab0fff17b6b3c7b3592156781f5babb727e00" ;;
-        CARMENU_AU492) OLD="b554858111d6d059d00ff4e26013ee1e1c741a635f0b89532e07d5b7b376414f 09829bee2968025da0c4c90bb591a5020a68e6f5b9a077dac6347aef04fc9860" ;;
+        CARMENU_AU492) OLD="b554858111d6d059d00ff4e26013ee1e1c741a635f0b89532e07d5b7b376414f 09829bee2968025da0c4c90bb591a5020a68e6f5b9a077dac6347aef04fc9860 b07cc769f9dc8f97bb73e0b406e18eef9fd6c60706d6eda50bbb80a14041aee6" ;;
+        MAINWIZARD_AU492) OLD="004c72b7621c7e7ddadad657e8ea4eea010e81bf531f2db20d9afae063457a03" ;;
     esac
     return 0
 }

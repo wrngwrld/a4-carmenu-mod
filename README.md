@@ -6,13 +6,13 @@ from the firmware archive (see *Setup*). Keep the folder and the repo private.
 
 ![In the car: main menu and drive select](screens.jpg)
 
-In the car, version 3. Stock against modified on more screens, drawn from the files: [preview.png](preview.png)
+In the car, version 3 (version 4 adds black window trim and rings, gunmetal rims). Stock against modified on more screens, drawn from the files: [preview.png](preview.png)
 (see *Preview*).
 
 | Screen | File | What |
 |---|---|---|
 | Car menu, Audi drive select | `CARMENU_AU492.kzb` | 3D model |
-| Main menu | `MAINWIZARD_AU492.kzb` | picture, also lowered |
+| Main menu | `MAINWIZARD_AU492.kzb` | picture, also lowered, black rings |
 | Navigation compass | `MEKKA_COMPASS_AU492.kzb` | picture |
 | Parking aid | `OPS_AU492.kzb` | 3 pictures from above (the tiny cars in the parking icons stay silver) |
 | Trailer assist | `ARA_AU492.kzb` | picture |
@@ -31,10 +31,12 @@ The virtual cockpit is a separate unit with its own firmware; nothing here chang
 | `tests/` | host tests: `test_custom_sh.sh [/bin/ksh]`, `test_rescue_block.sh` |
 
 3D model: the headlights are painted in the same texture and share the paint's material, so the material
-stays bright and the body, grille frame and roof rails are made black in the texture (`AU492_Atlas_BW.png`). Gloss: studio
-reflection images with steep edges. Rear lights brighter, grey haze on the glass removed, glass more opaque,
-body + glass + interior about 9 cm lower (LHD and RHD). Rims, wheels and the floor
-reflection unchanged. Pictures: same size, colour type and byte length as Audi's (padded with an ignorable
+stays bright and the body, grille frame and roof rails are made black in the texture (`AU492_Atlas_BW.png`).
+Black optic: rings, badges, window trim and roof rails share the `B9_Alu` material, made gloss black (it
+reflected at full strength). Rims gunmetal with polished spoke faces (`B9_rim` reflection lower, texture dark
+except the brightest faces); stock rim design. Gloss: studio reflection images with steep edges. Rear lights
+brighter, grey haze on the glass removed, glass more opaque, body + glass + interior about 9 cm lower (LHD and
+RHD). Tyres and the floor reflection unchanged. Pictures: same size, colour type and byte length as Audi's (padded with an ignorable
 PNG chunk). File sizes and directories are identical in all files.
 
 SHA-256 of all files: `files/SHA256SUMS` and `sd_package/mod/custom.sh`.

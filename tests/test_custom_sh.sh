@@ -43,6 +43,12 @@ if [ -f "$F/CARMENU_AU492.mod.v2.kzb" ]; then
     check "upgrade from 2 rc" "$(run install)" 0
     check "upgraded from 2" "$(all mod)" yes
 fi
+# version 3 on the unit (if copies are in files/)
+if [ -f "$F/CARMENU_AU492.mod.v3.kzb" ]; then
+    for n in CARMENU OPS ARA MEKKA_COMPASS MAINWIZARD; do rm -f "$U/${n}_AU492.kzb"; cp "$F/${n}_AU492.mod.v3.kzb" "$U/${n}_AU492.kzb"; done
+    check "upgrade from 3 rc" "$(run install)" 0
+    check "upgraded from 3" "$(all mod)" yes
+fi
 stock
 
 # restore uses the card backup when a shipped original is damaged

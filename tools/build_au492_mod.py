@@ -33,16 +33,18 @@ MATERIALS = {
     # material: {property: rgb or float}
     # paint + headlights: about Audi's light, more ambient so that the LED strips glow; black is in the texture
     'B9_CarPaintMaterial': {AMBIENT: (0.9, 0.9, 0.92), DIFFUSE: (0.75, 0.75, 0.77), CUBEMAP: (0.55, 0.55, 0.57)},
-    # rings, A4 badge, grille frame (the frame is blackened in the texture)
-    'B9_Alu': {DIFFUSE: (0.6, 0.6, 0.6), AMBIENT: (0.5, 0.5, 0.5),
-               SPECULAR: (0.2, 0.2, 0.2), SPEC_EXP: 30.0, CUBEMAP: (0.3, 0.3, 0.3)},
+    # rings, badges, grille frame, window trim, roof rails: gloss black (black optic); stock: full reflection
+    'B9_Alu': {DIFFUSE: (0.05, 0.05, 0.055), AMBIENT: (0.04, 0.04, 0.045),
+               SPECULAR: (0.45, 0.45, 0.45), SPEC_EXP: 40.0, CUBEMAP: (0.22, 0.22, 0.23)},
+    # rims: gunmetal, the spoke faces stay polished (texture); stock reflects at full strength
+    'B9_rim': {DIFFUSE: (0.85, 0.85, 0.87), AMBIENT: (0.3, 0.3, 0.31), CUBEMAP: (0.18, 0.18, 0.19)},
     'B9_Plastic': {DIFFUSE: (0.06, 0.06, 0.065), CUBEMAP: (0.35, 0.35, 0.35)},
     'B9_Plastic_darker': {DIFFUSE: (0.03, 0.03, 0.034), CUBEMAP: (0.35, 0.35, 0.35)},
     'B9_RearLights': {DIFFUSE: (1.4, 1.4, 1.4), AMBIENT: (0.6, 0.6, 0.6)},
     'GlassShader/Glass_New': {GLASS_OPACITY: 0.82},      # stock 0.6: the interior shone through
 }
 IMAGES = '/Resource Files/Images/'
-MAT_PAINT, MAT_ALU, MAT_REAR = 336, 335, 339                             # material numbers in the meshes
+MAT_PAINT, MAT_ALU, MAT_REAR, MAT_RIM = 336, 335, 339, 340                            # material numbers in the meshes
 BODY = 0.04                                              # brightness of the body in the texture
 # parts of the paint texture that stay as they are (x, y in 1/1500 of the atlas): headlight, headlight seen
 # from above, mirror lamps
@@ -135,7 +137,7 @@ def box(size, rects):
 
 
 def atlas(v, mesh):
-    """black body and grille frame; headlights, rings and everything else untouched"""
+    """black body, grille frame and roof rails, gunmetal rims; headlights and the rest untouched"""
     size = v.shape[0]
     uv, subs = mesh_uv(mesh)
     others = np.asarray(uv_mask(uv, subs, {m for m, _ in subs} - {MAT_PAINT, MAT_REAR}, size)) > 0
@@ -145,7 +147,10 @@ def atlas(v, mesh):
     frame = np.asarray(uv_mask(uv, subs, {MAT_ALU}, size)) > 0
     frame &= box(size, [GRILLE_FRAME])
     frame |= box(size, [ROOF_RAILS])
-    return np.where(paint, v * BODY, np.where(frame, v * 0.12, v))
+    rim = np.asarray(uv_mask(uv, subs, {MAT_RIM}, size).filter(ImageFilter.MaxFilter(5))) > 0
+    t = np.clip((v - 0.62) / 0.3, 0, 1)
+    gunmetal = v * (0.16 + 0.84 * t * t * (3 - 2 * t))         # dark, only the bright spoke faces stay
+    return np.where(paint, v * BODY, np.where(frame, v * 0.12, np.where(rim, gunmetal, v)))
 
 
 def softbox(v):

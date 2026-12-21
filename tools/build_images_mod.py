@@ -76,7 +76,9 @@ def recolour(im, kind):
         return a
     if kind != 'main':
         return np.concatenate([black(rgb, kind), alpha], -1)
-    keep = np.maximum(poly(size, HEADLIGHTS), poly(size, [RINGS]) * 0.8)
+    rings = poly(size, [RINGS])
+    keep = np.maximum(poly(size, HEADLIGHTS), rings * 0.8)
+    rgb = rgb * (1 - rings) + rgb ** 1.6 * 0.6 * rings         # black rings: darker, highlights stay
     wheels = poly(size, [REAR_WHEEL, FRONT_WHEEL])
     body = black(rgb, kind) * (1 - keep) + rgb * keep
     ba = alpha * (1 - wheels)                                 # body without wheels, moved down over the wheels
