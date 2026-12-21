@@ -90,6 +90,8 @@ see [`rescue_card/README.md`](rescue_card/README.md). It needs a second SD card 
 
 ### 4. Choose your look in the customizer
 
+![The customizer: 3D preview of the car on the left, settings on the right](customizer.jpg)
+
 1. Open **https://wrngwrld.github.io/a4-carmenu-mod/** in your browser.
 
    Or run it from your copy of the repository: open a terminal in its folder, start a small local web
