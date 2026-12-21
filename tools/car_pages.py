@@ -22,6 +22,7 @@ PAGES = [
     ('Nachtsichtassistenz', 'Night vision', ['Nachtsichtassistent_overlay']),
     ('Verkehrszeichen', 'Traffic signs', ['Verkehrszeichen_overlay']),
     ('Tempowarnung', 'Speed warning', ['Tempowarnung_overlay']),
+    ('PEA', 'Efficiency assist', ['PEA']),
     ('Pausenempfehlung', 'Rest recommendation', ['Pausenempfehlung_overlay']),
     ('HUD', 'Head-up display', ['HUD_overlay']),
     ('Belegung_Lenkradtaste', 'Steering wheel button', ['Belegung_Lenkradtaste_overlay']),
@@ -52,7 +53,7 @@ def pages(directory, buf):
         f = by_path[path]
         return buf[f['off']:f['off'] + f['size']]
 
-    def clip(c):
+    def clip(c, where=None):
         o = by_path['/Animation Clips/' + c]['off']
         n = struct.unpack_from('<I', buf, o)[0]
         if struct.unpack_from('<I', buf, o + 37)[0] != n:
@@ -70,6 +71,8 @@ def pages(directory, buf):
                 continue
             part = path.split('/')[-1].split(' - ')
             key = CHANNEL[re.sub(r'_x\d+$', '', part[-1])]
+            if where is not None:
+                where[part[0], key] = by_path[path]['off'] + len(data) - 4
             out[part[0], key] = round(struct.unpack_from('<f', data, len(data) - 4)[0], 4) + 0.0
         return out
 
@@ -90,7 +93,8 @@ def pages(directory, buf):
     out = []
     start = clip('0_Default_Position')
     for c, label, layers in PAGES:
-        v = {**start, **clip(c)}
+        where = {}
+        v = {**start, **clip(c, where)}
 
         def vec(node, keys=('tx', 'ty', 'tz')):
             return [v[node, k] for k in keys]
@@ -99,4 +103,6 @@ def pages(directory, buf):
                     'lights': [{'pos': vec('Point Light%d' % k), 'att': v['Point Light%d' % k, 'att']} for k in (0, 1)],
                     'body': vec('ReflectionAdjustmentNode'), 'glass': vec('WindowReflectionAdjustmentNode'),
                     'overlays': [layer(n) for n in layers]})
+        if c == 'Belegung_Lenkradtaste':       # file offsets of pos: the customizer raises the car on this page
+            out[-1]['at'] = [where['CarmenueObjects', k] for k in ('tx', 'ty', 'tz')]
     return out

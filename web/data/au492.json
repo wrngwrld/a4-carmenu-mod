@@ -177,6 +177,10 @@
    5370915,
    65187
   ],
+  "/Resource Files/Images/Overlays_AU491/PEA.png": [
+   5502916,
+   11274
+  ],
   "/Resource Files/Images/Overlays_AU491/Regensensor.png": [
    5534779,
    149394
@@ -1076,6 +1080,57 @@
    ]
   },
   {
+   "id": "PEA",
+   "label": "Efficiency assist",
+   "pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rot": [
+    0.0,
+    180.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      -14.0,
+      12.0,
+      3.0
+     ],
+     "att": 0.5
+    },
+    {
+     "pos": [
+      -7.0,
+      9.0,
+      2.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    40.0,
+    -6.5,
+    7.0
+   ],
+   "glass": [
+    2.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    {
+     "img": "Overlays_AU491/PEA.png",
+     "x": 179.0,
+     "y": 82.0,
+     "turn": 0.0,
+     "off": 2676937
+    }
+   ]
+  },
+  {
    "id": "Pausenempfehlung",
    "label": "Rest recommendation",
    "pos": [
@@ -1226,6 +1281,11 @@
      "turn": 0.0,
      "off": 2671455
     }
+   ],
+   "at": [
+    2723452,
+    2723524,
+    2723596
    ]
   },
   {

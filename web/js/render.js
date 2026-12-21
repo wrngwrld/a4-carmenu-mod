@@ -68,6 +68,9 @@ function mat3RotZ(a) { const c = Math.cos(deg(a)), s = Math.sin(deg(a)); return 
 const euler = ([x, y, z]) => mul3(mat3RotZ(z), mul3(mat3RotY(y), mat3RotX(x)));
 const apply = (R, p, t) => [0, 1, 2].map((i) => R[3 * i] * p[0] + R[3 * i + 1] * p[1] + R[3 * i + 2] * p[2] + t[i]);
 
+/** a direction of the car (its own coordinates) on a page, in the scene's */
+export const inScene = (page, v) => apply(euler(page.rot), v, [0, 0, 0]);
+
 /** a point of the car (its own coordinates) on a page of the car menu, in pixels of the screen */
 export function onPage(page, p) {
   const q = apply(euler(page.rot), p, page.pos).map((v, i) => v - PAGE.eye[i]), C = PAGE.cam;
@@ -139,7 +142,7 @@ precision mediump float; in vec2 vUv; uniform sampler2D uTex; uniform float uGai
 void main() {
   vec4 t = texture(uTex, vUv);
   if (uKind == 1) o = vec4(0.0, 0.0, 0.0, t.r) * uGain;       // black, cut out by a grey picture
-  else o = vec4(t.rgb * t.a, t.a) * uGain;
+  else o = t * uGain;                                          // stored with the alpha multiplied in
 }`;
 
 function program(gl, vs, fs) {
@@ -345,8 +348,9 @@ export class Preview {
     if (look.atlasBW) this.texture2d('bw', 2048, 2048, 'R', look.atlasBW);
     if (look.atlasRGB) this.texture2d('rgb', look.atlasRGB.w, look.atlasRGB.h, 'RGB', look.atlasRGB.data);
     if (look.shadow) this.texture2d('shadow', look.shadow.w, look.shadow.h, 'R', look.shadow.data);
-    // Car_Cube_Map slots (+x -x +y -y +z -z): side, side, up, down, down, down (as render_car.py)
-    if (look.cube) { const [s, u, d] = look.cube; this.cube('cube', [s, s, u, d, d, d], 256); }
+    // Textures/Car_Cube_Map: one picture each for a side light and the light above, the other four black. The
+    // side light is at -x (+x -x +y -y +z -z): found by comparing with photos of the real screen.
+    if (look.cube) { const [s, u, d] = look.cube; this.cube('cube', [d, s, u, d, d, d], 256); }
     if (look.cubeWindow) { const [s, u] = look.cubeWindow; this.cube('cubeWin', [s, s, u, s, s, s], 256); }
     this.draw();
   }

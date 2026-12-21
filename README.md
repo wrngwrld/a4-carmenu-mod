@@ -158,16 +158,16 @@ needed in between.
   can need slightly coarser colour steps in the small parking aid and trailer assist pictures; the build
   log says when.
 - The preview is the MMI's own model, materials, reflection images, lights and positions, drawn in the browser.
-  Drive select's reflections were compared with a photo of the real screen; the car menu's pages come from the
-  same file but have not been compared with photos yet. The pages are the left-hand drive ones.
+  Drive select and eight of the car menu's pages were compared with photos of the real screen: places and light
+  lines match. The real screen shows more contrast. The pages are the left-hand drive ones.
 - The pictures the car menu lays over the car (headlight glow, seats, tyre pressure ...) are drawn for the stock
   ride height. Packages from the customizer move them down with the body; with the ready-made look they sit
   about 10 pixels too high.
-- The car's own door on the *Head-up display* and *Steering wheel button* pages gets the paint's colour in
-  packages from the customizer. The ready-made look leaves it silver. Silver cars on the parking aid, cruise
-  control and traffic jam pages are other cars and stay silver.
-- The ride height of the 3D model is moved as a whole; the wheels stay where they are. More than about
-  11 cm and the body cuts into the tyres.
+- Some of these pictures contain the stock car's silver paint or chrome. Packages from the customizer give the door
+  on the *Head-up display* page the paint's colour and cut the silver out of the *Steering wheel button* page (where
+  the car is also raised again to fit the picture); with black optic also the roof rail on *Seats* and the chrome
+  grille on *Central locking*. The ready-made look leaves them. Silver cars on the parking aid, cruise control and
+  traffic jam pages are other cars and stay silver.
 
 ## The ready-made look
 
@@ -266,7 +266,8 @@ size. The Q rims have 1420 to 1620 triangles per wheel against 1315 and do not f
 refers to one-key entries in `/Animation Data`: position and rotation (Z·Y·X) of `CarmenueObjects`, position and
 strength of the two lights (they move with the car) and the two reflection points. The shaders'
 `ReflectionAdjustment` is that point, or the car's `ReflectionAdjustment_DS` in drive select, plus
-(18.2, 3.6, 4.5). The scene is 1024 pixels wide; the pictures in `/Layers/…/overlays` lie in a 650 x 480 frame
+(18.2, 3.6, 4.5). `Textures/Car_Cube_Map` has a side light (`minus_z.png`) on one face only, -x, a light above
+(`plus_y.png`) and four black faces. The pictures are stored with their alpha multiplied in. The scene is 1024 pixels wide; the pictures in `/Layers/…/overlays` lie in a 650 x 480 frame
 at its right edge. The floor (`newGrid`, 92 % opaque) lies over the mirrored car (`AU492_Reflection`); the
 horizon tilts with the car but does not turn with it.
 

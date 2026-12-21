@@ -3,7 +3,7 @@
 // Everything is an in-place edit: file sizes and directories stay the same.
 import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
 import { decodePng, encodePngExact, pngLength } from './png.js';
-import { onPage } from './render.js';
+import { inScene, onPage } from './render.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
 import { DONOR, swapWheels } from './wheels.js';
 
@@ -186,19 +186,34 @@ export function cubeFace(img, name) {
   return out;
 }
 
-// Pictures of the car menu's pages that show the car's own door in Audi's silver: the painted areas (LHD).
+// Pictures of the car menu's pages that show the car's own paint in Audi's silver: the painted areas (LHD).
+// The head-up display's picture covers everything, so its door gets the paint's colour. On the steering wheel
+// page the 3D car is behind the picture: the silver highlights (door, roof) are cut out and its paint shows.
 // The ready-made look (tools/build_au492_mod.py) leaves them as they are.
 export const DOORS = {
   'Overlays_AU491/HUD.png': [[[205, 372], [268, 338], [330, 372], [530, 482], [205, 482]]],
   'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [[[240, 325], [645, 392], [645, 482], [240, 482]], [[560, 45], [645, 40], [645, 74], [560, 82]]],
+  'Overlays_AU492/Sitze_AU492.png': [[[133, -6], [260, -6], [260, 20], [133, 16]]],                        // roof rail
+  'Overlays_AU491/zentralverriegelung.png': [[[181, 90], [272, 90], [272, 144], [189, 144]]],              // grille with rings
 };
-/** the picture with its painted areas in the paint's colour: silver as shading, a sheen that stays grey */
+// 'light': only the light goes, the shading stays; 'trim': chrome trim, cut out for the black optic only
+const CUT_OUT = { 'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': 'light', 'Overlays_AU492/Sitze_AU492.png': 'trim',
+  'Overlays_AU491/zentralverriegelung.png': 'trim' };
+/** the picture with its painted areas in the paint's colour (silver as shading, a sheen that stays grey) or cut out */
 export function doorPicture(img, name, opts) {
   const { width: w, height: h, channels: ch } = img;
-  const mask = polyMask(w, h, DOORS[name], 1, 1.5), C = hexToRgb(opts.paint);
+  if (CUT_OUT[name] === 'trim' && !opts.blackOptic) return Uint8Array.from(img.data);
+  const mask = polyMask(w, h, DOORS[name], 1, CUT_OUT[name] === 'trim' ? 0.6 : 1.5), C = hexToRgb(opts.paint);
   const out = Uint8Array.from(img.data);
   for (let i = 0; i < w * h; i++) {
     if (!mask[i]) continue;
+    if (CUT_OUT[name]) {                       // colours are stored multiplied with the alpha: light = brightest channel (silver: about 0.65)
+      const p = ch * i, a = img.data[p + 3];
+      const cut = CUT_OUT[name] === 'light' ? 1.6 * Math.max(img.data[p], img.data[p + 1], img.data[p + 2]) : a;
+      for (let c = 0; c < 3; c++) out[p + c] = Math.round(img.data[p + c] * (1 - mask[i]));
+      out[p + 3] = Math.round(a - Math.min(a, cut) * mask[i]);
+      continue;
+    }
     for (let c = 0; c < 3; c++) {
       const v = img.data[ch * i + c];
       out[ch * i + c] = Math.round(Math.min(255, v * (1 - mask[i] + mask[i] * (0.3 + 1.0 * C[c]))));
@@ -220,6 +235,14 @@ export function overlayPlaces(page, opts) {
   if (!p || !low) return page.overlays.map(({ x, y }) => [x, y]);
   const a = onPage(page, p), b = onPage(page, [p[0], p[1] - low, p[2]]);
   return page.overlays.map(({ x, y }) => [x + Math.round(b[0] - a[0]), y + Math.round(b[1] - a[1])]);
+}
+
+/** the page as it is with these options. On the steering wheel page the camera is right at the side window and
+ *  Audi's picture fills the frame: there the car is raised again, so that the lowered body fits the picture. */
+export function pageFor(page, opts) {
+  const low = lowerUnits(opts);
+  if (!page.at || !low) return page;
+  return { ...page, pos: inScene(page, [0, low, 0]).map((v, i) => Math.fround(page.pos[i] + v)) };
 }
 
 /** quantise the changed pixels more coarsely until the PNG fits */
@@ -273,6 +296,11 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, 
     car.dv.setFloat32(car.record(node, P.TRANS_Y)[0], -lower, true);
   }
   for (const page of pages) {
+    const { pos } = pageFor(page, opts);
+    page.at?.forEach((off, k) => {
+      if (Math.abs(car.dv.getFloat32(off, true) - page.pos[k]) > 1e-3) throw new Error(page.id + ': unexpected car position');
+      if (pos[k] !== page.pos[k]) car.dv.setFloat32(off, pos[k], true);
+    });
     overlayPlaces(page, opts).forEach((place, i) => {
       const o = page.overlays[i];
       if (car.dv.getFloat32(o.off, true) !== o.x || car.dv.getFloat32(o.off + 4, true) !== o.y) throw new Error(page.id + ': unexpected picture position');

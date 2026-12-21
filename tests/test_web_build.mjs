@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { buildAll, DEFAULTS, doorPng, DOORS, NAMES, overlayPlaces, pictures } from '../web/js/build.js';
+import { buildAll, DEFAULTS, doorPng, DOORS, NAMES, overlayPlaces, pageFor, pictures } from '../web/js/build.js';
 import { CarFile } from '../web/js/kzb.js';
 import { decodePng } from '../web/js/png.js';
 import { DONOR, halfRoundTrip, swapWheels } from '../web/js/wheels.js';
@@ -40,7 +40,8 @@ for (const n of NAMES) {
   if (n === 'CARMENU_AU492') {           // the doors are recoloured by the customizer only, checked below
     const car = new CarFile(orig[n], data.carmenu);
     for (const name of Object.keys(DOORS)) { const im = car.image(name); inside.fill(1, im.off, im.off + im.length); }
-    for (const p of data.pages) for (const o of p.overlays) inside.fill(1, o.off, o.off + 8);      // moved with the body, checked below
+    for (const p of data.pages) for (const o of p.overlays) inside.fill(1, o.off, o.off + 8);
+    for (const p of data.pages) for (const off of p.at || []) inside.fill(1, off, off + 4);      // moved with the body, checked below
   }
   for (const [, off, len] of ranges) inside.fill(1, off, off + len);
   let diff = 0;
@@ -62,10 +63,12 @@ for (const n of NAMES) {
 // the car's own door on two pages of the car menu
 {
   const car = new CarFile(orig.CARMENU_AU492, data.carmenu), now = new CarFile(built.CARMENU_AU492, data.carmenu);
-  const spots = { 'Overlays_AU491/HUD.png': [[400, 450], [560, 210]], 'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [[560, 425], [545, 330]] };
+  const spots = { 'Overlays_AU491/HUD.png': [[400, 450], [560, 210]], 'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [[560, 425], [545, 330]],
+    'Overlays_AU492/Sitze_AU492.png': [[200, 12], [135, 105]], 'Overlays_AU491/zentralverriegelung.png': [[232, 107], [150, 170]] };
   for (const name of Object.keys(DOORS)) {
     const im = car.image(name), b = now.image(name).img, a = im.img, at = (i, [x, y]) => i.data[i.channels * (y * i.width + x)];
     const [door, other] = spots[name];
+    if (a.channels === 4) check(name + ' silver cut out', a.data[4 * (door[1] * a.width + door[0]) + 3] > 60 && b.data[4 * (door[1] * a.width + door[0]) + 3] < 30);
     check(name + ' door is dark', at(b, door) < at(a, door) * 0.4 && at(a, door) > 60, `${at(a, door)} -> ${at(b, door)}`);
     check(name + ' rest stays', Math.abs(at(a, other) - at(b, other)) <= 4, `${at(a, other)} -> ${at(b, other)}`);
     for (const paint of ['#3c3f44', '#a9adb2', '#e9e9e6', '#ffffff', '#1f4f9a', '#8a0f12', '#1f3a2c', '#ffcc00']) {
@@ -79,7 +82,7 @@ for (const n of NAMES) {
 // the car menu's pages (tools/car_pages.py)
 {
   const car = new CarFile(orig.CARMENU_AU492, data.carmenu);
-  check('27 pages', data.pages.length === 27);
+  check('28 pages', data.pages.length === 28);
   const start = data.pages[0], lights = car.lights('carMenu');
   check('start page: lights as in the scene', start.lights.every((l, i) => l.pos.every((v, k) => Math.abs(v - lights[i].pos[k]) < 1e-3)),
     JSON.stringify([start.lights, lights]));
@@ -98,6 +101,11 @@ for (const n of NAMES) {
   check('stock height: pictures stay', !stay, stay);
   const dy = overlayPlaces(page('Reifendruckkontrolle'), DEFAULTS)[0][1] - page('Reifendruckkontrolle').overlays[0].y;
   check('tyre pressure picture about 9 pixels lower', dy >= 7 && dy <= 10, dy);
+  const wheel = page('Belegung_Lenkradtaste'), f32 = (buf, off) => new DataView(buf.buffer, buf.byteOffset).getFloat32(off, true);
+  const up = pageFor(wheel, DEFAULTS).pos;
+  check('steering wheel page: car raised by the lowering', Math.abs(Math.hypot(...up.map((v, k) => v - wheel.pos[k])) - 0.136) < 1e-3 && up[1] > wheel.pos[1]);
+  check('steering wheel page: raised in the file', wheel.at.every((off, k) => f32(built.CARMENU_AU492, off) === up[k]));
+  check('steering wheel page: stock height stays', pageFor(wheel, { ...DEFAULTS, lowerCm: 0 }) === wheel);
   check('road pictures stay', overlayPlaces(page('ACC'), DEFAULTS)[0].join() === '157,1');
   if (process.env.VERBOSE) for (const p of data.pages) p.overlays.forEach((o, i) => { const q = overlayPlaces(p, DEFAULTS)[i]; if (q[0] !== o.x || q[1] !== o.y) console.log(`  ${p.id}: ${q[0] - o.x}, ${q[1] - o.y}`); });
 }
