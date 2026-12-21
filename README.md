@@ -160,14 +160,16 @@ needed in between.
 - The preview is the MMI's own model, materials, reflection images, lights and positions, drawn in the browser.
   Drive select and eight of the car menu's pages were compared with photos of the real screen: places and light
   lines match. The real screen shows more contrast. The pages are the left-hand drive ones.
-- The pictures the car menu lays over the car (headlight glow, seats, tyre pressure ...) are drawn for the stock
-  ride height. Packages from the customizer move them down with the body; with the ready-made look they sit
-  about 10 pixels too high.
+- Many pictures the car menu lays over the car (headlight glow, seats, garage door with a hole in the car's shape ...)
+  are drawn for the stock ride height. Packages from the customizer raise the car on those pages by as much as it
+  is lowered, together with the floor, so that it fits; the body still sits lower over the wheels. With the
+  ready-made look the pictures sit about 10 pixels too high.
 - Some of these pictures contain the stock car's silver paint or chrome. Packages from the customizer give the door
-  on the *Head-up display* page the paint's colour and cut the silver out of the *Steering wheel button* page (where
-  the car is also raised again to fit the picture); with black optic also the roof rail on *Seats* and the chrome
-  grille on *Central locking*. The ready-made look leaves them. Silver cars on the parking aid, cruise control and
-  traffic jam pages are other cars and stay silver.
+  on the *Head-up display* page the paint's colour and cut the silver out of *Steering wheel button* and *Night
+  vision*; with black optic also the roof rail on *Seats* and *AdBlue* and the chrome grille on *Central locking*.
+  The ready-made look leaves them. Silver cars on the parking aid, cruise control and traffic jam pages are other
+  cars and stay silver.
+- Not shown: the plug-in hybrid's consumption page (no A4 Avant has it) and the right-hand drive pictures.
 
 ## The ready-made look
 

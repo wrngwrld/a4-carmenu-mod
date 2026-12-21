@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { buildAll, DEFAULTS, doorPng, DOORS, NAMES, overlayPlaces, pageFor, pictures } from '../web/js/build.js';
+import { buildAll, DEFAULTS, doorPng, DOORS, NAMES, pageFor, pictures } from '../web/js/build.js';
 import { CarFile } from '../web/js/kzb.js';
 import { decodePng } from '../web/js/png.js';
 import { DONOR, halfRoundTrip, swapWheels } from '../web/js/wheels.js';
@@ -40,7 +40,7 @@ for (const n of NAMES) {
   if (n === 'CARMENU_AU492') {           // the doors are recoloured by the customizer only, checked below
     const car = new CarFile(orig[n], data.carmenu);
     for (const name of Object.keys(DOORS)) { const im = car.image(name); inside.fill(1, im.off, im.off + im.length); }
-    for (const p of data.pages) for (const o of p.overlays) inside.fill(1, o.off, o.off + 8);
+   
     for (const p of data.pages) for (const off of p.at || []) inside.fill(1, off, off + 4);      // moved with the body, checked below
   }
   for (const [, off, len] of ranges) inside.fill(1, off, off + len);
@@ -64,6 +64,7 @@ for (const n of NAMES) {
 {
   const car = new CarFile(orig.CARMENU_AU492, data.carmenu), now = new CarFile(built.CARMENU_AU492, data.carmenu);
   const spots = { 'Overlays_AU491/HUD.png': [[400, 450], [560, 210]], 'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [[560, 425], [545, 330]],
+    'Overlays_AU491/nightvision.png': [[142, 249], [100, 200]], 'Overlays_AU492/AdBLue_AU492.png': [[200, 11], [120, 110]],
     'Overlays_AU492/Sitze_AU492.png': [[200, 12], [135, 105]], 'Overlays_AU491/zentralverriegelung.png': [[232, 107], [150, 170]] };
   for (const name of Object.keys(DOORS)) {
     const im = car.image(name), b = now.image(name).img, a = im.img, at = (i, [x, y]) => i.data[i.channels * (y * i.width + x)];
@@ -82,32 +83,24 @@ for (const n of NAMES) {
 // the car menu's pages (tools/car_pages.py)
 {
   const car = new CarFile(orig.CARMENU_AU492, data.carmenu);
-  check('28 pages', data.pages.length === 28);
+  check('35 pages', data.pages.length === 35);
   const start = data.pages[0], lights = car.lights('carMenu');
   check('start page: lights as in the scene', start.lights.every((l, i) => l.pos.every((v, k) => Math.abs(v - lights[i].pos[k]) < 1e-3)),
     JSON.stringify([start.lights, lights]));
   let bad = '';
   for (const p of data.pages) for (const { img } of p.overlays) { try { car.image(img); } catch (e) { bad += e.message + ' '; } }
   check('page pictures readable', !bad, bad);
-  const at = (buf, o) => [0, 4].map((k) => new DataView(buf.buffer, buf.byteOffset).getFloat32(o.off + k, true));
-  const page = (id) => data.pages.find((p) => p.id === id);
-  let moved = '', stay = '';
-  for (const p of data.pages) p.overlays.forEach((o, i) => {
-    const want = overlayPlaces(p, DEFAULTS)[i], got = at(built.CARMENU_AU492, o);
-    if (want.join() !== got.join()) moved += p.id + ' ';
-    if (overlayPlaces(p, { ...DEFAULTS, lowerCm: 0 })[i].join() !== [o.x, o.y].join()) stay += p.id + ' ';
-  });
-  check('pictures moved in the file as in the preview', !moved, moved);
-  check('stock height: pictures stay', !stay, stay);
-  const dy = overlayPlaces(page('Reifendruckkontrolle'), DEFAULTS)[0][1] - page('Reifendruckkontrolle').overlays[0].y;
-  check('tyre pressure picture about 9 pixels lower', dy >= 7 && dy <= 10, dy);
-  const wheel = page('Belegung_Lenkradtaste'), f32 = (buf, off) => new DataView(buf.buffer, buf.byteOffset).getFloat32(off, true);
-  const up = pageFor(wheel, DEFAULTS).pos;
-  check('steering wheel page: car raised by the lowering', Math.abs(Math.hypot(...up.map((v, k) => v - wheel.pos[k])) - 0.136) < 1e-3 && up[1] > wheel.pos[1]);
-  check('steering wheel page: raised in the file', wheel.at.every((off, k) => f32(built.CARMENU_AU492, off) === up[k]));
-  check('steering wheel page: stock height stays', pageFor(wheel, { ...DEFAULTS, lowerCm: 0 }) === wheel);
-  check('road pictures stay', overlayPlaces(page('ACC'), DEFAULTS)[0].join() === '157,1');
-  if (process.env.VERBOSE) for (const p of data.pages) p.overlays.forEach((o, i) => { const q = overlayPlaces(p, DEFAULTS)[i]; if (q[0] !== o.x || q[1] !== o.y) console.log(`  ${p.id}: ${q[0] - o.x}, ${q[1] - o.y}`); });
+  const f32 = (buf, off) => new DataView(buf.buffer, buf.byteOffset).getFloat32(off, true);
+  let file = '', far = '';
+  for (const p of data.pages) {
+    const q = pageFor(p, DEFAULTS);
+    if (p.at && !p.at.every((off, k) => f32(orig.CARMENU_AU492, off).toFixed(3) === p.pos[k].toFixed(3) && f32(built.CARMENU_AU492, off) === q.pos[k])) file += p.id + ' ';
+    if (Math.abs(Math.hypot(...q.pos.map((v, k) => v - p.pos[k])) - (p.at ? 0.136 : 0)) > 1e-3) far += p.id + ' ';
+  }
+  check('pages: car raised in the file as in the preview', !file, file);
+  check('pages: raised by the lowering, or not at all', !far, far);
+  check('stock height: pages stay', data.pages.every((p) => pageFor(p, { ...DEFAULTS, lowerCm: 0 }) === p));
+  check('start page and icons stay', data.pages.filter((p) => !p.at).length === 9, data.pages.filter((p) => !p.at).map((p) => p.id).join());
 }
 // A5 wheels (web/js/wheels.js), if files/CARMENU_AU493.orig.kzb is there
 const donorPath = `${root}files/${DONOR.name}.orig.kzb`;

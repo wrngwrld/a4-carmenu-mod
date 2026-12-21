@@ -3,7 +3,7 @@
 // Everything is an in-place edit: file sizes and directories stay the same.
 import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
 import { decodePng, encodePngExact, pngLength } from './png.js';
-import { inScene, onPage } from './render.js';
+import { inScene } from './render.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
 import { DONOR, swapWheels } from './wheels.js';
 
@@ -194,16 +194,18 @@ export const DOORS = {
   'Overlays_AU491/HUD.png': [[[205, 372], [268, 338], [330, 372], [530, 482], [205, 482]]],
   'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [[[240, 325], [645, 392], [645, 482], [240, 482]], [[560, 45], [645, 40], [645, 74], [560, 82]]],
   'Overlays_AU492/Sitze_AU492.png': [[[133, -6], [260, -6], [260, 20], [133, 16]]],                        // roof rail
+  'Overlays_AU491/nightvision.png': [[[132, 246], [139, 244], [160, 242], [160, 264], [132, 264]]],         // piece of the hood
+  'Overlays_AU492/AdBLue_AU492.png': [[[-6, -6], [260, -6], [260, 20], [-6, 20]]],                         // roof rail
   'Overlays_AU491/zentralverriegelung.png': [[[181, 90], [272, 90], [272, 144], [189, 144]]],              // grille with rings
 };
-// 'light': only the light goes, the shading stays; 'trim': chrome trim, cut out for the black optic only
-const CUT_OUT = { 'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': 'light', 'Overlays_AU492/Sitze_AU492.png': 'trim',
+// 'light': only the light goes, the shading stays; 'all': everything goes; 'trim': chrome trim, cut out for the black optic only
+const CUT_OUT = { 'Overlays_AU491/nightvision.png': 'all', 'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': 'light', 'Overlays_AU492/Sitze_AU492.png': 'trim', 'Overlays_AU492/AdBLue_AU492.png': 'trim',
   'Overlays_AU491/zentralverriegelung.png': 'trim' };
 /** the picture with its painted areas in the paint's colour (silver as shading, a sheen that stays grey) or cut out */
 export function doorPicture(img, name, opts) {
   const { width: w, height: h, channels: ch } = img;
   if (CUT_OUT[name] === 'trim' && !opts.blackOptic) return Uint8Array.from(img.data);
-  const mask = polyMask(w, h, DOORS[name], 1, CUT_OUT[name] === 'trim' ? 0.6 : 1.5), C = hexToRgb(opts.paint);
+  const mask = polyMask(w, h, DOORS[name], 1, CUT_OUT[name] === 'light' || !CUT_OUT[name] ? 1.5 : 0.6), C = hexToRgb(opts.paint);
   const out = Uint8Array.from(img.data);
   for (let i = 0; i < w * h; i++) {
     if (!mask[i]) continue;
@@ -222,23 +224,9 @@ export function doorPicture(img, name, opts) {
   return out;
 }
 
-// Pages whose picture belongs to the car's body: it moves down with it. The point (car coordinates, front at -x)
-// is where the picture sits. Road, other cars and the views through the side window stay.
-const ON_BODY = {
-  Reifendruckkontrolle: [0, 0.9, 0], Aussenbeleuchtung: [-3.1, 0.95, 0], Ambientebeleuchtung: [-0.8, 1.4, 0], Sitze: [0, 1.1, 0],
-  Umluftautomatik: [0, 1.2, 0], Zuheizer: [-1.8, 1.3, 0], Regensensor: [-1.3, 1.5, 0], Wischerwechsel: [-1.5, 1.4, 0],
-  Oelstand: [-2.4, 1.2, 0], Zentralverriegelung: [-1, 1.1, 0],
-};
-/** x and y of a page's pictures for this ride height */
-export function overlayPlaces(page, opts) {
-  const p = ON_BODY[page.id], low = lowerUnits(opts);
-  if (!p || !low) return page.overlays.map(({ x, y }) => [x, y]);
-  const a = onPage(page, p), b = onPage(page, [p[0], p[1] - low, p[2]]);
-  return page.overlays.map(({ x, y }) => [x + Math.round(b[0] - a[0]), y + Math.round(b[1] - a[1])]);
-}
-
-/** the page as it is with these options. On the steering wheel page the camera is right at the side window and
- *  Audi's picture fills the frame: there the car is raised again, so that the lowered body fits the picture. */
+/** the page as it is with these options. Many of Audi's pictures are drawn around the car at stock height (glow on
+ *  the headlights, holes in the shape of the car): there a lowered car is raised again by as much, with the floor
+ *  and its shadow, which move with it. */
 export function pageFor(page, opts) {
   const low = lowerUnits(opts);
   if (!page.at || !low) return page;
@@ -300,11 +288,6 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, 
     page.at?.forEach((off, k) => {
       if (Math.abs(car.dv.getFloat32(off, true) - page.pos[k]) > 1e-3) throw new Error(page.id + ': unexpected car position');
       if (pos[k] !== page.pos[k]) car.dv.setFloat32(off, pos[k], true);
-    });
-    overlayPlaces(page, opts).forEach((place, i) => {
-      const o = page.overlays[i];
-      if (car.dv.getFloat32(o.off, true) !== o.x || car.dv.getFloat32(o.off + 4, true) !== o.y) throw new Error(page.id + ': unexpected picture position');
-      place.forEach((v, k) => car.dv.setFloat32(o.off + 4 * k, v, true));
     });
   }
   const put = (name, data) => {

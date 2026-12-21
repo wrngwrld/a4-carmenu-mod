@@ -11,6 +11,7 @@ PAGES = [
     ('Reifendruckkontrolle', 'Tyre pressure', ['Reifendruckkontrolle_overlay']),
     ('Aussenbeleuchtung', 'Exterior lighting', ['Aussenbeleuchtung_overlay']),
     ('Ambientebeleuchtung', 'Ambient lighting', ['Ambientbeleuchtung_overlay']),
+    ('AmbientlightWizard', 'Ambient lighting colours', ['AmbientlightOverlays']),
     ('Sitze', 'Seats', ['Sitze_overlay']),
     ('Einparkhilfe', 'Parking aid', ['Einparkhilfe_overlay']),
     ('ACC', 'Adaptive cruise control', ['ACC_overlay']),
@@ -30,12 +31,23 @@ PAGES = [
     ('Zuheizer', 'Auxiliary heater', ['Zuheizer_overlay']),
     ('Zentralverriegelung', 'Central locking', ['Zentralverriegelung_overlay']),
     ('Garagentoroeffner', 'Garage door opener', ['Garagentoroeffner_overlay']),
+    ('Garagentor_Anlernen_Scheinwerfer_Links', 'Garage door: teach-in, left headlight', ['Garagentor_Anlernen_Scheinwerfer_Links']),
+    ('Garagentor_Anlernen_Audiringe', 'Garage door: teach-in, rings', ['Garagentor_Anlernen_Audiringe']),
+    ('Garagentor_Anlernen_Scheinwerfer_Rechts', 'Garage door: teach-in, right headlight', ['Garagentor_Anlernen_Scheinwerfer_rechts']),
+    ('Garagentor_Anlernen_Innenspiegel', 'Garage door: teach-in, mirror', ['Garagentor_Anlernen_Innenspiegel']),
     ('Regensensor', 'Rain sensor', ['Regensensor_overlay']),
     ('Wischerwechsel', 'Wiper change', ['Wischerwechsel_overlay']),
     ('Oelstand', 'Oil level', ['Oelstand_overlay']),
+    ('AdBlue_492', 'AdBlue', ['Adblue_overlay']),
+    ('Serviceintervalle', 'Service intervals', ['ServiceIntervalle_Vorne', 'ServiceIntervalle_Hinten', 'Laptop']),
     ('Fahrzeuginfo', 'Vehicle information', ['Fahrzeuginfo_overlay']),
     ('Datum_Uhrzeit', 'Date and time', ['Datum_Uhrzeit']),
 ]
+# pages whose picture does not touch the car: icons, things on the road, pictures that cover everything
+APART = {'0_Default_Position', 'Tempowarnung', 'Fahrzeuginfo', 'Datum_Uhrzeit', 'PEA', 'Lane_Assist', 'Audi_Pre_Sense',
+         'HUD', 'Garagentor_Anlernen_Innenspiegel'}
+# the ambient light picture has a second one with the lights (its shader adds them in the colours that are set)
+LIGHT = {'AmbientlightWizardLightOff': 'Overlays_AU491/Ambientlight_B9.png'}
 LAYERS = '/Layers/carMenu_B9_root/carMenue_complete_offscreen/overlays/'
 IMAGES = '/Resource Files/Images/'
 FILES = {'Fahrzeuginfo': 'Fahrzeuginfo_Alt'}          # texture name -> file name, where they differ
@@ -77,7 +89,7 @@ def pages(directory, buf):
         return out
 
     def layer(n):
-        data, start = entry(LAYERS + n), by_path[LAYERS + n]['off']
+        data = entry(LAYERS + n)
         i = data.find(struct.pack('<III', 40, 0x801, 2))            # 2D transform
         j = data.find(struct.pack('<III', 20, 0x7cf, 2))            # texture
         sx, sy, turn, x, y = struct.unpack_from('<5f', data, i + 20)
@@ -88,7 +100,10 @@ def pages(directory, buf):
         path = 'Overlays_%s/%s' % ('AU492' if len(tex) > 1 else 'AU491', file)
         if IMAGES + path not in by_path:
             raise SystemExit(n + ': no picture ' + path)
-        return {'img': path, 'x': x, 'y': y, 'turn': round(turn, 4), 'off': start + i + 32}      # off: x and y in the file
+        o = {'img': path, 'x': x, 'y': y, 'turn': round(turn, 4)}
+        if tex[-1] in LIGHT:
+            o['light'] = LIGHT[tex[-1]]
+        return o
 
     out = []
     start = clip('0_Default_Position')
@@ -103,6 +118,6 @@ def pages(directory, buf):
                     'lights': [{'pos': vec('Point Light%d' % k), 'att': v['Point Light%d' % k, 'att']} for k in (0, 1)],
                     'body': vec('ReflectionAdjustmentNode'), 'glass': vec('WindowReflectionAdjustmentNode'),
                     'overlays': [layer(n) for n in layers]})
-        if c == 'Belegung_Lenkradtaste':       # file offsets of pos: the customizer raises the car on this page
+        if c not in APART:                     # file offsets of pos: the customizer raises a lowered car there
             out[-1]['at'] = [where['CarmenueObjects', k] for k in ('tx', 'ty', 'tz')]
     return out

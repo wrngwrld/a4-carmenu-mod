@@ -113,6 +113,10 @@
    5819130,
    146
   ],
+  "/Resource Files/Images/Overlays_AU491/Saule_rechts.png": [
+   5684177,
+   6175
+  ],
   "/Mesh Data/AU492_Exterior": [
    252102,
    937488
@@ -157,6 +161,14 @@
    4338191,
    7711
   ],
+  "/Resource Files/Images/Overlays_AU491/AmbientlightWizardLightOff.png": [
+   4353518,
+   41777
+  ],
+  "/Resource Files/Images/Overlays_AU491/Ambientlight_B9.png": [
+   4437197,
+   18139
+  ],
   "/Resource Files/Images/Overlays_AU491/Aussenbeleuchtung.png": [
    4474149,
    84830
@@ -168,6 +180,18 @@
   "/Resource Files/Images/Overlays_AU491/Fahrzeuginfo_Alt.png": [
    4879971,
    2289
+  ],
+  "/Resource Files/Images/Overlays_AU491/Gabel.png": [
+   4882264,
+   2636
+  ],
+  "/Resource Files/Images/Overlays_AU491/GaragentorAnlernen_Audiringe.png": [
+   4884904,
+   13658
+  ],
+  "/Resource Files/Images/Overlays_AU491/Garagentor_Anlernen_Innenspiegel.png": [
+   4898566,
+   120348
   ],
   "/Resource Files/Images/Overlays_AU491/HUD.png": [
    5107290,
@@ -185,9 +209,17 @@
    5534779,
    149394
   ],
+  "/Resource Files/Images/Overlays_AU491/ServiceintervalleVorne.png": [
+   5690356,
+   5177
+  ],
   "/Resource Files/Images/Overlays_AU491/Verkehrszeichen.png": [
    5793972,
    25154
+  ],
+  "/Resource Files/Images/Overlays_AU491/Werkzeugwagen.png": [
+   5819280,
+   18715
   ],
   "/Resource Files/Images/Overlays_AU491/Wischerwechsel.png": [
    5837999,
@@ -236,6 +268,10 @@
   "/Resource Files/Images/Overlays_AU492/Abstandwarner_AU492.png": [
    5929498,
    31072
+  ],
+  "/Resource Files/Images/Overlays_AU492/AdBLue_AU492.png": [
+   5992522,
+   14796
   ],
   "/Resource Files/Images/Overlays_AU492/Belegung_Lenkradtaste_AU492.png": [
    6007322,
@@ -411,9 +447,13 @@
      "img": "Overlays_AU492/RDK_AU492.png",
      "x": 339.0,
      "y": 91.0,
-     "turn": 0.0,
-     "off": 2677844
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2734324,
+    2734396,
+    2734468
    ]
   },
   {
@@ -462,9 +502,13 @@
      "img": "Overlays_AU491/Aussenbeleuchtung.png",
      "x": 253.0,
      "y": 72.0,
-     "turn": 0.8,
-     "off": 2673999
+     "turn": 0.8
     }
+   ],
+   "at": [
+    2721784,
+    2721856,
+    2721928
    ]
   },
   {
@@ -513,9 +557,69 @@
      "img": "Overlays_AU491/Ambientlight.png",
      "x": 393.0,
      "y": 170.0,
-     "turn": 0.0,
-     "off": 2673177
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2711776,
+    2711848,
+    2711920
+   ]
+  },
+  {
+   "id": "AmbientlightWizard",
+   "label": "Ambient lighting colours",
+   "pos": [
+    3.22,
+    0.9,
+    0.47
+   ],
+   "rot": [
+    3.0,
+    55.0,
+    -10.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      35.0,
+      33.0,
+      3.0
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      70.0,
+      68.0,
+      90.0
+     ],
+     "att": 0.7
+    }
+   ],
+   "body": [
+    84.0,
+    -22.0,
+    62.0
+   ],
+   "glass": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    {
+     "img": "Overlays_AU491/AmbientlightWizardLightOff.png",
+     "x": 342.0,
+     "y": 150.0,
+     "turn": 0.0,
+     "light": "Overlays_AU491/Ambientlight_B9.png"
+    }
+   ],
+   "at": [
+    2715112,
+    2715184,
+    2715256
    ]
   },
   {
@@ -564,9 +668,13 @@
      "img": "Overlays_AU492/Sitze_AU492.png",
      "x": 395.0,
      "y": 148.0,
-     "turn": 0.0,
-     "off": 2678467
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2729320,
+    2729392,
+    2729464
    ]
   },
   {
@@ -615,9 +723,13 @@
      "img": "Overlays_AU491/Einparkhilfe.png",
      "x": 90.0,
      "y": 0.0,
-     "turn": 0.0,
-     "off": 2674308
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2725120,
+    2725192,
+    2725264
    ]
   },
   {
@@ -666,9 +778,13 @@
      "img": "Overlays_AU492/ACC_AU492.png",
      "x": 157.0,
      "y": 1.0,
-     "turn": 0.0,
-     "off": 2672582
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2710108,
+    2710180,
+    2710252
    ]
   },
   {
@@ -717,9 +833,13 @@
      "img": "Overlays_AU492/Abstandwarner_AU492.png",
      "x": 157.0,
      "y": 1.0,
-     "turn": 0.0,
-     "off": 2672277
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2746240,
+    2746312,
+    2746384
    ]
   },
   {
@@ -768,9 +888,13 @@
      "img": "Overlays_AU492/Stauassist_AU492.png",
      "x": 5.0,
      "y": 0.0,
-     "turn": 0.0,
-     "off": 2679257
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2747908,
+    2747980,
+    2748052
    ]
   },
   {
@@ -819,8 +943,7 @@
      "img": "Overlays_AU491/laneAssist.png",
      "x": 313.0,
      "y": 0.0,
-     "turn": 0.0,
-     "off": 2675709
+     "turn": 0.0
     }
    ]
   },
@@ -870,9 +993,13 @@
      "img": "Overlays_AU492/SideAssist_492.png",
      "x": 255.0,
      "y": 0.0,
-     "turn": 0.0,
-     "off": 2678157
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2720116,
+    2720188,
+    2720260
    ]
   },
   {
@@ -921,8 +1048,7 @@
      "img": "Overlays_AU491/preSense.png",
      "x": 260.0,
      "y": 133.0,
-     "turn": 0.0,
-     "off": 2677234
+     "turn": 0.0
     }
    ]
   },
@@ -972,9 +1098,13 @@
      "img": "Overlays_AU491/nightvision.png",
      "x": 369.0,
      "y": 98.0,
-     "turn": 0.0,
-     "off": 2676014
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2742904,
+    2742976,
+    2743048
    ]
   },
   {
@@ -1023,9 +1153,13 @@
      "img": "Overlays_AU491/Verkehrszeichen.png",
      "x": 193.0,
      "y": 0.0,
-     "turn": 0.0,
-     "off": 2680377
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2770976,
+    2771048,
+    2771120
    ]
   },
   {
@@ -1074,8 +1208,7 @@
      "img": "Overlays_AU491/tempowarnung.png",
      "x": 520.0,
      "y": 70.0,
-     "turn": 0.0,
-     "off": 2686595
+     "turn": 0.0
     }
    ]
   },
@@ -1125,8 +1258,7 @@
      "img": "Overlays_AU491/PEA.png",
      "x": 179.0,
      "y": 82.0,
-     "turn": 0.0,
-     "off": 2676937
+     "turn": 0.0
     }
    ]
   },
@@ -1176,9 +1308,13 @@
      "img": "Overlays_AU491/pausenempfehlung.png",
      "x": 0.0,
      "y": 0.0,
-     "turn": 0.0,
-     "off": 2676628
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2730988,
+    2731060,
+    2731132
    ]
   },
   {
@@ -1227,8 +1363,7 @@
      "img": "Overlays_AU491/HUD.png",
      "x": -50.0,
      "y": 0.0,
-     "turn": 0.0,
-     "off": 2674919
+     "turn": 0.0
     }
    ]
   },
@@ -1278,8 +1413,7 @@
      "img": "Overlays_AU492/Belegung_Lenkradtaste_AU492.png",
      "x": 9.0,
      "y": 0.0,
-     "turn": 0.0,
-     "off": 2671455
+     "turn": 0.0
     }
    ],
    "at": [
@@ -1334,9 +1468,13 @@
      "img": "Overlays_AU491/umluft.png",
      "x": 380.0,
      "y": 138.0,
-     "turn": 0.0,
-     "off": 2679563
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2769308,
+    2769380,
+    2769452
    ]
   },
   {
@@ -1385,9 +1523,13 @@
      "img": "Overlays_AU491/zuheizer.png",
      "x": 355.0,
      "y": 178.0,
-     "turn": 0.0,
-     "off": 2681304
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2777432,
+    2777504,
+    2777576
    ]
   },
   {
@@ -1436,9 +1578,13 @@
      "img": "Overlays_AU491/zentralverriegelung.png",
      "x": 340.0,
      "y": 169.0,
-     "turn": 0.0,
-     "off": 2680991
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2774288,
+    2774360,
+    2774432
    ]
   },
   {
@@ -1487,8 +1633,227 @@
      "img": "Overlays_AU492/Garagentoroeffner_AU492.png",
      "x": 179.0,
      "y": 56.0,
-     "turn": 0.0,
-     "off": 2682838
+     "turn": 0.0
+    }
+   ],
+   "at": [
+    2741236,
+    2741308,
+    2741380
+   ]
+  },
+  {
+   "id": "Garagentor_Anlernen_Scheinwerfer_Links",
+   "label": "Garage door: teach-in, left headlight",
+   "pos": [
+    3.0,
+    0.7,
+    0.75
+   ],
+   "rot": [
+    -1.0,
+    170.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      50.0,
+      22.0,
+      -20.0
+     ],
+     "att": 0.6
+    },
+    {
+     "pos": [
+      9.0,
+      40.0,
+      -5.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    100.0,
+    1.0,
+    0.0
+   ],
+   "glass": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    {
+     "img": "Overlays_AU491/GaragentorAnlernen_Audiringe.png",
+     "x": 446.0,
+     "y": 275.0,
+     "turn": 0.0
+    }
+   ],
+   "at": [
+    2765004,
+    2765076,
+    2765148
+   ]
+  },
+  {
+   "id": "Garagentor_Anlernen_Audiringe",
+   "label": "Garage door: teach-in, rings",
+   "pos": [
+    3.0,
+    0.7,
+    0.75
+   ],
+   "rot": [
+    -1.0,
+    170.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      50.0,
+      22.0,
+      -20.0
+     ],
+     "att": 0.6
+    },
+    {
+     "pos": [
+      9.0,
+      40.0,
+      -5.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    100.0,
+    1.0,
+    0.0
+   ],
+   "glass": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    {
+     "img": "Overlays_AU491/GaragentorAnlernen_Audiringe.png",
+     "x": 358.0,
+     "y": 275.0,
+     "turn": 0.0
+    }
+   ],
+   "at": [
+    2763336,
+    2763408,
+    2763480
+   ]
+  },
+  {
+   "id": "Garagentor_Anlernen_Scheinwerfer_Rechts",
+   "label": "Garage door: teach-in, right headlight",
+   "pos": [
+    3.0,
+    0.7,
+    0.75
+   ],
+   "rot": [
+    -1.0,
+    170.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      50.0,
+      22.0,
+      -20.0
+     ],
+     "att": 0.6
+    },
+    {
+     "pos": [
+      9.0,
+      40.0,
+      -5.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    100.0,
+    1.0,
+    0.0
+   ],
+   "glass": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    {
+     "img": "Overlays_AU491/GaragentorAnlernen_Audiringe.png",
+     "x": 256.0,
+     "y": 275.0,
+     "turn": 0.0
+    }
+   ],
+   "at": [
+    2760000,
+    2760072,
+    2760144
+   ]
+  },
+  {
+   "id": "Garagentor_Anlernen_Innenspiegel",
+   "label": "Garage door: teach-in, mirror",
+   "pos": [
+    16.8,
+    1.7,
+    3.94
+   ],
+   "rot": [
+    0.0,
+    -2.67,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      35.0,
+      27.0,
+      3.0
+     ],
+     "att": 0.5
+    },
+    {
+     "pos": [
+      -90.0,
+      68.0,
+      90.0
+     ],
+     "att": 0.8
+    }
+   ],
+   "body": [
+    -29.0,
+    -20.0,
+    38.0
+   ],
+   "glass": [
+    0.0,
+    7.0,
+    0.0
+   ],
+   "overlays": [
+    {
+     "img": "Overlays_AU491/Garagentor_Anlernen_Innenspiegel.png",
+     "x": 14.0,
+     "y": 0.0,
+     "turn": 0.0
     }
    ]
   },
@@ -1538,9 +1903,13 @@
      "img": "Overlays_AU491/Regensensor.png",
      "x": 222.0,
      "y": 2.0,
-     "turn": 0.0,
-     "off": 2677539
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2732656,
+    2732728,
+    2732800
    ]
   },
   {
@@ -1589,9 +1958,13 @@
      "img": "Overlays_AU491/Wischerwechsel.png",
      "x": 420.0,
      "y": 163.0,
-     "turn": 0.0,
-     "off": 2680686
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2772620,
+    2772692,
+    2772764
    ]
   },
   {
@@ -1640,9 +2013,135 @@
      "img": "Overlays_AU491/Oelstand.png",
      "x": 280.0,
      "y": 140.0,
-     "turn": 0.0,
-     "off": 2676327
+     "turn": 0.0
     }
+   ],
+   "at": [
+    2737900,
+    2737972,
+    2738044
+   ]
+  },
+  {
+   "id": "AdBlue_492",
+   "label": "AdBlue",
+   "pos": [
+    8.0,
+    1.0,
+    -0.4
+   ],
+   "rot": [
+    0.0,
+    -90.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      -4.0,
+      26.0,
+      -18.0
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      30.0,
+      38.0,
+      90.0
+     ],
+     "att": 0.6
+    }
+   ],
+   "body": [
+    -2.7,
+    36.0,
+    18.0
+   ],
+   "glass": [
+    0.0,
+    7.0,
+    0.0
+   ],
+   "overlays": [
+    {
+     "img": "Overlays_AU492/AdBLue_AU492.png",
+     "x": 407.0,
+     "y": 120.0,
+     "turn": 0.0
+    }
+   ],
+   "at": [
+    2779600,
+    2779672,
+    2779744
+   ]
+  },
+  {
+   "id": "Serviceintervalle",
+   "label": "Service intervals",
+   "pos": [
+    -2.0,
+    -1.3,
+    -1.0
+   ],
+   "rot": [
+    0.0,
+    182.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      -2.0,
+      14.0,
+      -10.0
+     ],
+     "att": 0.4
+    },
+    {
+     "pos": [
+      21.0,
+      14.0,
+      14.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    31.0,
+    -6.4,
+    1.8
+   ],
+   "glass": [
+    2.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    {
+     "img": "Overlays_AU491/ServiceintervalleVorne.png",
+     "x": 327.0,
+     "y": 80.0,
+     "turn": 0.0
+    },
+    {
+     "img": "Overlays_AU491/Gabel.png",
+     "x": 348.0,
+     "y": 260.0,
+     "turn": 0.0
+    },
+    {
+     "img": "Overlays_AU491/Werkzeugwagen.png",
+     "x": 318.0,
+     "y": 260.0,
+     "turn": 0.0
+    }
+   ],
+   "at": [
+    2736424,
+    2736496,
+    2736568
    ]
   },
   {
@@ -1691,8 +2190,7 @@
      "img": "Overlays_AU491/Fahrzeuginfo_Alt.png",
      "x": 550.0,
      "y": 107.0,
-     "turn": 0.0,
-     "off": 2674613
+     "turn": 0.0
     }
    ]
   },
@@ -1742,8 +2240,7 @@
      "img": "Overlays_AU491/datum_uhrzeit.png",
      "x": 510.0,
      "y": 72.0,
-     "turn": 0.0,
-     "off": 2688390
+     "turn": 0.0
     }
    ]
   }

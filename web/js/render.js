@@ -71,14 +71,6 @@ const apply = (R, p, t) => [0, 1, 2].map((i) => R[3 * i] * p[0] + R[3 * i + 1] *
 /** a direction of the car (its own coordinates) on a page, in the scene's */
 export const inScene = (page, v) => apply(euler(page.rot), v, [0, 0, 0]);
 
-/** a point of the car (its own coordinates) on a page of the car menu, in pixels of the screen */
-export function onPage(page, p) {
-  const q = apply(euler(page.rot), p, page.pos).map((v, i) => v - PAGE.eye[i]), C = PAGE.cam;
-  const [x, y, z] = [0, 1, 2].map((i) => C[i] * q[0] + C[3 + i] * q[1] + C[6 + i] * q[2]);
-  const f = PAGE.w / 2 / Math.tan(deg(PAGE.fov / 2));
-  return [PAGE.w / 2 - (f * x) / z, PAGE.h / 2 + (f * y) / z];
-}
-
 export const VIEWS = {
   driveSelect: { lights: 'driveSelect', turn: 51, scale: 0.936, eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 34, crop: [325, 195, 630, 371] },
   carMenu: { lights: 'carMenu', turn: 0, scale: 1, eye: [18.2, 3.6, 4.5], cam: mul3(mat3RotY(92), mat3RotX(-7.7)), fov: 30, crop: [560, 180, 800, 319] },
@@ -442,7 +434,11 @@ export class Preview {
     this.drawCar(cam, vp, [this.mirror]);
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.textured('scene_grid', mul4(vp, model(cam.R, 0.97, apply(cam.R, [0, 0.01, 0], cam.t))), this.gridBuf, { gain: 0.92, count: this.gridCount });
-    if (this.page.id !== 'Oelstand') {
+    if (this.page.id === 'Serviceintervalle') {          // the lifting platform's column (SI_pole)
+      const R = mul3(cam.R, euler([0, -108, -9.92])), w = 39 * 0.011, h = 235 * 0.011;
+      const mvp = mul4(vp, model(R, 1, apply(cam.R, [-4.28, 2.45, 0], cam.t)));
+      this.textured('scene_pole', mvp, [-w, h, 0, 0, 0, -w, -h, 0, 0, 1, w, -h, 0, 1, 1, -w, h, 0, 0, 0, w, -h, 0, 1, 1, w, h, 0, 1, 0]);
+    } else if (this.page.id !== 'Oelstand') {
       const [a, b, c, e, y] = [-0.118 - 5, -0.118 + 5, -0.017 - 4.75, -0.017 + 4.75, 0.1];
       this.textured('scene_shadow', mul4(vp, model(cam.R, 1, cam.t)), [a, y, c, 0, 0, b, y, c, 1, 0, b, y, e, 1, 1, a, y, c, 0, 0, b, y, e, 1, 1, a, y, e, 0, 1], { kind: 1 });
     }

@@ -30,7 +30,7 @@ NEEDED = ([f'/Materials/{s}/{m}' for s, ms in SHADERS.items() for m in ms] + LOW
                                   'Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap/minus_y.png',
                                   'Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png')]
           + [IMAGES + n for n in ('Gridtexture/grid_new.png', 'Gridtexture/horizon_new.png',
-                                  'Overlays_AU491/WeicheMaske2.png')]
+                                  'Overlays_AU491/WeicheMaske2.png', 'Overlays_AU491/Saule_rechts.png')]
           + ['/Mesh Data/AU492_' + m for m in ('Exterior', 'Glas', 'Interior', 'Tires', 'Reflection')]
           + ['/Mesh Data/newGrid']
           + ['/Scenes/B9_driveSelect/Point Light1', '/Scenes/B9_driveSelect/Point Light',
@@ -41,7 +41,7 @@ def main():
     directory = json.load(open('files/dir_AU492.json'))
     files = directory['files']
     menu = pages(directory, open('files/%s.orig.kzb' % CAR, 'rb').read())
-    overlays = sorted({IMAGES + o['img'] for p in menu for o in p['overlays']})
+    overlays = sorted({IMAGES + o[k] for p in menu for o in p['overlays'] for k in ('img', 'light') if k in o})
     entries = {}
     for p in NEEDED + overlays:
         f = [x for x in files if x['path'] == p]

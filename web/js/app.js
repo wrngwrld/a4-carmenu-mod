@@ -1,5 +1,5 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { atlas, baseCar, cubeFace, DEFAULTS, doorPicture, DOORS, lowerUnits, materials, NAMES, overlayPlaces, pageFor, pictures, recolour } from './build.js';
+import { atlas, baseCar, cubeFace, DEFAULTS, doorPicture, DOORS, lowerUnits, materials, NAMES, pageFor, pictures, recolour } from './build.js';
 import { CarFile } from './kzb.js';
 import { customScript, makeZip, sha256 } from './pack.js';
 import { Preview } from './render.js';
@@ -111,12 +111,23 @@ function showWheels(o) {      // the tyre and rim mesh in the preview
 
 let pageId = '0_Default_Position';
 const overlayCache = {};
+/** the interior with its ambient lights on, as Materials/Ambientlight_overlay adds them; here all in red */
+const AMBIENT = [1, 0.07, 0.05];
+function ambient(off, light) {
+  const n = off.width * off.height, data = new Uint8Array(4 * n), c0 = off.channels, c1 = light.channels;
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    for (let c = 0; c < c1; c++) sum += light.data[c1 * i + c];
+    for (let c = 0; c < 3; c++) data[4 * i + c] = Math.min(255, off.data[c0 * i] + AMBIENT[c] * sum);
+    data[4 * i + 3] = off.data[c0 * i + c0 - 1];
+  }
+  return { width: off.width, height: off.height, channels: 4, data };
+}
 function showPage(o) {
   const page = data.pages.find((p) => p.id === pageId);
-  const places = overlayPlaces(page, o);
-  preview.setPage?.(pageFor(page, o), page.overlays.map(({ img: name, turn }, i) => {
-    const [x, y] = places[i];
-    const img = overlayCache[name] ||= car.image(name).img;
+  preview.setPage?.(pageFor(page, o), page.overlays.map(({ img: name, x, y, turn, light }) => {
+    let img = overlayCache[name] ||= car.image(name).img;
+    if (light) img = overlayCache[light] ||= ambient(img, car.image(light).img);
     return { x, y, turn, img: o && DOORS[name] ? { ...img, data: doorPicture(img, name, o) } : img };
   }));
 }
@@ -172,7 +183,7 @@ function start() {
   preview.setLook({ ...lookFor(opts), lights, atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: grey(sh) } });
   const pic = (name) => car.image(name).img;
   preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('AU492_Reflection'),
-    images: { grid: pic('Gridtexture/grid_new.png'), horizon: pic('Gridtexture/horizon_new.png'), shade: pic('Overlays_AU491/WeicheMaske2.png'), shadow: sh } });
+    images: { grid: pic('Gridtexture/grid_new.png'), horizon: pic('Gridtexture/horizon_new.png'), shade: pic('Overlays_AU491/WeicheMaske2.png'), shadow: sh, pole: pic('Overlays_AU491/Saule_rechts.png') } });
   preview.enableOrbit?.(setView);
 
   $('pics').innerHTML = '';
