@@ -4,10 +4,10 @@ Personal mod of the MMI car menu model, **only** for `MHI2Q_ER_AUG22_P5092` (MU1
 The `.kzb` files are Audi's, so they are **not in git** (`.gitignore`). After cloning, rebuild them
 from the firmware archive (see *Setup*). Keep the folder and the repo private.
 
-![preview](preview.png)
+![In the car: main menu and drive select](screens.jpg)
 
-(Main menu: the pictures themselves. The other two are drawn from the 3D model, not photos: the light lines
-sit a little differently on the real screen, see *Preview*.)
+In the car, version 3. Stock against modified on more screens, drawn from the files: [preview.png](preview.png)
+(see *Preview*).
 
 | Screen | File | What |
 |---|---|---|
