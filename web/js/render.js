@@ -68,6 +68,14 @@ function mat3RotZ(a) { const c = Math.cos(deg(a)), s = Math.sin(deg(a)); return 
 const euler = ([x, y, z]) => mul3(mat3RotZ(z), mul3(mat3RotY(y), mat3RotX(x)));
 const apply = (R, p, t) => [0, 1, 2].map((i) => R[3 * i] * p[0] + R[3 * i + 1] * p[1] + R[3 * i + 2] * p[2] + t[i]);
 
+/** a point of the car (its own coordinates) on a page of the car menu, in pixels of the screen */
+export function onPage(page, p) {
+  const q = apply(euler(page.rot), p, page.pos).map((v, i) => v - PAGE.eye[i]), C = PAGE.cam;
+  const [x, y, z] = [0, 1, 2].map((i) => C[i] * q[0] + C[3 + i] * q[1] + C[6 + i] * q[2]);
+  const f = PAGE.w / 2 / Math.tan(deg(PAGE.fov / 2));
+  return [PAGE.w / 2 - (f * x) / z, PAGE.h / 2 + (f * y) / z];
+}
+
 export const VIEWS = {
   driveSelect: { lights: 'driveSelect', turn: 51, scale: 0.936, eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 34, crop: [325, 195, 630, 371] },
   carMenu: { lights: 'carMenu', turn: 0, scale: 1, eye: [18.2, 3.6, 4.5], cam: mul3(mat3RotY(92), mat3RotX(-7.7)), fov: 30, crop: [560, 180, 800, 319] },
@@ -263,12 +271,12 @@ export class Preview {
     if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   }
 
-  /** page of the car menu (data/au492.json) and its pictures: [{img, x, y}] */
+  /** page of the car menu (data/au492.json) and its pictures: [{img, x, y, turn}] */
   setPage(page, overlays) {
     this.page = page;
-    this.overlays = overlays.map(({ img, x, y }, i) => {
+    this.overlays = overlays.map(({ img, x, y, turn }, i) => {
       this.picture('overlay' + i, img);
-      return { key: 'overlay' + i, x, y, w: img.width, h: img.height };
+      return { key: 'overlay' + i, x, y, turn, w: img.width, h: img.height };
     });
     this.draw();
   }
@@ -292,11 +300,12 @@ export class Preview {
     locs.forEach((l) => gl.disableVertexAttribArray(l));
   }
 
-  /** a picture at x, y (pixels of the page's frame) */
-  sprite(key, win, x, y, w, h, kind = 0) {
+  /** a picture at x, y (pixels of the page's frame), turned clockwise by some degrees about that corner */
+  sprite(key, win, x, y, w, h, kind = 0, turn = 0) {
     const X = (v) => (2 * (PAGE.x + v - win.x0)) / win.w - 1, Y = (v) => 1 - (2 * (PAGE.y + v - win.y0)) / win.h;
-    const [l, r, t, b] = [X(x), X(x + w), Y(y), Y(y + h)];
-    this.textured(key, IDENTITY, [l, t, 0, 0, 0, l, b, 0, 0, 1, r, b, 0, 1, 1, l, t, 0, 0, 0, r, b, 0, 1, 1, r, t, 0, 1, 0], { kind });
+    const c = Math.cos(deg(turn)), s = Math.sin(deg(turn));
+    const at = (u, v) => [X(x + u * w * c - v * h * s), Y(y + u * w * s + v * h * c), 0, u, v];
+    this.textured(key, IDENTITY, [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]].flatMap(([u, v]) => at(u, v)), { kind });
   }
 
   texture2d(key, w, h, format, data) {
@@ -440,7 +449,7 @@ export class Preview {
     const gl = this.gl;
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    for (const o of this.overlays) this.sprite(o.key, win, o.x, o.y, o.w, o.h);
+    for (const o of this.overlays) this.sprite(o.key, win, o.x, o.y, o.w, o.h, 0, o.turn);
     this.sprite('scene_shade', win, 0, -200, PAGE.fw, PAGE.fh + 400, 1);
     if (win.x0 < PAGE.x) {
       const x = Math.ceil(((PAGE.x - win.x0) / win.w) * this.canvas.width);

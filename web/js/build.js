@@ -3,6 +3,7 @@
 // Everything is an in-place edit: file sizes and directories stay the same.
 import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
 import { decodePng, encodePngExact, pngLength } from './png.js';
+import { onPage } from './render.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
 import { DONOR, swapWheels } from './wheels.js';
 
@@ -206,6 +207,21 @@ export function doorPicture(img, name, opts) {
   return out;
 }
 
+// Pages whose picture belongs to the car's body: it moves down with it. The point (car coordinates, front at -x)
+// is where the picture sits. Road, other cars and the views through the side window stay.
+const ON_BODY = {
+  Reifendruckkontrolle: [0, 0.9, 0], Aussenbeleuchtung: [-3.1, 0.95, 0], Ambientebeleuchtung: [-0.8, 1.4, 0], Sitze: [0, 1.1, 0],
+  Umluftautomatik: [0, 1.2, 0], Zuheizer: [-1.8, 1.3, 0], Regensensor: [-1.3, 1.5, 0], Wischerwechsel: [-1.5, 1.4, 0],
+  Oelstand: [-2.4, 1.2, 0], Zentralverriegelung: [-1, 1.1, 0],
+};
+/** x and y of a page's pictures for this ride height */
+export function overlayPlaces(page, opts) {
+  const p = ON_BODY[page.id], low = lowerUnits(opts);
+  if (!p || !low) return page.overlays.map(({ x, y }) => [x, y]);
+  const a = onPage(page, p), b = onPage(page, [p[0], p[1] - low, p[2]]);
+  return page.overlays.map(({ x, y }) => [x + Math.round(b[0] - a[0]), y + Math.round(b[1] - a[1])]);
+}
+
 /** quantise the changed pixels more coarsely until the PNG fits */
 function fit(img, was, header, length, what, whole = false) {
   if (img.channels === 4) {               // fully transparent pixels: colour does not matter, zero packs best
@@ -235,7 +251,7 @@ export function baseCar(orig, entries, opts, donor) {
 }
 
 /** CARMENU_AU492.kzb, modified (a new Uint8Array) */
-export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null) {
+export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, pages = []) {
   const base = baseCar(orig, entries, opts, donor);
   if (base.atlas) log('A5 wheels in the 3D model');
   const out = Uint8Array.from(base.bytes);
@@ -255,6 +271,13 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null) 
     }
     car.dv.setFloat32(off + 32, -lower, true);
     car.dv.setFloat32(car.record(node, P.TRANS_Y)[0], -lower, true);
+  }
+  for (const page of pages) {
+    overlayPlaces(page, opts).forEach((place, i) => {
+      const o = page.overlays[i];
+      if (car.dv.getFloat32(o.off, true) !== o.x || car.dv.getFloat32(o.off + 4, true) !== o.y) throw new Error(page.id + ': unexpected picture position');
+      place.forEach((v, k) => car.dv.setFloat32(o.off + 4 * k, v, true));
+    });
   }
   const put = (name, data) => {
     const im = src.image(name);
@@ -427,7 +450,7 @@ export function buildAll(originals, data, opts, log = () => {}) {
   for (const name of NAMES) {
     log(name);
     out[name] = name === 'CARMENU_AU492'
-      ? buildCarmenu(originals[name], data.carmenu, opts, log, { bytes: originals[DONOR.name], entries: data.donor.entries })
+      ? buildCarmenu(originals[name], data.carmenu, opts, log, { bytes: originals[DONOR.name], entries: data.donor.entries }, data.pages)
       : buildPictures(originals[name], data.pictures[name], opts, log);
   }
   return out;

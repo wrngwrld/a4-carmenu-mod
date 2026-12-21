@@ -41,7 +41,7 @@ def main():
     directory = json.load(open('files/dir_AU492.json'))
     files = directory['files']
     menu = pages(directory, open('files/%s.orig.kzb' % CAR, 'rb').read())
-    overlays = sorted({IMAGES + o[0] for p in menu for o in p['overlays']})
+    overlays = sorted({IMAGES + o['img'] for p in menu for o in p['overlays']})
     entries = {}
     for p in NEEDED + overlays:
         f = [x for x in files if x['path'] == p]

@@ -160,8 +160,9 @@ needed in between.
 - The preview is the MMI's own model, materials, reflection images, lights and positions, drawn in the browser.
   Drive select's reflections were compared with a photo of the real screen; the car menu's pages come from the
   same file but have not been compared with photos yet. The pages are the left-hand drive ones.
-- The pictures the car menu lays over the car are drawn for the stock ride height. On a lowered car they sit a
-  little too high (about 9 pixels at 9 cm), on the MMI as in the preview.
+- The pictures the car menu lays over the car (headlight glow, seats, tyre pressure ...) are drawn for the stock
+  ride height. Packages from the customizer move them down with the body; with the ready-made look they sit
+  about 10 pixels too high.
 - The car's own door on the *Head-up display* and *Steering wheel button* pages gets the paint's colour in
   packages from the customizer. The ready-made look leaves it silver. Silver cars on the parking aid, cruise
   control and traffic jam pages are other cars and stay silver.

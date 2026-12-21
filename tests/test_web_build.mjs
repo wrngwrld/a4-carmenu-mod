@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { buildAll, DEFAULTS, doorPng, DOORS, NAMES, pictures } from '../web/js/build.js';
+import { buildAll, DEFAULTS, doorPng, DOORS, NAMES, overlayPlaces, pictures } from '../web/js/build.js';
 import { CarFile } from '../web/js/kzb.js';
 import { decodePng } from '../web/js/png.js';
 import { DONOR, halfRoundTrip, swapWheels } from '../web/js/wheels.js';
@@ -40,6 +40,7 @@ for (const n of NAMES) {
   if (n === 'CARMENU_AU492') {           // the doors are recoloured by the customizer only, checked below
     const car = new CarFile(orig[n], data.carmenu);
     for (const name of Object.keys(DOORS)) { const im = car.image(name); inside.fill(1, im.off, im.off + im.length); }
+    for (const p of data.pages) for (const o of p.overlays) inside.fill(1, o.off, o.off + 8);      // moved with the body, checked below
   }
   for (const [, off, len] of ranges) inside.fill(1, off, off + len);
   let diff = 0;
@@ -83,8 +84,22 @@ for (const n of NAMES) {
   check('start page: lights as in the scene', start.lights.every((l, i) => l.pos.every((v, k) => Math.abs(v - lights[i].pos[k]) < 1e-3)),
     JSON.stringify([start.lights, lights]));
   let bad = '';
-  for (const p of data.pages) for (const [name] of p.overlays) { try { car.image(name); } catch (e) { bad += e.message + ' '; } }
+  for (const p of data.pages) for (const { img } of p.overlays) { try { car.image(img); } catch (e) { bad += e.message + ' '; } }
   check('page pictures readable', !bad, bad);
+  const at = (buf, o) => [0, 4].map((k) => new DataView(buf.buffer, buf.byteOffset).getFloat32(o.off + k, true));
+  const page = (id) => data.pages.find((p) => p.id === id);
+  let moved = '', stay = '';
+  for (const p of data.pages) p.overlays.forEach((o, i) => {
+    const want = overlayPlaces(p, DEFAULTS)[i], got = at(built.CARMENU_AU492, o);
+    if (want.join() !== got.join()) moved += p.id + ' ';
+    if (overlayPlaces(p, { ...DEFAULTS, lowerCm: 0 })[i].join() !== [o.x, o.y].join()) stay += p.id + ' ';
+  });
+  check('pictures moved in the file as in the preview', !moved, moved);
+  check('stock height: pictures stay', !stay, stay);
+  const dy = overlayPlaces(page('Reifendruckkontrolle'), DEFAULTS)[0][1] - page('Reifendruckkontrolle').overlays[0].y;
+  check('tyre pressure picture about 9 pixels lower', dy >= 7 && dy <= 10, dy);
+  check('road pictures stay', overlayPlaces(page('ACC'), DEFAULTS)[0].join() === '157,1');
+  if (process.env.VERBOSE) for (const p of data.pages) p.overlays.forEach((o, i) => { const q = overlayPlaces(p, DEFAULTS)[i]; if (q[0] !== o.x || q[1] !== o.y) console.log(`  ${p.id}: ${q[0] - o.x}, ${q[1] - o.y}`); });
 }
 // A5 wheels (web/js/wheels.js), if files/CARMENU_AU493.orig.kzb is there
 const donorPath = `${root}files/${DONOR.name}.orig.kzb`;

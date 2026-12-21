@@ -74,16 +74,18 @@ def pages(directory, buf):
         return out
 
     def layer(n):
-        data = entry(LAYERS + n)
+        data, start = entry(LAYERS + n), by_path[LAYERS + n]['off']
         i = data.find(struct.pack('<III', 40, 0x801, 2))            # 2D transform
         j = data.find(struct.pack('<III', 20, 0x7cf, 2))            # texture
-        x, y = struct.unpack_from('<2f', data, i + 32)
+        sx, sy, turn, x, y = struct.unpack_from('<5f', data, i + 20)
+        if i < 0 or data.count(data[i:i + 12]) != 1 or (sx, sy) != (1, 1):
+            raise SystemExit(n + ': transform not understood')
         tex = name[struct.unpack_from('<I', data, j + 16)[0]].split('/')[2:]
         file = FILES.get(tex[-1], tex[-1]) + '.png'
         path = 'Overlays_%s/%s' % ('AU492' if len(tex) > 1 else 'AU491', file)
         if IMAGES + path not in by_path:
             raise SystemExit(n + ': no picture ' + path)
-        return [path, x, y]
+        return {'img': path, 'x': x, 'y': y, 'turn': round(turn, 4), 'off': start + i + 32}      # off: x and y in the file
 
     out = []
     start = clip('0_Default_Position')

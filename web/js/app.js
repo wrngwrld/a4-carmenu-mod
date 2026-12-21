@@ -1,5 +1,5 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { atlas, baseCar, cubeFace, DEFAULTS, doorPicture, DOORS, lowerUnits, materials, NAMES, pictures, recolour } from './build.js';
+import { atlas, baseCar, cubeFace, DEFAULTS, doorPicture, DOORS, lowerUnits, materials, NAMES, overlayPlaces, pictures, recolour } from './build.js';
 import { CarFile } from './kzb.js';
 import { customScript, makeZip, sha256 } from './pack.js';
 import { Preview } from './render.js';
@@ -113,9 +113,11 @@ let pageId = '0_Default_Position';
 const overlayCache = {};
 function showPage(o) {
   const page = data.pages.find((p) => p.id === pageId);
-  preview.setPage?.(page, page.overlays.map(([name, x, y]) => {
+  const places = overlayPlaces(page, o);
+  preview.setPage?.(page, page.overlays.map(({ img: name, turn }, i) => {
+    const [x, y] = places[i];
     const img = overlayCache[name] ||= car.image(name).img;
-    return { x, y, img: o && DOORS[name] ? { ...img, data: doorPicture(img, name, o) } : img };
+    return { x, y, turn, img: o && DOORS[name] ? { ...img, data: doorPicture(img, name, o) } : img };
   }));
 }
 function setView(v) {
