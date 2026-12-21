@@ -77,6 +77,14 @@ for (const n of NAMES) {
   check('colour: headlights as in stock', lamp === 0, lamp);
   check('colour: material stays neutral', Math.abs(car.material(336).cube[0] - car.material(336).cube[2]) < 0.05);
 }
+// white: brighter than Audi's silver, still a grey texture; the headlights stay
+{
+  const car = new CarFile(buildAll(orig, data, { ...DEFAULTS, paint: '#ffffff' }).CARMENU_AU492, data.carmenu), im = car.image('Car_Tex/AU492_Atlas_BW.png').img;
+  const was = new CarFile(orig.CARMENU_AU492, data.carmenu).image('Car_Tex/AU492_Atlas_BW.png').img;
+  let up = 0; for (let i = 0; i < im.data.length; i++) if (im.data[i] > 1.5 * was.data[i] && im.data[i] > 100) up++;
+  check('white: grey texture', im.channels === 1);
+  check('white: body brighter than stock', up > 0.08 * im.data.length, up);
+}
 // the car's own door on two pages of the car menu
 {
   const car = new CarFile(orig.CARMENU_AU492, data.carmenu), now = new CarFile(built.CARMENU_AU492, data.carmenu);

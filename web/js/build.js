@@ -28,20 +28,19 @@ export function hexToRgb(hex) {
 }
 
 /** the paint in the 3D model: body texture and material. The headlights share the paint's material, so it stays
- *  neutral. Grey paints (black to white) keep Audi's grey texture, scaled by `body`; coloured ones get a colour
- *  texture (`colour`: the body's texels), and the lamps and the reflections stay white. */
+ *  neutral and the paint is in the texture: `paint` is the colour of the body's texels (null: Audi's texture,
+ *  scaled by `body`, for black and nearly black). `rgb`: the texture has to be a colour one. */
 export function paintModel(opts) {
   const c = hexToRgb(opts.paint);
   const max = Math.max(...c), min = Math.min(...c), sat = max > 1e-3 ? (max - min) / max : 0;
   const g = opts.gloss / 0.55;
-  if (sat > 0.12 && max > 0.06) {
-    return { colour: c, body: 1, ambient: [0.9, 0.9, 0.92], diffuse: [0.75, 0.75, 0.77], cube: [0.36 * g, 0.36 * g, 0.38 * g] };
+  if (max > 0.1) {
+    const rgb = sat > 0.07;
+    return { paint: rgb ? c : [max, max, max], rgb, white: max * max * max * (1 - sat),
+      ambient: [0.9, 0.9, 0.92], diffuse: [0.75, 0.75, 0.77], cube: [0.36 * g, 0.36 * g, 0.38 * g] };
   }
-  const lift = 1 + 0.45 * max * max * (1 - sat);                   // light paints: white reads as white, not silver
-  return {
-    colour: null, body: 0.04 + 0.96 * Math.pow(max, 1.25),
-    ambient: [0.9 * lift, 0.9 * lift, 0.92 * lift], diffuse: [0.75, 0.75, 0.77], cube: [0.55 * g, 0.55 * g, 0.57 * g],
-  };
+  return { paint: null, rgb: false, body: 0.04 + 0.96 * Math.pow(max, 1.25),
+    ambient: [0.9, 0.9, 0.92], diffuse: [0.75, 0.75, 0.77], cube: [0.55 * g, 0.55 * g, 0.57 * g] };
 }
 
 // ------------------------------------------------------------------ 3D model (CARMENU)
@@ -142,14 +141,14 @@ function atlasMasks(car) {
  *  step (colour only): coarser levels to make it pack smaller, 24 = by 4 on the body, by 2 elsewhere */
 export function atlas(car, img, opts, step = 1) {
   const region = atlasMasks(car);
-  const { body, colour } = paintModel(opts);
+  const { body, paint, rgb, white } = paintModel(opts);
   const src = img.data, n = src.length;
   const grey = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const v = src[i] / 255;
     let r = v;
     const g = region[i];
-    if (g === 1) r = v * body;
+    if (g === 1) r = paint ? v : v * body;
     else if (g === 2 && opts.blackOptic) r = v * 0.12;
     else if (g === 3 && opts.rims !== 'stock') {
       const t = smooth(clamp01((v - 0.62) / 0.3));
@@ -157,13 +156,18 @@ export function atlas(car, img, opts, step = 1) {
     }
     grey[i] = Math.min(255, Math.max(0, Math.round(r * 255)));
   }
-  if (!colour) return grey;
+  if (!paint) return grey;
   // Audi's texture is about 0.3 on the body and carries the shading of the panels
   const bodyStep = step % 10 || 1, restStep = Math.floor(step / 10) || 1;
   const table = Array.from({ length: 256 }, (_, v) => {
     const q = Math.floor(v / bodyStep) * bodyStep / 255, k = Math.pow(q / 0.34, 1.15);
-    return colour.map((c) => Math.round(255 * Math.min(1, c * (0.62 * Math.min(k, 1) + 0.16 * Math.min(1, Math.max(0, k - 1))))));
+    const top = 0.62 + 0.05 * white;                  // white: brighter, so that it does not read as silver
+    return paint.map((c) => Math.round(255 * Math.min(1, c * (top * Math.min(k, 1) + 0.16 * Math.min(1, Math.max(0, k - 1))))));
   });
+  if (!rgb) {
+    for (let i = 0; i < n; i++) if (region[i] === 1) grey[i] = table[src[i]][0];
+    return grey;
+  }
   const out = new Uint8Array(3 * n);
   for (let i = 0; i < n; i++) {
     if (region[i] === 1) out.set(table[src[i]], 3 * i);
@@ -315,7 +319,7 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, 
     log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
   };
   const at = src.image('Car_Tex/AU492_Atlas_BW.png');
-  if (paintModel(opts).colour) {
+  if (paintModel(opts).rgb) {
     // a colour PNG in the same place: the MMI takes the format from the picture, its texture record is the same
     // for Audi's grey and colour textures
     let png = null, step;

@@ -151,9 +151,9 @@ needed in between.
 - **Rim designs:** Audi's A4 rim or the A5's (tyre and rim taken from the A5 Sportback's file of the same
   firmware). The A5 design is in the 3D model only: the main menu picture keeps the A4 rim. The Q models'
   rims do not fit the wheel mesh.
-- Coloured paints use a colour version of Audi's grey body texture, so that the headlights and reflections stay
-  white. **This has not been tried in an A4 yet**; the author of a similar mod for the Q5 (same firmware) puts the
-  paint into the texture as well. Black, grey, silver and white keep the grey texture.
+- The paint is in the body texture, so that the headlights and reflections stay white. Coloured paints need a colour
+  version of Audi's grey texture for that. **This has not been tried in an A4 yet**; the author of a similar mod for
+  the Q5 (same firmware) puts the paint into the texture as well. Black, silver and white keep a grey one.
 - The pictures must keep their exact size in bytes (the MMI's file index is not rewritten). Busy colours
   can need slightly coarser colour steps in the small parking aid and trailer assist pictures; the build
   log says when.
