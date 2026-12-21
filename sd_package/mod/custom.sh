@@ -81,7 +81,7 @@ say() { echo "$*"; ( echo "$*" >> "$LOG" ) 2>/dev/null; }
 fail() { say "FAILED: $*"; say "Nothing was changed."; exit 1; }
 
 say ""
-say "=== a4carmenu $MODE $(date 2>/dev/null)"
+say "=== a4carmenu $MODE $(cat "$PKG/VERSION" 2>/dev/null) $(date 2>/dev/null)"
 [ -n "$MODE" ] || fail "mod/a4carmenu/MODE must say install, restore or backup"
 
 # M.I.B. ships micropython; other M.I.B. scripts use it the same way.

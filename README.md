@@ -42,7 +42,7 @@ The virtual cockpit (the screen behind the steering wheel) is a separate unit wi
 
 ## How it works, in short
 
-1. `sd_package/mod/` is a script for M.I.B.'s *Run Custom Script*. It can copy the MMI's original files to
+1. The installer (`sd_package/mod/`, in each release as `a4carmenu-sd-card-….zip`) is a script for M.I.B.'s *Run Custom Script*. It can copy the MMI's original files to
    the SD card (`backup`), install modified files (`install`), and put the originals back (`restore`).
 2. `web/` is the **customizer** (online at https://wrngwrld.github.io/a4-carmenu-mod/): a web page that runs in your browser. You load the original files,
    choose the look while watching a preview of the MMI's real 3D model and pictures, and it makes a zip
@@ -66,18 +66,23 @@ What the installer does to stay safe:
 You need: a computer (macOS, Linux or Windows) with a current **Chrome, Edge, Safari or Firefox**; your M.I.B. SD card; the car with the engine running or a battery charger connected (the MMI
 must not switch off during a run); about 30 minutes.
 
-### 1. Get this repository
+### 1. Download the latest release
 
-Download it (GitHub: *Code* → *Download ZIP*, then unzip) or `git clone` it.
+From [**Releases**](https://github.com/wrngwrld/a4-carmenu-mod/releases/latest) download both zips and
+unzip them:
+- `a4carmenu-sd-card-….zip`: the installer for your M.I.B. card.
+- `a4carmenu-rescue-card-….zip`: the rescue card (step 3).
+
+Neither contains Audi's files.
 
 ### 2. Copy the original files from your car (backup mode)
 
-1. On the M.I.B. SD card there is a folder `mod`. Copy the **contents** of this repo's `sd_package/mod/`
-   into it: `command.sh`, `custom.sh` and the folder `a4carmenu`. If it asks, replace `command.sh` and
+1. On the M.I.B. SD card there is a folder `mod`. Copy the **contents** of the `mod` folder from
+   `a4carmenu-sd-card-….zip` into it: `command.sh`, `custom.sh` and the folder `a4carmenu`. If it asks, replace `command.sh` and
    `custom.sh` (other mods that use these two files, such as a CarPlay activation script, are replaced on
    the **card** only; what they installed on the car stays).
-2. Open `mod/a4carmenu/MODE` on the card with a plain text editor (TextEdit: *Format* → *Make Plain
-   Text*; Windows: Notepad) and make it say exactly one word: `backup`. Save.
+2. `mod/a4carmenu/MODE` already says `backup`. (To change it later: open it with a plain text editor,
+   TextEdit: *Format* → *Make Plain Text*, Windows: Notepad, and make it say exactly one word.)
 3. In the car: engine running (or a charger on), phone unplugged, card in the MMI's SD slot that M.I.B. uses.
 4. Green Engineering Menu → **m.i.b.** → **Advanced Settings** → **Run Custom Script**.
    (Older M.I.B. releases, up to 3.7.1, call it *Run individual script*; both work.)
@@ -90,7 +95,8 @@ Download it (GitHub: *Code* → *Download ZIP*, then unzip) or `git clone` it.
 ### 3. Make the rescue card (do not skip)
 
 It puts the original files back if the MMI does not start any more. Make it now, while everything works:
-see [`rescue_card/README.md`](rescue_card/README.md). It needs a second SD card and the five files from step 2.
+unzip `a4carmenu-rescue-card-….zip` and follow its `README.md` (also here:
+[`rescue_card/README.md`](rescue_card/README.md)). It needs a second SD card and the five files from step 2.
 
 ### 4. Choose your look in the customizer
 
@@ -98,7 +104,7 @@ see [`rescue_card/README.md`](rescue_card/README.md). It needs a second SD card 
 
 1. Open **https://wrngwrld.github.io/a4-carmenu-mod/** in your browser.
 
-   Or run it from your copy of the repository: open a terminal in its folder, start a small local web
+   Or run it from a copy of this repository: open a terminal in its folder, start a small local web
    server with `python3 -m http.server 8000` (Windows: `py -m http.server 8000`), leave it running and open
    **http://localhost:8000/web/**. Both are the same page.
 2. The page runs entirely in your browser.
@@ -178,7 +184,12 @@ modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5
 | `tools/` | `qnx6_extract.py` (reads the firmware image), `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `render_car.py` and `render_screens.py` (preview image), `make_web_data.py` (`web/data/au492.json`) |
 | `tests/` | host tests of the script, the rescue card and the customizer |
 
-`.kzb` files are never committed (`.gitignore`). `index.html` and `.nojekyll` in the root are for GitHub
+`.kzb` files are never committed (`.gitignore`).
+
+**Releases:** `git tag v1.1 && git push origin v1.1`. The workflow `.github/workflows/release.yml` runs
+`tests/test_release.sh` (the checks that need no Audi files; they also run on every push to `main`), builds
+both zips with `tools/make_release.sh` and publishes the release with the commits since the last tag.
+The installer logs its release (`a4carmenu/VERSION`) in `a4carmenu_log.txt`. `index.html` and `.nojekyll` in the root are for GitHub
 Pages (the root redirects to `web/`).
 
 ## License
@@ -256,6 +267,7 @@ tests/test_custom_sh.sh /bin/ksh     # the M.I.B. script against a fake card and
 tests/test_rescue_block.sh           # the rescue card block against a fake /net/mmx
 node tests/test_web_build.mjs        # customizer build (defaults) against the Python build
 tests/test_web_package.sh /bin/ksh   # a customizer package (red, black rims, 6 cm) with the real script
+tests/test_release.sh dash ksh       # no Audi files needed: syntax, release zips, backup on unknown files
 ```
 
 All need the `.kzb` files (build them first); the last two need Node.

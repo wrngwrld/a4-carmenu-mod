@@ -1,0 +1,45 @@
+#!/bin/sh
+# Makes the two release zips (no Audi files in either):
+#   a4carmenu-sd-card-VERSION.zip      mod/ for the M.I.B. card, MODE = backup
+#   a4carmenu-rescue-card-VERSION.zip  rescue card without the five original files
+# Usage: tools/make_release.sh VERSION OUTDIR
+set -eu
+V=${1:?version}; OUT=${2:?output folder}
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
+W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+
+mkdir -p "$W/sd/mod/a4carmenu"
+cp "$ROOT/sd_package/mod/command.sh" "$ROOT/sd_package/mod/custom.sh" "$W/sd/mod/"
+cp "$ROOT/sd_package/mod/a4carmenu/sha256.py" "$W/sd/mod/a4carmenu/"
+printf 'backup\n' > "$W/sd/mod/a4carmenu/MODE"
+printf '%s\n' "$V" > "$W/sd/mod/a4carmenu/VERSION"
+cat > "$W/sd/README.txt" <<T
+A4 Avant (B9) MMI car files, $V
+https://github.com/wrngwrld/a4-carmenu-mod
+
+Copy the contents of the folder "mod" into the folder "mod" on your M.I.B. SD card.
+MODE already says "backup": running it copies your car's five original files to
+a4carmenu_backup/ on the card and changes nothing on the MMI.
+Then load those files in the customizer: https://wrngwrld.github.io/a4-carmenu-mod/
+The full guide is in the README on GitHub (link above).
+T
+
+mkdir -p "$W/rescue/Launcher" "$W/rescue/a4carmenu"
+cp "$ROOT/rescue_card/Swdlautorun.txt" "$W/rescue/"
+cp "$ROOT/rescue_card/Launcher/stuff.sh" "$W/rescue/Launcher/"
+cp "$ROOT/rescue_card/README.md" "$W/rescue/README.md"
+cat > "$W/rescue/a4carmenu/PUT_THE_FIVE_FILES_HERE.txt" <<T
+Put Audi's five original files in this folder, named exactly:
+MAINWIZARD_AU492.orig.kzb
+CARMENU_AU492.orig.kzb
+MEKKA_COMPASS_AU492.orig.kzb
+OPS_AU492.orig.kzb
+ARA_AU492.orig.kzb
+They are the files in a4carmenu_backup/ on your M.I.B. card, with ".orig" added before ".kzb".
+T
+
+rm -f "$OUT/a4carmenu-sd-card-$V.zip" "$OUT/a4carmenu-rescue-card-$V.zip"
+(cd "$W/sd" && TZ=UTC find . -exec touch -t 202601010000 {} + && zip -qrX "$OUT/a4carmenu-sd-card-$V.zip" README.txt mod)
+(cd "$W/rescue" && TZ=UTC find . -exec touch -t 202601010000 {} + && zip -qrX "$OUT/a4carmenu-rescue-card-$V.zip" README.md Swdlautorun.txt Launcher a4carmenu)
+ls "$OUT"/a4carmenu-*-"$V".zip
