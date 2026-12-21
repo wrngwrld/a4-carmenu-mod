@@ -143,6 +143,13 @@ function concat(parts) {
   return out;
 }
 
+/** start of a PNG (signature and IHDR) with the size of `png`, but RGB */
+export function colourHeader(png) {
+  const body = Uint8Array.from(png.subarray(16, 29));
+  body[9] = 2;
+  return concat([Uint8Array.from(SIG), chunk('IHDR', body)]);
+}
+
 /** smallest PNG this encoder can make of `img`, with the IHDR of `header` (an existing PNG) */
 export function encodePng(img, header) {
   const ihdr = header.subarray(8, 33);

@@ -2,7 +2,7 @@
 // tools/build_images_mod.py (pictures); with DEFAULTS it gives the ready-made look.
 // Everything is an in-place edit: file sizes and directories stay the same.
 import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
-import { decodePng, encodePngExact, pngLength } from './png.js';
+import { colourHeader, decodePng, encodePngExact, pngLength } from './png.js';
 import { inScene } from './render.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
 import { DONOR, swapWheels } from './wheels.js';
@@ -27,24 +27,20 @@ export function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
 }
 
-/** the paint in the 3D model: texture brightness for the body, material colours.
- *  The headlights share the paint's material: its colour is only partly the paint's hue (TINT), the
- *  reflections carry the rest. Light colours get more light so that white reads as white, not silver. */
-const TINT = 0.7;
+/** the paint in the 3D model: body texture and material. The headlights share the paint's material, so it stays
+ *  neutral. Grey paints (black to white) keep Audi's grey texture, scaled by `body`; coloured ones get a colour
+ *  texture (`colour`: the body's texels), and the lamps and the reflections stay white. */
 export function paintModel(opts) {
   const c = hexToRgb(opts.paint);
-  const max = Math.max(...c);
-  // hue at full brightness; grey and black give white (no tint)
-  const hue = max > 1e-3 ? c.map((v) => v / max) : [1, 1, 1];
-  const tint = hue.map((h) => 1 - TINT + TINT * h);
-  const lift = 1 + 0.45 * max * max * (1 - (max - Math.min(...c)) / Math.max(max, 1e-3));   // light, unsaturated
-  const body = 0.04 + 0.96 * Math.pow(max, 1.25);
+  const max = Math.max(...c), min = Math.min(...c), sat = max > 1e-3 ? (max - min) / max : 0;
   const g = opts.gloss / 0.55;
+  if (sat > 0.12 && max > 0.06) {
+    return { colour: c, body: 1, ambient: [0.9, 0.9, 0.92], diffuse: [0.75, 0.75, 0.77], cube: [0.36 * g, 0.36 * g, 0.38 * g] };
+  }
+  const lift = 1 + 0.45 * max * max * (1 - sat);                   // light paints: white reads as white, not silver
   return {
-    body,
-    ambient: [0.9 * tint[0] * lift, 0.9 * tint[1] * lift, 0.92 * tint[2] * lift],
-    diffuse: [0.75 * tint[0], 0.75 * tint[1], 0.77 * tint[2]],
-    cube: [0.55 * g * hue[0], 0.55 * g * hue[1], 0.57 * g * hue[2]],
+    colour: null, body: 0.04 + 0.96 * Math.pow(max, 1.25),
+    ambient: [0.9 * lift, 0.9 * lift, 0.92 * lift], diffuse: [0.75, 0.75, 0.77], cube: [0.55 * g, 0.55 * g, 0.57 * g],
   };
 }
 
@@ -142,13 +138,14 @@ function atlasMasks(car) {
   return region;
 }
 
-/** the atlas (grey, 2048x2048 Uint8Array) for these options */
-export function atlas(car, img, opts) {
+/** the atlas for these options: 2048x2048, one byte per texel, or three for a coloured paint.
+ *  step (colour only): coarser levels to make it pack smaller, 24 = by 4 on the body, by 2 elsewhere */
+export function atlas(car, img, opts, step = 1) {
   const region = atlasMasks(car);
-  const body = paintModel(opts).body;
-  const out = new Uint8Array(img.data.length);
-  const src = img.data;
-  for (let i = 0; i < src.length; i++) {
+  const { body, colour } = paintModel(opts);
+  const src = img.data, n = src.length;
+  const grey = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
     const v = src[i] / 255;
     let r = v;
     const g = region[i];
@@ -158,7 +155,19 @@ export function atlas(car, img, opts) {
       const t = smooth(clamp01((v - 0.62) / 0.3));
       r = opts.rims === 'gunmetal' ? v * (0.24 + 0.76 * t) : v * (0.08 + 0.3 * t);
     }
-    out[i] = Math.min(255, Math.max(0, Math.round(r * 255)));
+    grey[i] = Math.min(255, Math.max(0, Math.round(r * 255)));
+  }
+  if (!colour) return grey;
+  // Audi's texture is about 0.3 on the body and carries the shading of the panels
+  const bodyStep = step % 10 || 1, restStep = Math.floor(step / 10) || 1;
+  const table = Array.from({ length: 256 }, (_, v) => {
+    const q = Math.floor(v / bodyStep) * bodyStep / 255, k = Math.pow(q / 0.34, 1.15);
+    return colour.map((c) => Math.round(255 * Math.min(1, c * (0.62 * Math.min(k, 1) + 0.16 * Math.min(1, Math.max(0, k - 1))))));
+  });
+  const out = new Uint8Array(3 * n);
+  for (let i = 0; i < n; i++) {
+    if (region[i] === 1) out.set(table[src[i]], 3 * i);
+    else out.fill(Math.floor(grey[i] / restStep) * restStep, 3 * i, 3 * i + 3);
   }
   return out;
 }
@@ -306,7 +315,18 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, 
     log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
   };
   const at = src.image('Car_Tex/AU492_Atlas_BW.png');
-  put('Car_Tex/AU492_Atlas_BW.png', atlas(src, base.atlas || at.img, opts));
+  if (paintModel(opts).colour) {
+    // a colour PNG in the same place: the MMI takes the format from the picture, its texture record is the same
+    // for Audi's grey and colour textures
+    let png = null, step;
+    for (step of [22, 24, 28, 38, 48, 68]) {
+      png = encodePngExact({ width: 2048, height: 2048, channels: 3, data: atlas(src, base.atlas || at.img, opts, step) }, colourHeader(at.png), at.length);
+      if (png) break;
+    }
+    if (!png) throw new Error('body texture: does not fit in colour');
+    out.set(png, at.off);
+    log(`Car_Tex/AU492_Atlas_BW.png: ${at.length} bytes, in colour${step > 1 ? ', step ' + step : ''}`);
+  } else put('Car_Tex/AU492_Atlas_BW.png', atlas(src, base.atlas || at.img, opts));
   for (const name of Object.keys(CUBE_EDITS)) put(name, cubeFace(src.image(name).img, name));
   for (const name of Object.keys(DOORS)) {
     const im = src.image(name), { png, step } = doorPng(im, name, opts);

@@ -60,6 +60,23 @@ for (const n of NAMES) {
     if (process.env.VERBOSE) console.log(`  ${n} ${name}: mean ${mean.toFixed(3)}, >24 ${(100 * share).toFixed(3)}%`);
   }
 }
+// a coloured paint: colour texture in the same place, lamps and rims stay grey
+{
+  const log = [], blue = buildAll(orig, data, { ...DEFAULTS, paint: '#1f4f9a' }, (l) => log.push(l)).CARMENU_AU492;
+  const car = new CarFile(blue, data.carmenu), im = car.image('Car_Tex/AU492_Atlas_BW.png').img, was = new CarFile(orig.CARMENU_AU492, data.carmenu).image('Car_Tex/AU492_Atlas_BW.png').img;
+  check('colour: file size', blue.length === orig.CARMENU_AU492.length);
+  check('colour: texture is RGB, 2048', im.channels === 3 && im.width === 2048 && im.height === 2048);
+  let tinted = 0, off = 0, lamp = 0;
+  for (let i = 0; i < 2048 * 2048; i++) {
+    const [r, g, b] = [im.data[3 * i], im.data[3 * i + 1], im.data[3 * i + 2]];
+    if (r !== g || g !== b) { tinted++; if (!(b >= g && g >= r)) off++; }
+  }
+  for (let y = 1405; y < 1670; y++) for (let x = 1095; x < 1750; x++) { const i = y * 2048 + x; if (was.data[i] > 200 && Math.abs(im.data[3 * i] - was.data[i]) > 2) lamp++; }
+  check('colour: only the body is tinted', tinted > 0.1 * 2048 * 2048 && tinted < 0.25 * 2048 * 2048, tinted);
+  check('colour: right hue', off === 0, off);
+  check('colour: headlights as in stock', lamp === 0, lamp);
+  check('colour: material stays neutral', Math.abs(car.material(336).cube[0] - car.material(336).cube[2]) < 0.05);
+}
 // the car's own door on two pages of the car menu
 {
   const car = new CarFile(orig.CARMENU_AU492, data.carmenu), now = new CarFile(built.CARMENU_AU492, data.carmenu);

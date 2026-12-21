@@ -234,8 +234,6 @@ function syncControls() {
   $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `${opts.lowerCm} cm` : 'stock height';
   $('windowTint').value = opts.windowTint; $('tintOut').textContent = opts.windowTint <= 0.6 ? 'stock' : Math.round(opts.windowTint * 100) + ' %';
   $('rearLights').value = opts.rearLights; $('rearOut').textContent = opts.rearLights === 1 ? 'stock' : `${Math.round(opts.rearLights * 100)} %`;
-  const c = parseInt(opts.paint.slice(1), 16), r = c >> 16, g = (c >> 8) & 255, b = c & 255;
-  $('paintNote').hidden = Math.max(r, g, b) - Math.min(r, g, b) < 24;
 }
 
 function controls() {

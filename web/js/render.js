@@ -98,7 +98,7 @@ uniform vec3 uLPos[2], uLCol[2]; uniform float uLAtt[2];
 uniform vec3 uEye, uRA;
 out vec4 o;
 void main() {
-  vec3 tex = (uMode == 1 || uMode == 3) ? texture(uRGB, vUv).rgb : vec3(texture(uBW, vUv).r);
+  vec3 tex = (uMode == 1 || uMode == 3) ? texture(uRGB, vUv).rgb : texture(uBW, vUv).rgb;
   if (uMode == 2 || uMode == 3) { o = vec4(tex, 1.0); return; }
   vec3 n = normalize(vNrm), V = normalize(vPos - uEye);
   if (dot(n, V) > 0.0) n = -n;                                  // two-sided
@@ -310,6 +310,7 @@ export class Preview {
     gl.bindTexture(gl.TEXTURE_2D, t);
     const internal = format === 'R' ? gl.R8 : gl.RGB8, fmt = format === 'R' ? gl.RED : gl.RGB;
     gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, fmt, gl.UNSIGNED_BYTE, data);
+    for (const [p, c] of [[gl.TEXTURE_SWIZZLE_G, gl.GREEN], [gl.TEXTURE_SWIZZLE_B, gl.BLUE]]) gl.texParameteri(gl.TEXTURE_2D, p, format === 'R' ? gl.RED : c);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -337,7 +338,7 @@ export class Preview {
    */
   setLook(look) {
     this.look = { ...this.look, ...look };
-    if (look.atlasBW) this.texture2d('bw', 2048, 2048, 'R', look.atlasBW);
+    if (look.atlasBW) this.texture2d('bw', 2048, 2048, look.atlasBW.length > 2048 * 2048 ? 'RGB' : 'R', look.atlasBW);
     if (look.atlasRGB) this.texture2d('rgb', look.atlasRGB.w, look.atlasRGB.h, 'RGB', look.atlasRGB.data);
     if (look.shadow) this.texture2d('shadow', look.shadow.w, look.shadow.h, 'R', look.shadow.data);
     // Textures/Car_Cube_Map: one picture each for a side light and the light above, the other four black. The
