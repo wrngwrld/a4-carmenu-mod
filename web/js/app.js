@@ -109,6 +109,8 @@ function update(what = 'all') {
 }
 
 function start() {
+  document.body.classList.add('loaded');
+  $('forget').hidden = false;
   car = new CarFile(originals.CARMENU_AU492, data.carmenu);
   try {
     preview = new Preview($('gl'));
@@ -131,28 +133,39 @@ function start() {
       const c = document.createElement('canvas');
       c.width = p.img.width; c.height = p.img.height;
       fig.append(c, Object.assign(document.createElement('figcaption'), { textContent: PICTURE_NAMES[name] }));
-      if (p.img.width > 300) fig.className = 'wide';
+      if (p.img.width > 300 && name !== 'MAINWIZARD_AU492') fig.className = 'wide';
       $('pics').append(fig);
       picCache.push({ ...p, canvas: c });
     }
   }
   $('studio').classList.remove('disabled');
+  markSeg('views', preview.viewName || 'driveSelect');
   update();
 }
 
 // ------------------------------------------------------------------ controls
 
-function markSeg(id, v) { for (const b of $(id).querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === v); }
+function markSeg(id, v) {
+  for (const b of $(id).querySelectorAll('button')) {
+    b.classList.toggle('on', b.dataset.v === v);
+    b.setAttribute(id === 'views' ? 'aria-selected' : 'aria-pressed', String(b.dataset.v === v));
+  }
+}
 
 function syncControls() {
-  $('paint').value = opts.paint; $('paintHex').textContent = opts.paint;
-  for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.v === opts.paint);
+  $('paint').value = opts.paint;
+  const preset = SWATCHES.find(([, hex]) => hex === opts.paint);
+  $('paintHex').textContent = preset ? preset[0] : opts.paint.toUpperCase();
+  for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.v ? b.dataset.v === opts.paint : !preset);
+  for (const r of document.querySelectorAll('input[type=range]')) {
+    r.style.setProperty('--p', `${(100 * (r.value - r.min)) / (r.max - r.min)}%`);
+  }
   $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
   $('blackOptic').checked = opts.blackOptic;
   markSeg('rims', opts.rims);
-  $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `about ${opts.lowerCm} cm` : 'stock height';
+  $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `${opts.lowerCm} cm` : 'stock height';
   $('windowTint').value = opts.windowTint; $('tintOut').textContent = opts.windowTint <= 0.6 ? 'stock' : Math.round(opts.windowTint * 100) + ' %';
-  $('rearLights').value = opts.rearLights; $('rearOut').textContent = opts.rearLights === 1 ? 'stock' : '×' + opts.rearLights.toFixed(2);
+  $('rearLights').value = opts.rearLights; $('rearOut').textContent = opts.rearLights === 1 ? 'stock' : `${Math.round(opts.rearLights * 100)} %`;
   const c = parseInt(opts.paint.slice(1), 16), r = c >> 16, g = (c >> 8) & 255, b = c & 255;
   $('paintNote').hidden = Math.max(r, g, b) - Math.min(r, g, b) < 24;
 }
@@ -161,8 +174,9 @@ function controls() {
   for (const [label, hex] of SWATCHES) {
     const b = document.createElement('button');
     b.title = label; b.dataset.v = hex; b.style.background = hex;
+    b.setAttribute('aria-label', label);
     b.onclick = () => { opts.paint = hex; update(); };
-    $('swatches').append(b);
+    $('swatches').insertBefore(b, $('swatches').querySelector('.custom'));
   }
   $('paint').oninput = (e) => { opts.paint = e.target.value; update(); };
   for (const [id, key, what] of [['gloss', 'gloss', 'materials'], ['lowerCm', 'lowerCm', 'pictures'], ['windowTint', 'windowTint', 'materials'], ['rearLights', 'rearLights', 'materials']]) {
@@ -192,6 +206,7 @@ function controls() {
   $('pick').onchange = async (e) => addFiles(await Promise.all([...e.target.files].map(async (f) => [f.name, new Uint8Array(await f.arrayBuffer())])));
   $('fromRepo').onclick = fromRepo;
   $('build').onclick = build;
+  $('forget').onclick = async () => { await clearFiles().catch(() => {}); location.reload(); };
 }
 
 // ------------------------------------------------------------------ package
@@ -203,7 +218,8 @@ function summary(o) {
 
 async function build() {
   const log = $('log');
-  log.hidden = false; log.textContent = '';
+  $('logBox').hidden = false; $('logBox').open = true; log.textContent = '';
+  $('build').textContent = 'Building…';
   $('done').hidden = true;
   $('build').disabled = true;
   const say = (s) => { log.textContent += s + '\n'; log.scrollTop = log.scrollHeight; };
@@ -234,13 +250,15 @@ async function build() {
     const a = $('download');
     a.href = url;
     a.download = `a4carmenu-${o.paint.slice(1)}-${new Date().toISOString().slice(0, 10)}.zip`;
-    $('zipInfo').textContent = `${(zip.length / 1e6).toFixed(1)} MB · ${summary(o)}`;
+    $('zipInfo').textContent = `${a.download} (${(zip.length / 1e6).toFixed(1)} MB): ${summary(o)}.`;
     $('done').hidden = false;
+    $('logBox').open = false;
     say('Done.');
   } catch (e) {
     say('FAILED: ' + e.message);
   } finally {
     $('build').disabled = false;
+    $('build').textContent = 'Build package again';
   }
 }
 
