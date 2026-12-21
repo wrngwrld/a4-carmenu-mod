@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { buildAll, DEFAULTS, NAMES, pictures } from '../web/js/build.js';
+import { buildAll, DEFAULTS, doorPng, DOORS, NAMES, pictures } from '../web/js/build.js';
 import { CarFile } from '../web/js/kzb.js';
 import { decodePng } from '../web/js/png.js';
 import { DONOR, halfRoundTrip, swapWheels } from '../web/js/wheels.js';
@@ -37,6 +37,10 @@ for (const n of NAMES) {
     ranges = pictures(orig[n], data.pictures[n]).map((p) => [p.off.toString(16), p.off, p.length]);
   }
   const inside = new Uint8Array(a.length);
+  if (n === 'CARMENU_AU492') {           // the doors are recoloured by the customizer only, checked below
+    const car = new CarFile(orig[n], data.carmenu);
+    for (const name of Object.keys(DOORS)) { const im = car.image(name); inside.fill(1, im.off, im.off + im.length); }
+  }
   for (const [, off, len] of ranges) inside.fill(1, off, off + len);
   let diff = 0;
   for (let i = 0; i < a.length; i++) if (!inside[i] && a[i] !== b[i]) diff++;
@@ -53,6 +57,34 @@ for (const n of NAMES) {
     check(`${n} ${name} pixels`, ok, `mean ${mean.toFixed(3)}, >24: ${(100 * share).toFixed(3)}%`);
     if (process.env.VERBOSE) console.log(`  ${n} ${name}: mean ${mean.toFixed(3)}, >24 ${(100 * share).toFixed(3)}%`);
   }
+}
+// the car's own door on two pages of the car menu
+{
+  const car = new CarFile(orig.CARMENU_AU492, data.carmenu), now = new CarFile(built.CARMENU_AU492, data.carmenu);
+  const spots = { 'Overlays_AU491/HUD.png': [[400, 450], [560, 210]], 'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [[560, 425], [545, 330]] };
+  for (const name of Object.keys(DOORS)) {
+    const im = car.image(name), b = now.image(name).img, a = im.img, at = (i, [x, y]) => i.data[i.channels * (y * i.width + x)];
+    const [door, other] = spots[name];
+    check(name + ' door is dark', at(b, door) < at(a, door) * 0.4 && at(a, door) > 60, `${at(a, door)} -> ${at(b, door)}`);
+    check(name + ' rest stays', Math.abs(at(a, other) - at(b, other)) <= 4, `${at(a, other)} -> ${at(b, other)}`);
+    for (const paint of ['#3c3f44', '#a9adb2', '#e9e9e6', '#ffffff', '#1f4f9a', '#8a0f12', '#1f3a2c', '#ffcc00']) {
+      let step = 99;
+      try { step = doorPng(im, name, { ...DEFAULTS, paint }).step; } catch { /* reported below */ }
+      check(`${name} ${paint} fits`, step <= 6, 'step ' + step);
+      if (process.env.VERBOSE) console.log(`  ${name} ${paint}: step ${step}`);
+    }
+  }
+}
+// the car menu's pages (tools/car_pages.py)
+{
+  const car = new CarFile(orig.CARMENU_AU492, data.carmenu);
+  check('27 pages', data.pages.length === 27);
+  const start = data.pages[0], lights = car.lights('carMenu');
+  check('start page: lights as in the scene', start.lights.every((l, i) => l.pos.every((v, k) => Math.abs(v - lights[i].pos[k]) < 1e-3)),
+    JSON.stringify([start.lights, lights]));
+  let bad = '';
+  for (const p of data.pages) for (const [name] of p.overlays) { try { car.image(name); } catch (e) { bad += e.message + ' '; } }
+  check('page pictures readable', !bad, bad);
 }
 // A5 wheels (web/js/wheels.js), if files/CARMENU_AU493.orig.kzb is there
 const donorPath = `${root}files/${DONOR.name}.orig.kzb`;

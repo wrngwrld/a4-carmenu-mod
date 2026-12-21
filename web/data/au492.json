@@ -101,6 +101,18 @@
    4332791,
    5396
   ],
+  "/Resource Files/Images/Gridtexture/grid_new.png": [
+   4041792,
+   722
+  ],
+  "/Resource Files/Images/Gridtexture/horizon_new.png": [
+   4042518,
+   10400
+  ],
+  "/Resource Files/Images/Overlays_AU491/WeicheMaske2.png": [
+   5819130,
+   146
+  ],
   "/Mesh Data/AU492_Exterior": [
    252102,
    937488
@@ -117,6 +129,14 @@
    2335880,
    267208
   ],
+  "/Mesh Data/AU492_Reflection": [
+   1855150,
+   480720
+  ],
+  "/Mesh Data/newGrid": [
+   227134,
+   17188
+  ],
   "/Scenes/B9_driveSelect/Point Light1": [
    2644282,
    424
@@ -132,6 +152,110 @@
   "/Scenes/B9/CarmenueObjects/Point Light_2": [
    2623818,
    424
+  ],
+  "/Resource Files/Images/Overlays_AU491/Ambientlight.png": [
+   4338191,
+   7711
+  ],
+  "/Resource Files/Images/Overlays_AU491/Aussenbeleuchtung.png": [
+   4474149,
+   84830
+  ],
+  "/Resource Files/Images/Overlays_AU491/Einparkhilfe.png": [
+   4644088,
+   228692
+  ],
+  "/Resource Files/Images/Overlays_AU491/Fahrzeuginfo_Alt.png": [
+   4879971,
+   2289
+  ],
+  "/Resource Files/Images/Overlays_AU491/HUD.png": [
+   5107290,
+   105491
+  ],
+  "/Resource Files/Images/Overlays_AU491/Oelstand.png": [
+   5370915,
+   65187
+  ],
+  "/Resource Files/Images/Overlays_AU491/Regensensor.png": [
+   5534779,
+   149394
+  ],
+  "/Resource Files/Images/Overlays_AU491/Verkehrszeichen.png": [
+   5793972,
+   25154
+  ],
+  "/Resource Files/Images/Overlays_AU491/Wischerwechsel.png": [
+   5837999,
+   2995
+  ],
+  "/Resource Files/Images/Overlays_AU491/datum_uhrzeit.png": [
+   5906283,
+   23211
+  ],
+  "/Resource Files/Images/Overlays_AU491/laneAssist.png": [
+   5308152,
+   22152
+  ],
+  "/Resource Files/Images/Overlays_AU491/nightvision.png": [
+   5330308,
+   40603
+  ],
+  "/Resource Files/Images/Overlays_AU491/pausenempfehlung.png": [
+   5436106,
+   66806
+  ],
+  "/Resource Files/Images/Overlays_AU491/preSense.png": [
+   5514194,
+   20581
+  ],
+  "/Resource Files/Images/Overlays_AU491/tempowarnung.png": [
+   5695537,
+   10251
+  ],
+  "/Resource Files/Images/Overlays_AU491/umluft.png": [
+   5705792,
+   44195
+  ],
+  "/Resource Files/Images/Overlays_AU491/zentralverriegelung.png": [
+   5840998,
+   44161
+  ],
+  "/Resource Files/Images/Overlays_AU491/zuheizer.png": [
+   5885163,
+   21116
+  ],
+  "/Resource Files/Images/Overlays_AU492/ACC_AU492.png": [
+   5960574,
+   31944
+  ],
+  "/Resource Files/Images/Overlays_AU492/Abstandwarner_AU492.png": [
+   5929498,
+   31072
+  ],
+  "/Resource Files/Images/Overlays_AU492/Belegung_Lenkradtaste_AU492.png": [
+   6007322,
+   96531
+  ],
+  "/Resource Files/Images/Overlays_AU492/Garagentoroeffner_AU492.png": [
+   6268014,
+   50445
+  ],
+  "/Resource Files/Images/Overlays_AU492/RDK_AU492.png": [
+   6103857,
+   36088
+  ],
+  "/Resource Files/Images/Overlays_AU492/SideAssist_492.png": [
+   6139949,
+   18059
+  ],
+  "/Resource Files/Images/Overlays_AU492/Sitze_AU492.png": [
+   6158012,
+   26792
+  ],
+  "/Resource Files/Images/Overlays_AU492/Stauassist_AU492.png": [
+   6212738,
+   55272
   ]
  },
  "pictures": {
@@ -192,5 +316,1324 @@
     1003668
    ]
   }
- }
+ },
+ "pages": [
+  {
+   "id": "0_Default_Position",
+   "label": "Start page",
+   "pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      35.0,
+      27.0,
+      3.0
+     ],
+     "att": 0.5
+    },
+    {
+     "pos": [
+      -90.0,
+      68.0,
+      90.0
+     ],
+     "att": 0.8
+    }
+   ],
+   "body": [
+    -29.0,
+    -20.0,
+    38.0
+   ],
+   "glass": [
+    0.0,
+    7.0,
+    0.0
+   ],
+   "overlays": []
+  },
+  {
+   "id": "Reifendruckkontrolle",
+   "label": "Tyre pressure",
+   "pos": [
+    -0.7,
+    0.6,
+    0.0
+   ],
+   "rot": [
+    0.0,
+    184.0,
+    -20.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      -2.0,
+      14.0,
+      -10.0
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      21.0,
+      14.0,
+      14.0
+     ],
+     "att": 0.7
+    }
+   ],
+   "body": [
+    100.0,
+    0.0,
+    100.0
+   ],
+   "glass": [
+    2.0,
+    0.0,
+    -16.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU492/RDK_AU492.png",
+     339.0,
+     91.0
+    ]
+   ]
+  },
+  {
+   "id": "Aussenbeleuchtung",
+   "label": "Exterior lighting",
+   "pos": [
+    2.5,
+    0.5,
+    0.75
+   ],
+   "rot": [
+    0.0,
+    180.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      38.0,
+      16.0,
+      -22.0
+     ],
+     "att": 0.5
+    },
+    {
+     "pos": [
+      -6.0,
+      25.0,
+      2.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    82.0,
+    -5.5,
+    30.0
+   ],
+   "glass": [
+    28.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/Aussenbeleuchtung.png",
+     253.0,
+     72.0
+    ]
+   ]
+  },
+  {
+   "id": "Ambientebeleuchtung",
+   "label": "Ambient lighting",
+   "pos": [
+    1.1,
+    0.3,
+    -0.18
+   ],
+   "rot": [
+    0.0,
+    155.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      4.6,
+      24.0,
+      -10.0
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      -100.0,
+      70.0,
+      90.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    -1.0,
+    1.0,
+    -9.0
+   ],
+   "glass": [
+    0.0,
+    0.3,
+    -14.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/Ambientlight.png",
+     393.0,
+     170.0
+    ]
+   ]
+  },
+  {
+   "id": "Sitze",
+   "label": "Seats",
+   "pos": [
+    0.48,
+    0.3,
+    -0.9
+   ],
+   "rot": [
+    0.0,
+    44.7,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      35.0,
+      33.0,
+      3.0
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      70.0,
+      68.0,
+      90.0
+     ],
+     "att": 0.4
+    }
+   ],
+   "body": [
+    84.0,
+    -64.0,
+    100.0
+   ],
+   "glass": [
+    28.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU492/Sitze_AU492.png",
+     395.0,
+     148.0
+    ]
+   ]
+  },
+  {
+   "id": "Einparkhilfe",
+   "label": "Parking aid",
+   "pos": [
+    -13.0,
+    1.0,
+    -2.5
+   ],
+   "rot": [
+    10.0,
+    20.0,
+    -40.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      -9.0,
+      9.0,
+      -1.0
+     ],
+     "att": 0.5
+    },
+    {
+     "pos": [
+      -48.0,
+      22.0,
+      90.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    -25.0,
+    -11.0,
+    0.0
+   ],
+   "glass": [
+    5.0,
+    -40.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/Einparkhilfe.png",
+     90.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": "ACC",
+   "label": "Adaptive cruise control",
+   "pos": [
+    -12.45,
+    -2.75,
+    -4.8
+   ],
+   "rot": [
+    1.0,
+    7.65,
+    -11.8
+   ],
+   "lights": [
+    {
+     "pos": [
+      35.0,
+      26.0,
+      -1.7
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      -75.0,
+      38.0,
+      90.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    13.0,
+    -8.0,
+    20.0
+   ],
+   "glass": [
+    0.0,
+    7.0,
+    -6.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU492/ACC_AU492.png",
+     157.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "id": "Abstandwarner",
+   "label": "Distance warning",
+   "pos": [
+    -12.45,
+    -2.75,
+    -4.8
+   ],
+   "rot": [
+    1.0,
+    7.65,
+    -11.8
+   ],
+   "lights": [
+    {
+     "pos": [
+      35.0,
+      26.0,
+      -1.7
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      -75.0,
+      38.0,
+      90.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    13.0,
+    -8.0,
+    20.0
+   ],
+   "glass": [
+    0.0,
+    7.0,
+    -6.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU492/Abstandwarner_AU492.png",
+     157.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "id": "Stauassistenz",
+   "label": "Traffic jam assist",
+   "pos": [
+    -11.0,
+    -3.6,
+    -3.7
+   ],
+   "rot": [
+    2.0,
+    -2.6,
+    -13.6
+   ],
+   "lights": [
+    {
+     "pos": [
+      35.0,
+      27.0,
+      -10.0
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      -90.0,
+      68.0,
+      90.0
+     ],
+     "att": 0.8
+    }
+   ],
+   "body": [
+    100.0,
+    -10.0,
+    100.0
+   ],
+   "glass": [
+    2.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU492/Stauassist_AU492.png",
+     5.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": "Lane_Assist",
+   "label": "Lane assist",
+   "pos": [
+    -3.0,
+    0.3,
+    -0.6
+   ],
+   "rot": [
+    1.2,
+    -6.7,
+    -10.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      34.0,
+      34.0,
+      -20.0
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      20.0,
+      100.0,
+      33.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    -4.6,
+    3.6,
+    20.0
+   ],
+   "glass": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/laneAssist.png",
+     313.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": "Audi_Sideassist",
+   "label": "Side assist",
+   "pos": [
+    -3.0,
+    0.2,
+    -1.5
+   ],
+   "rot": [
+    0.0,
+    0.0,
+    -27.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      -29.0,
+      100.0,
+      -10.0
+     ],
+     "att": 0.5
+    },
+    {
+     "pos": [
+      -6.5,
+      0.4,
+      10.0
+     ],
+     "att": 0.7
+    }
+   ],
+   "body": [
+    10.0,
+    -15.0,
+    20.0
+   ],
+   "glass": [
+    28.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU492/SideAssist_492.png",
+     255.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": "Audi_Pre_Sense",
+   "label": "Pre sense",
+   "pos": [
+    -3.3,
+    -0.1,
+    -0.7
+   ],
+   "rot": [
+    -1.0,
+    6.0,
+    -20.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      1.2,
+      50.0,
+      -1.2
+     ],
+     "att": 0.8
+    },
+    {
+     "pos": [
+      -72.0,
+      20.0,
+      42.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    -29.0,
+    -20.0,
+    38.0
+   ],
+   "glass": [
+    28.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/preSense.png",
+     260.0,
+     133.0
+    ]
+   ]
+  },
+  {
+   "id": "Nachtsichtassistenz",
+   "label": "Night vision",
+   "pos": [
+    6.6,
+    -1.0,
+    -0.3
+   ],
+   "rot": [
+    0.0,
+    -11.8,
+    -0.9
+   ],
+   "lights": [
+    {
+     "pos": [
+      -9.0,
+      6.0,
+      0.0
+     ],
+     "att": 0.2
+    },
+    {
+     "pos": [
+      -18.0,
+      3.5,
+      7.0
+     ],
+     "att": 0.1
+    }
+   ],
+   "body": [
+    -44.0,
+    -21.0,
+    38.0
+   ],
+   "glass": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/nightvision.png",
+     369.0,
+     98.0
+    ]
+   ]
+  },
+  {
+   "id": "Verkehrszeichen",
+   "label": "Traffic signs",
+   "pos": [
+    -1.8,
+    -0.7,
+    -0.3
+   ],
+   "rot": [
+    0.1,
+    -3.0,
+    0.2
+   ],
+   "lights": [
+    {
+     "pos": [
+      35.0,
+      27.0,
+      3.0
+     ],
+     "att": 0.8
+    },
+    {
+     "pos": [
+      -90.0,
+      68.0,
+      90.0
+     ],
+     "att": 0.4
+    }
+   ],
+   "body": [
+    0.0,
+    -2.0,
+    0.0
+   ],
+   "glass": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/Verkehrszeichen.png",
+     193.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": "Tempowarnung",
+   "label": "Speed warning",
+   "pos": [
+    0.0,
+    -0.3,
+    0.0
+   ],
+   "rot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      35.0,
+      27.0,
+      3.0
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      -90.0,
+      68.0,
+      90.0
+     ],
+     "att": 0.7
+    }
+   ],
+   "body": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "glass": [
+    0.0,
+    7.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/tempowarnung.png",
+     520.0,
+     70.0
+    ]
+   ]
+  },
+  {
+   "id": "Pausenempfehlung",
+   "label": "Rest recommendation",
+   "pos": [
+    -4.0,
+    -0.4,
+    -1.4
+   ],
+   "rot": [
+    2.0,
+    -4.0,
+    -3.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      35.0,
+      27.0,
+      3.0
+     ],
+     "att": 0.6
+    },
+    {
+     "pos": [
+      -90.0,
+      68.0,
+      90.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    0.0,
+    -2.0,
+    0.0
+   ],
+   "glass": [
+    2.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/pausenempfehlung.png",
+     0.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": "HUD",
+   "label": "Head-up display",
+   "pos": [
+    17.0,
+    1.74,
+    3.1
+   ],
+   "rot": [
+    0.1,
+    7.1,
+    4.8
+   ],
+   "lights": [
+    {
+     "pos": [
+      50.0,
+      30.0,
+      -20.0
+     ],
+     "att": 0.6
+    },
+    {
+     "pos": [
+      9.0,
+      40.0,
+      55.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    62.0,
+    8.0,
+    10.0
+   ],
+   "glass": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/HUD.png",
+     -50.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": "Belegung_Lenkradtaste",
+   "label": "Steering wheel button",
+   "pos": [
+    15.208,
+    1.62,
+    2.615
+   ],
+   "rot": [
+    4.5,
+    30.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      -4.0,
+      5.0,
+      2.0
+     ],
+     "att": 0.5
+    },
+    {
+     "pos": [
+      0.0,
+      5.0,
+      2.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "glass": [
+    28.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU492/Belegung_Lenkradtaste_AU492.png",
+     9.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": "Umluftautomatik",
+   "label": "Air recirculation",
+   "pos": [
+    1.0,
+    0.8,
+    -0.24
+   ],
+   "rot": [
+    0.0,
+    28.0,
+    -20.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      35.0,
+      27.0,
+      3.0
+     ],
+     "att": 0.45
+    },
+    {
+     "pos": [
+      -90.0,
+      68.0,
+      90.0
+     ],
+     "att": 0.7
+    }
+   ],
+   "body": [
+    100.0,
+    -42.0,
+    100.0
+   ],
+   "glass": [
+    28.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/umluft.png",
+     380.0,
+     138.0
+    ]
+   ]
+  },
+  {
+   "id": "Zuheizer",
+   "label": "Auxiliary heater",
+   "pos": [
+    2.4,
+    0.3,
+    -0.5
+   ],
+   "rot": [
+    0.0,
+    136.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      36.0,
+      100.0,
+      -55.0
+     ],
+     "att": 0.5
+    },
+    {
+     "pos": [
+      100.0,
+      87.0,
+      89.0
+     ],
+     "att": 0.8
+    }
+   ],
+   "body": [
+    7.0,
+    -3.5,
+    12.0
+   ],
+   "glass": [
+    20.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/zuheizer.png",
+     355.0,
+     178.0
+    ]
+   ]
+  },
+  {
+   "id": "Zentralverriegelung",
+   "label": "Central locking",
+   "pos": [
+    -1.2,
+    0.0,
+    -0.18
+   ],
+   "rot": [
+    0.0,
+    193.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      -15.0,
+      38.0,
+      -67.0
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      27.0,
+      48.0,
+      28.0
+     ],
+     "att": 0.6
+    }
+   ],
+   "body": [
+    100.0,
+    0.0,
+    -2.0
+   ],
+   "glass": [
+    44.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/zentralverriegelung.png",
+     340.0,
+     169.0
+    ]
+   ]
+  },
+  {
+   "id": "Garagentoroeffner",
+   "label": "Garage door opener",
+   "pos": [
+    0.0,
+    -0.8,
+    0.0
+   ],
+   "rot": [
+    0.0,
+    -0.3,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      50.0,
+      30.0,
+      -20.0
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      9.0,
+      40.0,
+      55.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    62.0,
+    8.0,
+    10.0
+   ],
+   "glass": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU492/Garagentoroeffner_AU492.png",
+     179.0,
+     56.0
+    ]
+   ]
+  },
+  {
+   "id": "Regensensor",
+   "label": "Rain sensor",
+   "pos": [
+    1.1,
+    0.3,
+    -0.1
+   ],
+   "rot": [
+    -1.8,
+    152.0,
+    -7.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      25.0,
+      24.0,
+      -10.0
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      -1.0,
+      7.0,
+      14.0
+     ],
+     "att": 0.4
+    }
+   ],
+   "body": [
+    -3.0,
+    -15.0,
+    -35.0
+   ],
+   "glass": [
+    2.0,
+    0.0,
+    -16.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/Regensensor.png",
+     222.0,
+     2.0
+    ]
+   ]
+  },
+  {
+   "id": "Wischerwechsel",
+   "label": "Wiper change",
+   "pos": [
+    1.1,
+    0.6,
+    -0.3
+   ],
+   "rot": [
+    -1.8,
+    152.0,
+    -7.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      25.0,
+      24.0,
+      -10.0
+     ],
+     "att": 0.7
+    },
+    {
+     "pos": [
+      -1.0,
+      7.0,
+      14.0
+     ],
+     "att": 0.6
+    }
+   ],
+   "body": [
+    -3.0,
+    -15.0,
+    -35.0
+   ],
+   "glass": [
+    2.0,
+    0.0,
+    -16.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/Wischerwechsel.png",
+     420.0,
+     163.0
+    ]
+   ]
+  },
+  {
+   "id": "Oelstand",
+   "label": "Oil level",
+   "pos": [
+    10.0,
+    1.5,
+    4.0
+   ],
+   "rot": [
+    0.0,
+    200.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      1.0,
+      6.0,
+      0.0
+     ],
+     "att": 0.5
+    },
+    {
+     "pos": [
+      -16.0,
+      2.0,
+      10.0
+     ],
+     "att": 0.8
+    }
+   ],
+   "body": [
+    100.0,
+    20.0,
+    40.0
+   ],
+   "glass": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/Oelstand.png",
+     280.0,
+     140.0
+    ]
+   ]
+  },
+  {
+   "id": "Fahrzeuginfo",
+   "label": "Vehicle information",
+   "pos": [
+    0.0,
+    0.0,
+    0.05
+   ],
+   "rot": [
+    -1.0,
+    180.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      67.0,
+      22.0,
+      -20.0
+     ],
+     "att": 0.5
+    },
+    {
+     "pos": [
+      -4.0,
+      40.0,
+      3.0
+     ],
+     "att": 0.5
+    }
+   ],
+   "body": [
+    100.0,
+    -11.0,
+    11.0
+   ],
+   "glass": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/Fahrzeuginfo_Alt.png",
+     550.0,
+     107.0
+    ]
+   ]
+  },
+  {
+   "id": "Datum_Uhrzeit",
+   "label": "Date and time",
+   "pos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rot": [
+    0.0,
+    180.0,
+    0.0
+   ],
+   "lights": [
+    {
+     "pos": [
+      -2.0,
+      14.0,
+      -10.0
+     ],
+     "att": 0.5
+    },
+    {
+     "pos": [
+      21.0,
+      14.0,
+      14.0
+     ],
+     "att": 0.9
+    }
+   ],
+   "body": [
+    31.0,
+    -6.4,
+    1.8
+   ],
+   "glass": [
+    2.0,
+    0.0,
+    0.0
+   ],
+   "overlays": [
+    [
+     "Overlays_AU491/datum_uhrzeit.png",
+     510.0,
+     72.0
+    ]
+   ]
+  }
+ ]
 }

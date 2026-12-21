@@ -1,5 +1,5 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { atlas, baseCar, cubeFace, DEFAULTS, lowerUnits, materials, NAMES, pictures, recolour } from './build.js';
+import { atlas, baseCar, cubeFace, DEFAULTS, doorPicture, DOORS, lowerUnits, materials, NAMES, pictures, recolour } from './build.js';
 import { CarFile } from './kzb.js';
 import { customScript, makeZip, sha256 } from './pack.js';
 import { Preview } from './render.js';
@@ -107,6 +107,25 @@ function showWheels(o) {      // the tyre and rim mesh in the preview
   if (w !== shownWheels) { preview.setMesh?.('AU492_Tires', b.car.mesh('AU492_Tires')); shownWheels = w; }
 }
 
+// ------------------------------------------------------------------ the car menu's pages
+
+let pageId = '0_Default_Position';
+const overlayCache = {};
+function showPage(o) {
+  const page = data.pages.find((p) => p.id === pageId);
+  preview.setPage?.(page, page.overlays.map(([name, x, y]) => {
+    const img = overlayCache[name] ||= car.image(name).img;
+    return { x, y, img: o && DOORS[name] ? { ...img, data: doorPicture(img, name, o) } : img };
+  }));
+}
+function setView(v) {
+  markSeg('views', v);
+  $('page').hidden = v !== 'carMenu';
+  $('caption').textContent = v === 'carMenu'
+    ? "The car menu's pages as the MMI builds them; its list of settings is on the left. Drag to turn the car."
+    : "The MMI's own 3D model, materials and lights. Drag to turn the car.";
+}
+
 function drawPictures(o) {
   for (const p of picCache) {
     const { img, kind, canvas } = p;
@@ -129,6 +148,7 @@ function update(what = 'all') {
   clearTimeout(pending);
   pending = setTimeout(() => {
     if (what !== 'materials') { showWheels(opts); preview.setLook({ atlasBW: atlasFor(opts) }); }
+    showPage(opts);
     drawPictures(opts);
   }, 120);
 }
@@ -148,7 +168,10 @@ function start() {
   const lights = { driveSelect: car.lights('driveSelect'), carMenu: car.lights('carMenu') };
   stockLook = { ...lookFor(null), lights };
   preview.setLook({ ...lookFor(opts), lights, atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: grey(sh) } });
-  preview.enableOrbit?.((v) => markSeg('views', v));
+  const pic = (name) => car.image(name).img;
+  preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('AU492_Reflection'),
+    images: { grid: pic('Gridtexture/grid_new.png'), horizon: pic('Gridtexture/horizon_new.png'), shade: pic('Overlays_AU491/WeicheMaske2.png'), shadow: sh } });
+  preview.enableOrbit?.(setView);
 
   $('pics').innerHTML = '';
   picCache = [];
@@ -164,7 +187,7 @@ function start() {
     }
   }
   $('studio').classList.remove('disabled');
-  markSeg('views', preview.viewName || 'driveSelect');
+  setView(preview.viewName || 'driveSelect');
   update();
 }
 
@@ -217,16 +240,18 @@ function controls() {
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
   $('rims').onclick = (e) => { if (e.target.dataset.v) { opts.rims = e.target.dataset.v; update(); } };
   $('wheels').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.wheels = e.target.dataset.v; update(); } };
-  $('views').onclick = (e) => { if (e.target.dataset.v) { markSeg('views', e.target.dataset.v); preview.setView(e.target.dataset.v); } };
+  $('views').onclick = (e) => { if (e.target.dataset.v) { setView(e.target.dataset.v); preview.setView(e.target.dataset.v); } };
+  for (const p of data.pages) $('page').append(new Option(p.label, p.id));
+  $('page').onchange = (e) => { pageId = e.target.value; showPage(opts); };
   $('reset').onclick = () => { opts = { ...DEFAULTS }; update(); };
   const cmp = $('compare');
   const show = (stock) => {
     if (!car) return;
-    if (stock) { showWheels(null); preview.setLook(stockLook); drawPictures(null); } else { showWheels(opts); preview.setLook(lookFor(opts)); drawPictures(opts); }
+    if (stock) { showWheels(null); preview.setLook(stockLook); showPage(null); drawPictures(null); } else { showWheels(opts); preview.setLook(lookFor(opts)); showPage(opts); drawPictures(opts); }
   };
   cmp.onpointerdown = () => show(true);
   for (const ev of ['pointerup', 'pointerleave']) cmp.addEventListener(ev, () => show(false));
-  markSeg('views', 'driveSelect');
+  setView('driveSelect');
   window.addEventListener('resize', () => preview?.draw());
 
   const drop = $('drop');

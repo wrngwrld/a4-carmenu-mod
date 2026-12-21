@@ -3,7 +3,10 @@
 SHA-256 of the five originals, and the directory entries (offset, size) of the parts it reads or changes
 in CARMENU_AU492.kzb.
 
-usage: make_web_data.py            (from the repo root; reads files/dir_AU492.json and files/SHA256SUMS)
+and the car menu's sub-pages (car_pages.py).
+
+usage: make_web_data.py            (from the repo root; reads files/dir_AU492.json, files/SHA256SUMS
+                                    and files/CARMENU_AU492.orig.kzb)
 """
 import json
 import os
@@ -12,6 +15,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_au492_mod import LOWERED_NODES, IMAGES          # noqa: E402
 from build_images_mod import PICTURES                      # noqa: E402
+from car_pages import pages                                # noqa: E402
 
 CAR = 'CARMENU_AU492'
 # the A5 Sportback's car menu file of the same firmware, read for its wheels (web/js/wheels.js); entries from
@@ -25,15 +29,21 @@ NEEDED = ([f'/Materials/{s}/{m}' for s, ms in SHADERS.items() for m in ms] + LOW
           + [IMAGES + n for n in ('Car_Tex/AU492_Atlas_BW.png', 'Car_Tex/AU492_Atlas_RGB.png', 'Car_Tex/Schatten.png',
                                   'Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap/minus_y.png',
                                   'Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png')]
-          + ['/Mesh Data/AU492_' + m for m in ('Exterior', 'Glas', 'Interior', 'Tires')]
+          + [IMAGES + n for n in ('Gridtexture/grid_new.png', 'Gridtexture/horizon_new.png',
+                                  'Overlays_AU491/WeicheMaske2.png')]
+          + ['/Mesh Data/AU492_' + m for m in ('Exterior', 'Glas', 'Interior', 'Tires', 'Reflection')]
+          + ['/Mesh Data/newGrid']
           + ['/Scenes/B9_driveSelect/Point Light1', '/Scenes/B9_driveSelect/Point Light',
              '/Scenes/B9/CarmenueObjects/Point Light_1', '/Scenes/B9/CarmenueObjects/Point Light_2'])
 
 
 def main():
-    files = json.load(open('files/dir_AU492.json'))['files']
+    directory = json.load(open('files/dir_AU492.json'))
+    files = directory['files']
+    menu = pages(directory, open('files/%s.orig.kzb' % CAR, 'rb').read())
+    overlays = sorted({IMAGES + o[0] for p in menu for o in p['overlays']})
     entries = {}
-    for p in NEEDED:
+    for p in NEEDED + overlays:
         f = [x for x in files if x['path'] == p]
         if len(f) != 1:
             raise SystemExit('%s: %d entries' % (p, len(f)))
@@ -45,7 +55,7 @@ def main():
             sums[name[:-len('.orig.kzb')]] = h
     pictures = {name[:-4]: [[off, w, h, kind] for off, w, h, kind in p] for name, p in PICTURES.items()}
     out = {'firmware': 'MHI2Q_ER_AUG22_P5092_MU1329', 'originals': sums, 'carmenu': entries, 'pictures': pictures,
-           'donor': DONOR}
+           'donor': DONOR, 'pages': menu}
     json.dump(out, open('web/data/au492.json', 'w'), indent=1)
     print('web/data/au492.json:', len(entries), 'entries')
 

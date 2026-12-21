@@ -1,0 +1,100 @@
+"""The car menu's sub-pages (tyre pressure, seats, lights ...) as CARMENU_AU492.kzb describes them, for the
+customizer's preview. Every page has an animation clip with one value per channel: the car's position and
+rotation, the two lights and the points the reflections are looked up from. On top lies a picture
+(Layers/.../overlays) at a fixed place. Left-hand drive only."""
+import re
+import struct
+
+# clip, label, overlay layers
+PAGES = [
+    ('0_Default_Position', 'Start page', []),
+    ('Reifendruckkontrolle', 'Tyre pressure', ['Reifendruckkontrolle_overlay']),
+    ('Aussenbeleuchtung', 'Exterior lighting', ['Aussenbeleuchtung_overlay']),
+    ('Ambientebeleuchtung', 'Ambient lighting', ['Ambientbeleuchtung_overlay']),
+    ('Sitze', 'Seats', ['Sitze_overlay']),
+    ('Einparkhilfe', 'Parking aid', ['Einparkhilfe_overlay']),
+    ('ACC', 'Adaptive cruise control', ['ACC_overlay']),
+    ('Abstandwarner', 'Distance warning', ['Abstandwarner_overlay']),
+    ('Stauassistenz', 'Traffic jam assist', ['Stauassistent_overlay']),
+    ('Lane_Assist', 'Lane assist', ['Laneassist_overlay']),
+    ('Audi_Sideassist', 'Side assist', ['Sideassist_overlay']),
+    ('Audi_Pre_Sense', 'Pre sense', ['Presense_overlay']),
+    ('Nachtsichtassistenz', 'Night vision', ['Nachtsichtassistent_overlay']),
+    ('Verkehrszeichen', 'Traffic signs', ['Verkehrszeichen_overlay']),
+    ('Tempowarnung', 'Speed warning', ['Tempowarnung_overlay']),
+    ('Pausenempfehlung', 'Rest recommendation', ['Pausenempfehlung_overlay']),
+    ('HUD', 'Head-up display', ['HUD_overlay']),
+    ('Belegung_Lenkradtaste', 'Steering wheel button', ['Belegung_Lenkradtaste_overlay']),
+    ('Umluftautomatik', 'Air recirculation', ['Umluftautomatik_overlay']),
+    ('Zuheizer', 'Auxiliary heater', ['Zuheizer_overlay']),
+    ('Zentralverriegelung', 'Central locking', ['Zentralverriegelung_overlay']),
+    ('Garagentoroeffner', 'Garage door opener', ['Garagentoroeffner_overlay']),
+    ('Regensensor', 'Rain sensor', ['Regensensor_overlay']),
+    ('Wischerwechsel', 'Wiper change', ['Wischerwechsel_overlay']),
+    ('Oelstand', 'Oil level', ['Oelstand_overlay']),
+    ('Fahrzeuginfo', 'Vehicle information', ['Fahrzeuginfo_overlay']),
+    ('Datum_Uhrzeit', 'Date and time', ['Datum_Uhrzeit']),
+]
+LAYERS = '/Layers/carMenu_B9_root/carMenue_complete_offscreen/overlays/'
+IMAGES = '/Resource Files/Images/'
+FILES = {'Fahrzeuginfo': 'Fahrzeuginfo_Alt'}          # texture name -> file name, where they differ
+CHANNEL = {'TRANSLATION_X': 'tx', 'TRANSLATION_Y': 'ty', 'TRANSLATION_Z': 'tz',
+           'ROTATION_X': 'rx', 'ROTATION_Y': 'ry', 'ROTATION_Z': 'rz', 'VectorX': 'att'}
+
+
+def pages(directory, buf):
+    """directory: the kzb's file list; buf: the kzb. Returns the list for web/data/au492.json."""
+    files = directory['files']
+    name = {i + 1: f['path'] for i, f in enumerate(files)}
+    by_path = {f['path']: f for f in files}
+
+    def entry(path):
+        f = by_path[path]
+        return buf[f['off']:f['off'] + f['size']]
+
+    def clip(c):
+        o = by_path['/Animation Clips/' + c]['off']
+        n = struct.unpack_from('<I', buf, o)[0]
+        if struct.unpack_from('<I', buf, o + 37)[0] != n:
+            raise SystemExit(c + ': clip not understood')
+        out = {}
+        for ref in struct.unpack_from('<%dI' % n, buf, o + 41):
+            path = name[ref]
+            if not path.startswith('/Animation Data/'):
+                raise SystemExit(c + ': reference to ' + path)
+            data = entry(path)
+            # ends with: channel, key count, time, 1, value; or channel, 0 when the page does not set the channel
+            if struct.unpack_from('<3I', data, len(data) - 16)[::2] != (1, 1):
+                if data[-4:] != bytes(4):
+                    raise SystemExit(path + ': not one constant value')
+                continue
+            part = path.split('/')[-1].split(' - ')
+            key = CHANNEL[re.sub(r'_x\d+$', '', part[-1])]
+            out[part[0], key] = round(struct.unpack_from('<f', data, len(data) - 4)[0], 4) + 0.0
+        return out
+
+    def layer(n):
+        data = entry(LAYERS + n)
+        i = data.find(struct.pack('<III', 40, 0x801, 2))            # 2D transform
+        j = data.find(struct.pack('<III', 20, 0x7cf, 2))            # texture
+        x, y = struct.unpack_from('<2f', data, i + 32)
+        tex = name[struct.unpack_from('<I', data, j + 16)[0]].split('/')[2:]
+        file = FILES.get(tex[-1], tex[-1]) + '.png'
+        path = 'Overlays_%s/%s' % ('AU492' if len(tex) > 1 else 'AU491', file)
+        if IMAGES + path not in by_path:
+            raise SystemExit(n + ': no picture ' + path)
+        return [path, x, y]
+
+    out = []
+    start = clip('0_Default_Position')
+    for c, label, layers in PAGES:
+        v = {**start, **clip(c)}
+
+        def vec(node, keys=('tx', 'ty', 'tz')):
+            return [v[node, k] for k in keys]
+        out.append({'id': c, 'label': label, 'pos': vec('CarmenueObjects'),
+                    'rot': vec('CarmenueObjects', ('rx', 'ry', 'rz')),
+                    'lights': [{'pos': vec('Point Light%d' % k), 'att': v['Point Light%d' % k, 'att']} for k in (0, 1)],
+                    'body': vec('ReflectionAdjustmentNode'), 'glass': vec('WindowReflectionAdjustmentNode'),
+                    'overlays': [layer(n) for n in layers]})
+    return out

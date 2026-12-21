@@ -185,19 +185,45 @@ export function cubeFace(img, name) {
   return out;
 }
 
+// Pictures of the car menu's pages that show the car's own door in Audi's silver: the painted areas (LHD).
+// The ready-made look (tools/build_au492_mod.py) leaves them as they are.
+export const DOORS = {
+  'Overlays_AU491/HUD.png': [[[205, 372], [268, 338], [330, 372], [530, 482], [205, 482]]],
+  'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [[[240, 325], [645, 392], [645, 482], [240, 482]], [[560, 45], [645, 40], [645, 74], [560, 82]]],
+};
+/** the picture with its painted areas in the paint's colour: silver as shading, a sheen that stays grey */
+export function doorPicture(img, name, opts) {
+  const { width: w, height: h, channels: ch } = img;
+  const mask = polyMask(w, h, DOORS[name], 1, 1.5), C = hexToRgb(opts.paint);
+  const out = Uint8Array.from(img.data);
+  for (let i = 0; i < w * h; i++) {
+    if (!mask[i]) continue;
+    for (let c = 0; c < 3; c++) {
+      const v = img.data[ch * i + c];
+      out[ch * i + c] = Math.round(Math.min(255, v * (1 - mask[i] + mask[i] * (0.3 + 1.0 * C[c]))));
+    }
+  }
+  return out;
+}
+
 /** quantise the changed pixels more coarsely until the PNG fits */
-function fit(img, was, header, length, what) {
+function fit(img, was, header, length, what, whole = false) {
   if (img.channels === 4) {               // fully transparent pixels: colour does not matter, zero packs best
     const d = Uint8Array.from(img.data);
     for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 0) d[i] = d[i + 1] = d[i + 2] = 0;
     img = { ...img, data: d };
   }
   for (const step of [1, 2, 3, 4, 6, 8, 11, 16]) {
-    const data = step === 1 ? img.data : img.data.map((v, i) => (v !== was[i] ? Math.floor(v / step) * step : v));
+    const data = step === 1 ? img.data : img.data.map((v, i) => ((whole ? img.channels < 4 || i % 4 < 3 : v !== was[i]) ? Math.floor(v / step) * step : v));
     const png = encodePngExact({ ...img, data }, header, length);
     if (png) return { png, step };
   }
   throw new Error(`${what}: does not fit into ${length} bytes`);
+}
+
+/** a door picture as a PNG of the original's length (coarser steps in all of it if needed: it is packed tightly) */
+export function doorPng(im, name, opts) {
+  return fit({ ...im.img, data: doorPicture(im.img, name, opts) }, im.img.data, im.png, im.length, name, true);
 }
 
 /** the car menu file to start from and its body texture's pixels: Audi's, or with the A5 wheels in it.
@@ -239,6 +265,11 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null) 
   const at = src.image('Car_Tex/AU492_Atlas_BW.png');
   put('Car_Tex/AU492_Atlas_BW.png', atlas(src, base.atlas || at.img, opts));
   for (const name of Object.keys(CUBE_EDITS)) put(name, cubeFace(src.image(name).img, name));
+  for (const name of Object.keys(DOORS)) {
+    const im = src.image(name), { png, step } = doorPng(im, name, opts);
+    out.set(png, im.off);
+    log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
+  }
   if (out.length !== orig.length) throw new Error('size changed');
   return out;
 }

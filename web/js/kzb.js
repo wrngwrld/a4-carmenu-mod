@@ -96,7 +96,7 @@ export class CarFile {
     const dv = this.dv, buf = this.buf;
     for (let start = 0; start < 400; start++) {
       const n = dv.getUint32(off + start, true);
-      if (n < 1 || n > 8) continue;
+      if (n < 1 || n > 12) continue;
       let o = off + start + 4;
       const attrs = [];
       let ok = true;
