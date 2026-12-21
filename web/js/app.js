@@ -252,7 +252,7 @@ async function build() {
   controls();
   syncControls();
   listFiles();
-  fetch('../files/SHA256SUMS', { method: 'HEAD' }).then((r) => { $('fromRepo').hidden = !r.ok; }).catch(() => {});
+  fetch('../files/CARMENU_AU492.orig.kzb', { method: 'HEAD' }).then((r) => { $('fromRepo').hidden = !r.ok; }).catch(() => {});
   const stored = await Promise.all(NAMES.map(async (n) => [n, await loadFile(n).catch(() => null)]));
   const have = stored.filter(([, b]) => b);
   if (have.length) await addFiles(have);

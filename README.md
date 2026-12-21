@@ -40,7 +40,7 @@ The virtual cockpit (the screen behind the steering wheel) is a separate unit wi
 
 1. `sd_package/mod/` is a script for M.I.B.'s *Run Custom Script*. It can copy the MMI's original files to
    the SD card (`backup`), install modified files (`install`), and put the originals back (`restore`).
-2. `web/` is the **customizer**: a web page that runs on your own computer. You load the original files,
+2. `web/` is the **customizer** (online at https://wrngwrld.github.io/a4-carmenu-mod/): a web page that runs in your browser. You load the original files,
    choose the look while watching a preview of the MMI's real 3D model and pictures, and it makes a zip
    for the SD card.
 3. `rescue_card/` is a second SD card that puts the original files back even if the MMI no longer starts.
@@ -59,8 +59,7 @@ What the installer does to stay safe:
 
 ## Step by step
 
-You need: a computer (macOS, Linux or Windows) with **Python 3** and a current **Chrome, Edge, Safari or
-Firefox**; your M.I.B. SD card; the car with the engine running or a battery charger connected (the MMI
+You need: a computer (macOS, Linux or Windows) with a current **Chrome, Edge, Safari or Firefox**; your M.I.B. SD card; the car with the engine running or a battery charger connected (the MMI
 must not switch off during a run); about 30 minutes.
 
 ### 1. Get this repository
@@ -91,12 +90,12 @@ see [`rescue_card/README.md`](rescue_card/README.md). It needs a second SD card 
 
 ### 4. Choose your look in the customizer
 
-1. Open a terminal in the repository's folder and start a small local web server:
-   ```sh
-   python3 -m http.server 8000
-   ```
-   (Windows: `py -m http.server 8000`.) Leave it running.
-2. Open **http://localhost:8000/web/** in your browser.
+1. Open **https://wrngwrld.github.io/a4-carmenu-mod/** in your browser.
+
+   Or run it from your copy of the repository: open a terminal in its folder, start a small local web
+   server with `python3 -m http.server 8000` (Windows: `py -m http.server 8000`), leave it running and open
+   **http://localhost:8000/web/**. Both are the same page.
+2. The page runs entirely in your browser.
 3. **1 Audi's original files:** choose or drop the five `.kzb` files from the card's `a4carmenu_backup/`.
    Each one gets a ✓ when it is recognised (by its checksum; names do not matter). They stay on your
    computer: the page does not upload anything. The browser keeps them for the next visit.
@@ -173,7 +172,13 @@ modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5
 | `tools/` | `qnx6_extract.py` (reads the firmware image), `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `render_car.py` and `render_screens.py` (preview image), `make_web_data.py` (`web/data/au492.json`) |
 | `tests/` | host tests of the script, the rescue card and the customizer |
 
-`.kzb` files are never committed (`.gitignore`).
+`.kzb` files are never committed (`.gitignore`). `index.html` and `.nojekyll` in the root are for GitHub
+Pages (the root redirects to `web/`).
+
+## License
+
+MIT (see `LICENSE`), for the code in this repository. It does not cover Audi's files, which are not included
+and which you need from your own car. `web/vendor/fflate.js` is fflate, MIT (`web/vendor/fflate.LICENSE`).
 
 ## For developers
 
