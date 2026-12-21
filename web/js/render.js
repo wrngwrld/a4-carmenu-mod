@@ -1,6 +1,6 @@
 // WebGL2 preview of the car menu model with the MMI's own data: meshes, materials, textures, reflection
 // images and the lights of the two scenes. Shading is a per-pixel port of car_cubeMapShader and GlassShader
-// (as tools/render_car.py). Reflections are looked up from the scene's ReflectionAdjustment point (REFL_DS).
+// (as tools/render_car.py). Reflections are looked up from the scene's ReflectionAdjustment point (REFL).
 import { MAT } from './kzb.js';
 
 const GLASS = new Set([MAT.GLASS, MAT.HEADLIGHT_GLASS]);
@@ -55,13 +55,14 @@ function lookAtRot(eye, target) {   // camera-to-world rotation (row-major), as 
 }
 
 // the two MMI scenes: car turn and scale, camera, field of view, and the part of the 800x480 screen shown
-// Where the reflections are looked up from (the shader's ReflectionAdjustment). In drive select the car's
-// prefab nodes carry ReflectionAdjustment_DS (Prefabs/AU492/b9/Au492/Exterior and …/Glas), in the car's own
-// frame; this matches photos of the real screen. Elsewhere the materials' own value, 0, is used.
-const REFL_DS = { body: [64, 21, 92], glass: [-20, 9, 26] };
+// Where the reflections are looked up from (the shaders' ReflectionAdjustment, in world space). The car's nodes
+// bind it to a point + (18.2, 3.6, 4.5): in drive select their own ReflectionAdjustment_DS, in the car menu the
+// (Window)ReflectionAdjustmentNode, which every page's animation clip places (here: 0_Default_Position).
+const refl = (body, glass) => ({ body: [body[0] + 18.2, body[1] + 3.6, body[2] + 4.5], glass: [glass[0] + 18.2, glass[1] + 3.6, glass[2] + 4.5] });
+const REFL = { driveSelect: refl([64, 21, 92], [-20, 9, 26]), carMenu: refl([-29, -20, 38], [0, 7, 0]) };
 
 export const VIEWS = {
-  driveSelect: { refl: REFL_DS, lights: 'driveSelect', turn: 51, scale: 0.936, eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 34, crop: [325, 195, 630, 371] },
+  driveSelect: { lights: 'driveSelect', turn: 51, scale: 0.936, eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 34, crop: [325, 195, 630, 371] },
   carMenu: { lights: 'carMenu', turn: 0, scale: 1, eye: [18.2, 3.6, 4.5], cam: mul3(mat3RotY(92), mat3RotX(-7.7)), fov: 30, crop: [560, 180, 800, 319] },
 };
 
@@ -260,9 +261,7 @@ export class Preview {
     if (w / h < aspect) w = h * aspect; else h = w / aspect;
     x0 = cx - w / 2; x1 = cx + w / 2; y0 = cy - h / 2; y1 = cy + h / 2;
     const l = (x0 / 400 - 1) * tx, r = (x1 / 400 - 1) * tx, t = (1 - y0 / 240) * ty, b = (1 - y1 / 240) * ty;
-    const R = mat3RotY(v.turn), toWorld = (q) => [0, 1, 2].map((i) => v.scale * (R[3 * i] * q[0] + R[3 * i + 1] * q[1] + R[3 * i + 2] * q[2]));
-    const refl = v.refl && { body: toWorld(v.refl.body), glass: toWorld(v.refl.glass) };
-    return { eye: v.eye, C: v.cam, proj: frustum(l, r, b, t, n, f), lights: v.lights, R, s: v.scale, refl };
+    return { eye: v.eye, C: v.cam, proj: frustum(l, r, b, t, n, f), lights: v.lights, R: mat3RotY(v.turn), s: v.scale };
   }
 
   draw() {
@@ -321,7 +320,7 @@ export class Preview {
           const m = L.materials[s.mat];
           const mode = glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
           gl.uniform1i(P.u.uMode, mode);
-          gl.uniform3fv(P.u.uRA, cam.refl ? (glass ? cam.refl.glass : cam.refl.body) : [0, 0, 0]);
+          gl.uniform3fv(P.u.uRA, REFL[cam.lights][glass ? 'glass' : 'body']);
           if (m) {
             gl.uniform3fv(P.u.uAmb, m.ambient); gl.uniform3fv(P.u.uDif, m.diffuse); gl.uniform3fv(P.u.uSpec, m.spec);
             gl.uniform3fv(P.u.uCubeCol, m.cube); gl.uniform1f(P.u.uExp, m.exp);
