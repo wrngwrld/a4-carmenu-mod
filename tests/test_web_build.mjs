@@ -64,10 +64,17 @@ for (const n of NAMES) {
 {
   const car = new CarFile(orig.CARMENU_AU492, data.carmenu), now = new CarFile(built.CARMENU_AU492, data.carmenu);
   const spots = { 'Overlays_AU491/HUD.png': [[400, 450], [560, 210]], 'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [[560, 425], [545, 330]],
+    'Overlays_AU492/SideAssist_492.png': [[270, 139], [165, 300]], 'Overlays_AU491/laneAssist.png': null, 'Overlays_AU491/umluft.png': [[6, 38], [90, 80]],
     'Overlays_AU491/nightvision.png': [[142, 249], [100, 200]], 'Overlays_AU492/AdBLue_AU492.png': [[200, 11], [120, 110]],
     'Overlays_AU492/Sitze_AU492.png': [[200, 12], [135, 105]], 'Overlays_AU491/zentralverriegelung.png': [[232, 107], [150, 170]] };
   for (const name of Object.keys(DOORS)) {
     const im = car.image(name), b = now.image(name).img, a = im.img, at = (i, [x, y]) => i.data[i.channels * (y * i.width + x)];
+    if (spots[name] === null) {        // dark outline: nothing may be left of it
+      let left = 0;
+      for (let y = 165; y < 190; y++) for (let x = 53; x < 72; x++) left = Math.max(left, b.data[4 * (y * b.width + x) + 3]);
+      check(name + ' outline gone', left < 4, left);
+      continue;
+    }
     const [door, other] = spots[name];
     if (a.channels === 4) check(name + ' silver cut out', a.data[4 * (door[1] * a.width + door[0]) + 3] > 60 && b.data[4 * (door[1] * a.width + door[0]) + 3] < 30);
     check(name + ' door is dark', at(b, door) < at(a, door) * 0.4 && at(a, door) > 60, `${at(a, door)} -> ${at(b, door)}`);

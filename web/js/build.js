@@ -186,39 +186,48 @@ export function cubeFace(img, name) {
   return out;
 }
 
-// Pictures of the car menu's pages that show the car's own paint in Audi's silver: the painted areas (LHD).
-// The head-up display's picture covers everything, so its door gets the paint's colour. On the steering wheel
-// page the 3D car is behind the picture: the silver highlights (door, roof) are cut out and its paint shows.
+// Pictures of the car menu's pages that contain bits of Audi's silver car (left-hand drive): [what to do, outline].
+//   cut    take it out: the 3D car behind the picture shows
+//   light  take only the light out, the shading stays
+//   trim   cut, dark: chrome trim, for the black optic only: taken out, or made black
+//   paint  the paint's colour (where the picture covers the 3D car, or shows a part that it does not have)
 // The ready-made look (tools/build_au492_mod.py) leaves them as they are.
 export const DOORS = {
-  'Overlays_AU491/HUD.png': [[[205, 372], [268, 338], [330, 372], [530, 482], [205, 482]]],
-  'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [[[240, 325], [645, 392], [645, 482], [240, 482]], [[560, 45], [645, 40], [645, 74], [560, 82]]],
-  'Overlays_AU492/Sitze_AU492.png': [[[133, -6], [260, -6], [260, 20], [133, 16]]],                        // roof rail
-  'Overlays_AU491/nightvision.png': [[[132, 246], [139, 244], [160, 242], [160, 264], [132, 264]]],         // piece of the hood
-  'Overlays_AU492/AdBLue_AU492.png': [[[-6, -6], [260, -6], [260, 20], [-6, 20]]],                         // roof rail
-  'Overlays_AU491/zentralverriegelung.png': [[[181, 90], [272, 90], [272, 144], [189, 144]]],              // grille with rings
+  'Overlays_AU491/HUD.png': [['paint', [[205, 372], [268, 338], [330, 372], [530, 482], [205, 482]]]],     // door
+  'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [
+    ['light', [[240, 314], [260, 320], [400, 337], [500, 357], [645, 387], [645, 482], [240, 482]]],        // door
+    ['light', [[560, 45], [645, 40], [645, 74], [560, 82]]],                                                // roof
+    ['dark', [[333, 303], [345, 305], [400, 319], [500, 339], [600, 359], [628, 364], [642, 350], [646, 362],
+      [633, 377], [600, 370], [500, 350], [400, 329], [340, 314]]]],                                        // window trim
+  'Overlays_AU491/nightvision.png': [['cut', [[132, 246], [139, 244], [160, 242], [160, 264], [132, 264]]]],  // hood
+  'Overlays_AU492/SideAssist_492.png': [
+    ['cut', [[205, 125], [285, 125], [285, 150], [205, 140]]], ['cut', [[240, 300], [372, 300], [372, 322], [240, 322]]],   // hood, rear
+    ['cut', [[150, 143], [167, 143], [167, 166], [150, 166]]], ['cut', [[336, 243], [350, 243], [350, 257], [336, 257]]]],  // mirror
+  'Overlays_AU491/laneAssist.png': [['cut', [[50, 162], [75, 162], [75, 193], [50, 193]]]],                 // mirror
+  'Overlays_AU491/umluft.png': [['light', [[-4, 26], [10, 28], [24, 38], [44, 49], [60, 58], [56, 66], [30, 60], [-4, 50]]]],   // door
+  'Overlays_AU492/AdBLue_AU492.png': [['trim', [[-6, -6], [260, -6], [260, 20], [-6, 20]]],                 // roof rail
+    ['paint', [[154, 108], [156, 98], [163, 80], [174, 80], [174, 112], [162, 130], [154, 130], [154, 119], [159, 112]]]],      // fuel flap
+  'Overlays_AU492/Sitze_AU492.png': [['trim', [[133, -6], [260, -6], [260, 20], [133, 16]]],                // roof rail
+    ['cut', [[15, 54], [27, 47], [33, 40], [66, 23], [75, 23], [75, 30], [56, 37], [38, 47], [28, 57], [22, 62], [15, 62]]]],   // pillar
+  'Overlays_AU491/zentralverriegelung.png': [['trim', [[180, 90], [272, 90], [272, 144], [180, 144]]]],     // grille with rings
 };
-// 'light': only the light goes, the shading stays; 'all': everything goes; 'trim': chrome trim, cut out for the black optic only
-const CUT_OUT = { 'Overlays_AU491/nightvision.png': 'all', 'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': 'light', 'Overlays_AU492/Sitze_AU492.png': 'trim', 'Overlays_AU492/AdBLue_AU492.png': 'trim',
-  'Overlays_AU491/zentralverriegelung.png': 'trim' };
-/** the picture with its painted areas in the paint's colour (silver as shading, a sheen that stays grey) or cut out */
+/** the picture with those bits changed. RGBA pictures store their colours multiplied with the alpha. */
 export function doorPicture(img, name, opts) {
-  const { width: w, height: h, channels: ch } = img;
-  if (CUT_OUT[name] === 'trim' && !opts.blackOptic) return Uint8Array.from(img.data);
-  const mask = polyMask(w, h, DOORS[name], 1, CUT_OUT[name] === 'light' || !CUT_OUT[name] ? 1.5 : 0.6), C = hexToRgb(opts.paint);
-  const out = Uint8Array.from(img.data);
-  for (let i = 0; i < w * h; i++) {
-    if (!mask[i]) continue;
-    if (CUT_OUT[name]) {                       // colours are stored multiplied with the alpha: light = brightest channel (silver: about 0.65)
-      const p = ch * i, a = img.data[p + 3];
-      const cut = CUT_OUT[name] === 'light' ? 1.6 * Math.max(img.data[p], img.data[p + 1], img.data[p + 2]) : a;
-      for (let c = 0; c < 3; c++) out[p + c] = Math.round(img.data[p + c] * (1 - mask[i]));
-      out[p + 3] = Math.round(a - Math.min(a, cut) * mask[i]);
-      continue;
-    }
-    for (let c = 0; c < 3; c++) {
-      const v = img.data[ch * i + c];
-      out[ch * i + c] = Math.round(Math.min(255, v * (1 - mask[i] + mask[i] * (0.3 + 1.0 * C[c]))));
+  const { width: w, height: h, channels: ch } = img, C = hexToRgb(opts.paint), out = Uint8Array.from(img.data);
+  for (const [what, outline] of DOORS[name]) {
+    if ((what === 'trim' || what === 'dark') && !opts.blackOptic) continue;
+    const mask = polyMask(w, h, [outline], 1, what === 'light' || what === 'paint' ? 1.5 : 0.25);
+    for (let i = 0; i < w * h; i++) {
+      const m = mask[i], p = ch * i;
+      if (!m) continue;
+      const bright = Math.max(out[p], out[p + 1], out[p + 2]);
+      for (let c = 0; c < 3; c++) {
+        const f = what === 'paint' ? 0.3 + 1.0 * C[c] : what === 'dark' ? 0.22 : 0;
+        out[p + c] = Math.round(Math.min(255, out[p + c] * (1 - m + m * f)));
+      }
+      if (what === 'light') out[p + 3] = Math.round(out[p + 3] - Math.min(out[p + 3], 1.6 * bright) * m);
+      else if (what === 'cut' || what === 'trim') out[p + 3] = Math.round(out[p + 3] * (1 - m));
+      else if (ch === 4) for (let c = 0; c < 3; c++) out[p + c] = Math.min(out[p + c], out[p + 3]);
     }
   }
   return out;

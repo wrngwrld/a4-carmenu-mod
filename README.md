@@ -164,11 +164,10 @@ needed in between.
   are drawn for the stock ride height. Packages from the customizer raise the car on those pages by as much as it
   is lowered, together with the floor, so that it fits; the body still sits lower over the wheels. With the
   ready-made look the pictures sit about 10 pixels too high.
-- Some of these pictures contain the stock car's silver paint or chrome. Packages from the customizer give the door
-  on the *Head-up display* page the paint's colour and cut the silver out of *Steering wheel button* and *Night
-  vision*; with black optic also the roof rail on *Seats* and *AdBlue* and the chrome grille on *Central locking*.
-  The ready-made look leaves them. Silver cars on the parking aid, cruise control and traffic jam pages are other
-  cars and stay silver.
+- Some of these pictures contain bits of the stock car's silver paint or chrome. Packages from the customizer take
+  them out or give them your look, on nine pages (listed in `DOORS` in `web/js/build.js`); chrome trim only with
+  black optic. The ready-made look leaves them. The see-through car on *Tyre pressure* stays grey, and the silver
+  cars on the parking aid, cruise control, distance warning and traffic jam pages are other cars.
 - Not shown: the plug-in hybrid's consumption page (no A4 Avant has it) and the right-hand drive pictures.
 
 ## The ready-made look
