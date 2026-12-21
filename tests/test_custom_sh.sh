@@ -94,6 +94,13 @@ check "log backup" "$(logged 'DONE: the five original files are in')" yes
 rm -rf "$BK"; rm -f "$U/CARMENU_AU492.kzb"; cp "$F/CARMENU_AU492.mod.kzb" "$U/CARMENU_AU492.kzb"
 check "backup of a modified unit rc" "$(run backup)" 1
 check "backup of a modified unit: untouched" "$(cmp -s "$U/CARMENU_AU492.kzb" "$F/CARMENU_AU492.mod.kzb" && echo yes)" yes
+# backup on another firmware: all five checksums are listed before it stops
+stock; rm -rf "$BK"; rm -f "$U/OPS_AU492.kzb" "$U/ARA_AU492.kzb"; echo other > "$U/OPS_AU492.kzb"
+: > "$LOG"
+check "backup other firmware rc" "$(run backup)" 1
+check "lists unknown file" "$(logged "OPS_AU492 sha256 $(python3 -c 'import hashlib;print(hashlib.sha256(b"other\n").hexdigest())')")" yes
+check "lists missing file" "$(logged 'ARA_AU492 not found')" yes
+check "lists the rest" "$(logged "MAINWIZARD_AU492 sha256 $(python3 -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$F/MAINWIZARD_AU492.orig.kzb")")" yes
 mv "$T/away"/*.kzb "$PKG/"; rm -rf "$BK"
 stock
 check "bad MODE rc" "$(run nonsense)" 1

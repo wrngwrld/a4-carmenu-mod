@@ -30,6 +30,10 @@ The virtual cockpit (the screen behind the steering wheel) is a separate unit wi
   Other firmware versions or models have different files. The installer checks every file by its SHA-256
   checksum before it changes anything and stops, without changing anything, if a single file is not
   exactly the expected one. That check is the guarantee that it only runs where it was made for.
+  **Different car or firmware?** Run only the backup step (step 2). It changes nothing; it lists the
+  checksums of your five files in `a4carmenu_log.txt` on the card. Post them in a
+  [new issue](https://github.com/wrngwrld/a4-carmenu-mod/issues/new?template=my-car.yml) to find out
+  whether your car can be supported.
 - **Audi's files are not in this repository.** They are Audi's copyright. You use the ones from your own
   car (the installer can copy them to the SD card for you, see step 2) or from the firmware archive.
 - **You need M.I.B.** ("More Incredible Bash", https://github.com/Mr-MIBonk/M.I.B._More-Incredible-Bash) on an

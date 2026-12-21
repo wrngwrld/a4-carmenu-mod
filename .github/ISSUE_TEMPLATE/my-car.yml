@@ -1,0 +1,39 @@
+name: My car / firmware
+description: Find out whether your car can be supported (different model or firmware).
+title: "My car: "
+labels: ["other car"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Run only the **backup step** from the README (step 2: `mod/a4carmenu/MODE` = `backup`). It changes nothing
+        on the MMI. Then open `a4carmenu_log.txt` on the SD card and paste the lines below.
+        Please do not attach Audi's `.kzb` files: the checksums are enough.
+  - type: input
+    id: model
+    attributes:
+      label: Car
+      description: Model, body and year
+      placeholder: A4 Avant B9 2017, S4 sedan B9 2019, A5 Sportback ...
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: MMI firmware
+      description: Green Engineering Menu or M.I.B. shows it, e.g. MHI2Q_ER_AUG22_P5092_MU1329
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Backup log
+      description: The last run from a4carmenu_log.txt (the lines with sha256 or "not found")
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: For example what the car on your MMI looks like now

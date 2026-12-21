@@ -110,6 +110,13 @@ source_for() {
     [ "$(sha "$SRC")" = "$WANT" ]
 }
 
+# In backup mode, list all five checksums first: on another car or firmware they show what it has.
+if [ "$MODE" = backup ]; then
+    for n in $NAMES; do
+        if [ -f "$TDIR/$n.kzb" ]; then say "$n sha256 $(sha "$TDIR/$n.kzb")"; else say "$n not found in $TDIR"; fi
+    done
+fi
+
 # 1. Check every file on the unit and on the card before touching anything.
 for n in $NAMES; do
     info $n
