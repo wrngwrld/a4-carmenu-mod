@@ -3,5 +3,5 @@
 *.img
 *.7z
 .DS_Store
-# made by MIB Updater / zip by hand
+# packages made by the customizer
 *.zip

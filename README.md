@@ -1,151 +1,250 @@
-# A4 Avant (B9) on the MMI screens: lowered, black paint and trim
+# Audi A4 Avant (B9): your own car on the MMI screens
 
-Personal mod of the MMI car menu model, **only** for `MHI2Q_ER_AUG22_P5092` (MU1329), A4 Avant (AU492).
-The `.kzb` files are Audi's, so they are **not in git** (`.gitignore`). After cloning, rebuild them
-from the firmware archive (see *Setup*). Keep the folder and the repo private.
+Changes how the car looks on the MMI screens: paint colour, black optic trim, rim finish, ride height,
+window tint. Audi's car model in the MMI is a silver, standard-height A4 Avant. With this, it can look like
+yours, for example gloss black, black optic, gunmetal rims and lowered:
 
 ![In the car: main menu and drive select](screens.jpg)
 
-In the car, version 3 (version 4 adds black window trim and rings, gunmetal rims). Stock against modified on more screens, drawn from the files: [preview.png](preview.png)
-(see *Preview*).
+It changes five files of the MMI's user interface: the 3D model (car menu, Audi drive select) and the pictures
+of the car on four other screens. Nothing else is changed: no coding, no adaptations, no other software.
 
-| Screen | File | What |
+| Screen | File on the MMI | What changes |
 |---|---|---|
-| Car menu, Audi drive select | `CARMENU_AU492.kzb` | 3D model |
-| Main menu | `MAINWIZARD_AU492.kzb` | picture, also lowered, black rings |
-| Navigation compass | `MEKKA_COMPASS_AU492.kzb` | picture |
-| Parking aid | `OPS_AU492.kzb` | 3 pictures from above (the tiny cars in the parking icons stay silver) |
-| Trailer assist | `ARA_AU492.kzb` | picture |
+| Car menu, Audi drive select | `CARMENU_AU492.kzb` | 3D model: paint, trim, rims, ride height, glass, rear lights |
+| Main menu | `MAINWIZARD_AU492.kzb` | picture: paint, rings, rims, ride height |
+| Navigation compass | `MEKKA_COMPASS_AU492.kzb` | picture: paint |
+| Parking aid | `OPS_AU492.kzb` | 3 pictures from above: paint (the tiny cars in the parking icons stay silver) |
+| Trailer assist | `ARA_AU492.kzb` | picture: paint |
 
-The virtual cockpit is a separate unit with its own firmware; nothing here changes it.
+The virtual cockpit (the screen behind the steering wheel) is a separate unit with its own software and is
+**not** changed.
 
-## What's here
+## Before you start: read this
+
+- **Unofficial, at your own risk.** Not made, checked or supported by Audi or Volkswagen. Changing files on
+  the MMI can, in the worst case, leave it unable to start until it is repaired (see *If something goes
+  wrong*). Read the whole guide first.
+- **Only this exact software:** MMI **MIB2 High (MHI2Q)** with firmware
+  **`MHI2Q_ER_AUG22_P5092_MU1329`**, in an **A4 Avant B9 (model code AU492)**, left- or right-hand drive.
+  Other firmware versions or models have different files. The installer checks every file by its SHA-256
+  checksum before it changes anything and stops, without changing anything, if a single file is not
+  exactly the expected one. That check is the guarantee that it only runs where it was made for.
+- **Audi's files are not in this repository.** They are Audi's copyright. You use the ones from your own
+  car (the installer can copy them to the SD card for you, see step 2) or from the firmware archive.
+- **You need M.I.B.** ("More Incredible Bash", https://github.com/Mr-MIBonk/M.I.B._More-Incredible-Bash) on an
+  SD card and access to the Green Engineering Menu. Setting that up is described by M.I.B., not here.
+- **Not affiliated** with Audi, Volkswagen, M.I.B. or anyone else.
+
+## How it works, in short
+
+1. `sd_package/mod/` is a script for M.I.B.'s *Run Custom Script*. It can copy the MMI's original files to
+   the SD card (`backup`), install modified files (`install`), and put the originals back (`restore`).
+2. `web/` is the **customizer**: a web page that runs on your own computer. You load the original files,
+   choose the look while watching a preview of the MMI's real 3D model and pictures, and it makes a zip
+   for the SD card.
+3. `rescue_card/` is a second SD card that puts the original files back even if the MMI no longer starts.
+
+What the installer does to stay safe:
+
+- It checks **all five** files on the MMI and on the card before it touches anything. Each file on the
+  MMI must be exactly Audi's original or exactly a file this project made (by SHA-256). Anything else:
+  it stops, changes nothing, and says why.
+- Before the first change it copies the MMI's own original files to the card (`a4carmenu_backup/`).
+- It writes each file to a temporary name next to the real one, checks it, and only then swaps it in.
+  If the result does not check out, it puts the original back straight away.
+- Every run is logged to `a4carmenu_log.txt` on the card.
+- It remembers on the card what it installed (`a4carmenu_backup/installed_sha256.txt`), so you can switch
+  from one look to another without restoring in between.
+
+## Step by step
+
+You need: a computer (macOS, Linux or Windows) with **Python 3** and a current **Chrome, Edge, Safari or
+Firefox**; your M.I.B. SD card; the car with the engine running or a battery charger connected (the MMI
+must not switch off during a run); about 30 minutes.
+
+### 1. Get this repository
+
+Download it (GitHub: *Code* → *Download ZIP*, then unzip) or `git clone` it.
+
+### 2. Copy the original files from your car (backup mode)
+
+1. On the M.I.B. SD card there is a folder `mod`. Copy the **contents** of this repo's `sd_package/mod/`
+   into it: `command.sh`, `custom.sh` and the folder `a4carmenu`. If it asks, replace `command.sh` and
+   `custom.sh` (other mods that use these two files, such as a CarPlay activation script, are replaced on
+   the **card** only; what they installed on the car stays).
+2. Open `mod/a4carmenu/MODE` on the card with a plain text editor (TextEdit: *Format* → *Make Plain
+   Text*; Windows: Notepad) and make it say exactly one word: `backup`. Save.
+3. In the car: engine running (or a charger on), phone unplugged, card in the MMI's SD slot that M.I.B. uses.
+4. Green Engineering Menu → **m.i.b.** → **Advanced Settings** → **Run Custom Script**.
+   (Older M.I.B. releases, up to 3.7.1, call it *Run individual script*; both work.)
+5. Wait for `DONE: the five original files are in …/a4carmenu_backup`. Nothing on the MMI was changed.
+   If it says `FAILED`, read the line before it; it tells you what is wrong. The most likely: your
+   firmware is a different version, so these files do not fit your car.
+6. Take the card out and put it in your computer. Keep `a4carmenu_backup/` safe (copy it to your computer
+   too): it is Audi's original files from your car.
+
+### 3. Make the rescue card (do not skip)
+
+It puts the original files back if the MMI does not start any more. Make it now, while everything works:
+see [`rescue_card/README.md`](rescue_card/README.md). It needs a second SD card and the five files from step 2.
+
+### 4. Choose your look in the customizer
+
+1. Open a terminal in the repository's folder and start a small local web server:
+   ```sh
+   python3 -m http.server 8000
+   ```
+   (Windows: `py -m http.server 8000`.) Leave it running.
+2. Open **http://localhost:8000/web/** in your browser.
+3. **1 Audi's original files:** choose or drop the five `.kzb` files from the card's `a4carmenu_backup/`.
+   Each one gets a ✓ when it is recognised (by its checksum; names do not matter). They stay on your
+   computer: the page does not upload anything. The browser keeps them for the next visit.
+4. **2 Look:** paint (presets or any colour), gloss, black optic, rims, how much lower, window tint, rear
+   lights. The 3D preview shows the drive select and car menu views, or turn the car freely; hold
+   **Hold: stock** to compare with Audi's original. Below are the pictures of the other screens.
+5. **3 SD card package:** *Build package* (10 to 30 seconds), then *Download zip*.
+
+### 5. Install
+
+1. Unzip the download. It contains a folder `mod`.
+2. Copy the **contents** of that `mod` folder into the `mod` folder on the M.I.B. card (replace files when
+   asked; this replaces the files from step 2). `mod/a4carmenu/MODE` already says `install`.
+3. In the car, as in step 2: engine running, Green Engineering Menu → m.i.b. → Advanced Settings →
+   Run Custom Script.
+4. Expected: one line per file (`… written and checked`), then
+   `DONE: modified car installed on all screens.`
+5. Restart the MMI: press and hold the volume knob (on/off) until the MMI restarts.
+6. Open the car menu (CAR button), the main menu and drive select.
+
+**If it says `FAILED`:** do not restart the MMI. Read the message. The script stops before it changes
+anything when a check fails; if a write fails halfway, the file it was writing is put back and the files
+after it are not touched. Run it again, or switch to `restore` (below).
+
+To change the look later: make a new package in the customizer and install it the same way. No restore
+needed in between.
+
+## Undo
+
+- **Normal way:** set `mod/a4carmenu/MODE` on the card to `restore`, Run Custom Script, restart the MMI.
+  It uses the originals in the package or the card's `a4carmenu_backup/`.
+- **The MMI does not start any more** (Audi logo over and over): the rescue card (step 3).
+- **Last resort:** a full firmware update of the MMI through its software update mode (SWDL) restores
+  everything; other mods would have to be installed again.
+
+## Limits
+
+- Only the **finish** of the rims changes, not their design: the firmware contains no other rims that fit
+  this model's wheels safely.
+- In the 3D model, Audi painted the headlights into the same texture as the body and they share the
+  paint's material. A coloured paint therefore tints the LED strips a little (black, white and grey do
+  not). The pictures are not affected.
+- The pictures must keep their exact size in bytes (the MMI's file index is not rewritten). Busy colours
+  can need slightly coarser colour steps in the small parking aid and trailer assist pictures; the build
+  log says when.
+- The preview is the MMI's own model, materials, reflection images and lights, drawn in the browser. The MMI
+  moves its reflections a little while running, so on the real screen the light lines sit slightly
+  differently. The stock comparison helps to judge it.
+- The ride height of the 3D model is moved as a whole; the wheels stay where they are. More than about
+  11 cm and the body cuts into the tyres.
+
+## The ready-made version ("version 4")
+
+The repository also has a fixed look, made by the Python scripts in `tools/`: gloss black, black optic,
+gunmetal rims with polished faces, about 9 cm lower, darker windows, brighter rear lights. The customizer's
+defaults give the same look, except that its main menu wheels follow the rim choice.
+
+| | |
+|---|---|
+| ![Stock against version 4](preview.png) | Stock (left) and version 4 (right): the main menu picture, and the 3D model drawn from the files with the drive select and car menu camera and lights. |
+
+To install it without the customizer you need the firmware archive (see *For developers*): it builds the
+modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5 with `sd_package/mod/`.
+
+## What's in the repository
 
 | Path | What |
 |---|---|
-| `sd_package/mod/` | M.I.B. "Run Custom Script" package: installs or restores the model |
-| `rescue_card/` | SWDL rescue card for an MMI that no longer starts (see its README) |
-| `files/` | `dir_AU492.json` (file directory, input for the build), `SHA256SUMS`; the `.kzb` files after setup |
-| `make_files.sh` | rebuilds all `.kzb` files from the firmware archive and checks them |
-| `tools/` | `qnx6_extract.py`, `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `render_screens.py` and `render_car.py` (preview), `rim_sheet.py` (rims of all car menu files) |
-| `web/` | customizer: colour, trim, rims, ride height in the browser, makes an SD card package (see *Customizer*) |
-| `tests/` | host tests: `test_custom_sh.sh [/bin/ksh]`, `test_rescue_block.sh`, `test_web_build.mjs`, `test_web_package.sh` |
+| `sd_package/mod/` | the M.I.B. script (`custom.sh`; `command.sh` forwards to it for older M.I.B. releases), `a4carmenu/MODE`, `a4carmenu/sha256.py` (checksums with M.I.B.'s micropython) |
+| `web/` | the customizer (static HTML and JavaScript, no build step; uses [fflate](https://github.com/101arrowz/fflate), MIT) |
+| `rescue_card/` | SWDL rescue card (see its README) |
+| `files/` | `SHA256SUMS` (all original and version 4 files), `dir_AU492.json` (file directory of the car menu file, input for the build); after setup also the `.kzb` files |
+| `make_files.sh` | builds all `.kzb` files from the firmware archive and checks them |
+| `tools/` | `qnx6_extract.py` (reads the firmware image), `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `render_car.py` and `render_screens.py` (preview image), `make_web_data.py` (`web/data/au492.json`) |
+| `tests/` | host tests of the script, the rescue card and the customizer |
 
-3D model: the headlights are painted in the same texture and share the paint's material, so the material
-stays bright and the body, grille frame and roof rails are made black in the texture (`AU492_Atlas_BW.png`).
-Black optic: rings, badges, window trim and roof rails share the `B9_Alu` material, made gloss black (it
-reflected at full strength). Rims gunmetal with polished spoke faces (`B9_rim` reflection lower, texture dark
-except the brightest faces); stock rim design. Gloss: studio reflection images with steep edges. Rear lights
-brighter, grey haze on the glass removed, glass more opaque, body + glass + interior about 9 cm lower (LHD and
-RHD). Tyres and the floor reflection unchanged. Pictures: same size, colour type and byte length as Audi's (padded with an ignorable
-PNG chunk). File sizes and directories are identical in all files.
+`.kzb` files are never committed (`.gitignore`).
 
-SHA-256 of all files: `files/SHA256SUMS` and `sd_package/mod/custom.sh`.
+## For developers
 
-## Setup (after cloning)
+### Build from the firmware archive
 
-Needs `python3` with numpy and Pillow 11.3.0, and `7zz` (`brew install sevenzip`), plus the firmware archive
+Needs `python3` with numpy and **Pillow 11.3.0** (another version compresses differently and the checksums
+will not match), `7zz` (`brew install sevenzip`) and the firmware archive
 `MHI2Q_ER_AUG22_P5092_MU1329 (A4-A5-Q5-Q7).7z`.
 
 ```sh
 ./make_files.sh "/path/to/MHI2Q_ER_AUG22_P5092_MU1329 (A4-A5-Q5-Q7).7z"
 ```
 
-It extracts `app.img` from the archive, takes the five `.kzb` files out of it, builds the modified ones,
-checks them against `files/SHA256SUMS` and copies them into `sd_package/` and `rescue_card/`.
+It extracts `app.img`, takes the five `.kzb` files out of it, builds version 4, checks everything against
+`files/SHA256SUMS` and copies the files into `sd_package/` and `rescue_card/`. With `files/` filled, the
+customizer shows *Load from this repo*.
 
-To change the look, edit `tools/build_au492_mod.py` or `tools/build_images_mod.py`, rebuild, and update the
-SHA-256 in `files/SHA256SUMS` and `sd_package/mod/custom.sh` (`MSHA`; add the previous value to `OLD`, or
-the script refuses to update a car that has it).
+To change version 4: edit `tools/build_au492_mod.py` or `tools/build_images_mod.py`, rebuild, and update
+the SHA-256 in `files/SHA256SUMS` and `sd_package/mod/custom.sh` (`MSHA`; move the previous value to `OLD`,
+or the script refuses to update a car that has it).
 
-## Preview
+### How the files are changed
+
+Everything is changed in place: every file keeps its size and its directory, so nothing else in the MMI
+has to know about the change.
+
+- **Materials** (floats in the material records): paint, `B9_Alu` (rings, badges, window trim, roof rails,
+  grille frame: full chrome reflection in stock), `B9_rim`, plastics, rear lights, glass opacity.
+- **Texture** `AU492_Atlas_BW.png`: the headlights are painted in the same texture as the body and share
+  its material, so the material stays bright and the body is made dark (or the paint's brightness) in the
+  texture; grille frame and roof rails black; rims darker except the brightest (polished) faces. The rims
+  are in the tyre mesh (`AU492_Tires`), the rest in `AU492_Exterior`.
+- **Reflection images** (`Cubemap/*`, `Cubemap_Window/*`): studio lights with steep edges for gloss; the flat
+  grey haze on all glass removed.
+- **Ride height**: translation y of the Exterior, Glas and Interior nodes (left- and right-hand drive).
+- **Pictures**: recoloured; the main menu body also moved down. Every PNG is replaced by one with the same
+  header and exactly the same byte length, padded with a private PNG chunk (`paDd`) that readers skip.
+
+Format notes: material property ids (car_cubeMapShader): 0x728 Diffuse, 0x20 Ambient, 0x733 SpecularColor,
+0x734 SpecularExponent, 0x72f CubemapColor, 0x97 ReflectionAdjustment; GlassShader 0x729 BlendIntensity.
+Node transform: 0x6b2 = [flags, sx, sy, sz, rx, ry, rz, tx, ty, tz]; 0x6ba/0x6bb/0x6bc = translation x/y/z.
+Meshes: half-float positions, normals and UVs, one index list per material.
+KZB format and tools: Toprr's database,
+https://github.com/Toprr/audi-a6-a7-c7-mib2-high-diy-info-database-carplay-cockpit-overlay-vehicle-data-3d-car-model-kzb-mods (GPL-3.0).
+
+A one-off check of the rims of every car menu file in this firmware: only the A4 files share this rim; the
+A5 rim fits the wheel mesh, the Q models' rims are bigger. Swapping rims was left out (risk for little gain).
+
+### Customizer internals
+
+`web/js/build.js` is a port of the two Python build scripts with the options as parameters; `kzb.js` reads
+the car menu file, `png.js` decodes and writes PNGs of an exact length, `render.js` is the WebGL preview (a
+port of the MMI's car_cubeMapShader and GlassShader with the scenes' cameras and lights), `pack.js` makes the
+zip with `sd_package/mod/custom.sh` and the new checksums (the repo's version 4 goes into its accepted list).
+`web/data/au492.json` holds only checksums, offsets and sizes (`tools/make_web_data.py`).
+
+### Preview image
 
 ```sh
 python3 tools/render_screens.py OBJ_DIR preview.png
 ```
 
-Stock and modified side by side: the main menu pictures, and the 3D model with the cameras, lights and car
-position of the drive select and car menu scenes. Material values, textures and reflection maps come from each
-`.kzb`; the shading (`tools/render_car.py`) is a per-pixel port of the MMI's own shaders. Not the MMI pixel for
-pixel: the MMI moves the point the reflections are calculated from while running (`ReflectionAdjustment`), here it
-is the camera; cubemap face layout and glass blending are inferred.
-Needs numpy and Pillow. `OBJ_DIR`: the meshes as OBJ, made with `kzb_extract.py` from Toprr's repo (linked
-below) on `CARMENU_AU492.kzb`.
+`OBJ_DIR`: the meshes as OBJ, made with `kzb_extract.py` from Toprr's repository on `CARMENU_AU492.kzb`.
 
-`tools/rim_sheet.py` renders the rim of every car menu file in the firmware (scratch paths inside;
-it was a one-off check). Result: only the A4 files share our rim; the A5 rim fits our wheel mesh, the
-Q-model rims are bigger. Decision: keep the stock rims (low risk).
-
-## Customizer
-
-`web/` is a static page that does what the two build scripts do, with choices: paint colour and gloss, black
-optic (rings, badges, window trim, roof rails, grille frame), rim finish, how much lower (0 to 11 cm), window
-tint and rear light brightness. It shows the MMI's own 3D model (WebGL, a port of the MMI's shaders with the
-drive select and car menu camera and lights) and all pictures while you choose, then builds a zip with
-`mod/` for the M.I.B. card: the five files plus this repo's installer with the new checksums.
+### Tests
 
 ```sh
-python3 -m http.server 8000          # from the repo root, then open http://localhost:8000/web/
+tests/test_custom_sh.sh /bin/ksh     # the M.I.B. script against a fake card and MMI (also /bin/dash)
+tests/test_rescue_block.sh           # the rescue card block against a fake /net/mmx
+node tests/test_web_build.mjs        # customizer build (defaults) against the Python build
+tests/test_web_package.sh /bin/ksh   # a customizer package (red, black rims, 6 cm) with the real script
 ```
 
-It needs Audi's five original files: drop them in (the installer's backup `a4carmenu_backup/` on the card,
-or `files/*.orig.kzb`; *Load from this repo* appears when served from a clone with `files/`). They are
-recognised by SHA-256, kept in the browser (IndexedDB) and never uploaded; the page contains no Audi data
-(`web/data/au492.json` is checksums, offsets and sizes, made by `tools/make_web_data.py`).
-
-The installer of a customizer package is `sd_package/mod/custom.sh` with the new checksums; the repo's own
-version goes to its accepted list. The card also remembers every file it installed
-(`a4carmenu_backup/installed_sha256.txt`), so switching colours needs no restore in between.
-
-Limits: Audi painted the headlights into the body texture and they share the paint's material, so in the 3D
-model a coloured paint tints the LED strips a little (the pictures are not affected). Pictures must keep their
-exact byte length: busier colours can need coarser colour steps in the small parking aid and trailer assist
-pictures (the build log says so). With the defaults the page gives version 4, except that the main menu
-wheels follow the rim choice.
-
-## Tests
-
-```sh
-tests/test_custom_sh.sh /bin/ksh     # install script against a fake card and unit file
-tests/test_rescue_block.sh           # rescue card block against a fake /net/mmx
-node tests/test_web_build.mjs        # customizer build (defaults) against files/*.mod.kzb
-tests/test_web_package.sh /bin/ksh   # a customizer package (red, black rims, 6 cm) with the real installer
-```
-
-All need the `.kzb` files (run setup first); the last two need Node.
-
-## Install
-
-Before anything else: prepare the rescue card (`rescue_card/README.md`). A card made before the main menu was
-included restores only the car menu file: copy `rescue_card/` onto it again.
-
-1. Put `sd_package/mod/` on the M.I.B. SD card: in MIB Updater pick `sd_package` as the source (it
-   shows as *Car menu* with a mode switch), or copy it in Finder, replacing `custom.sh` and `command.sh`.
-   This swaps out the CarPlay package on the card for now; the CarPlay mod on the car is not affected.
-2. `mod/a4carmenu/MODE` must say `restore` for the first run: a **test run** that writes the original
-   over itself. It proves the script, the backup and the write path without changing anything.
-   (MIB Updater: the mode switch. By hand: edit the file in TextEdit, plain text, one word.)
-3. Engine running or a charger on. Phone unplugged.
-   Green Engineering Menu -> m.i.b. -> Advanced Settings -> **Run Custom Script**.
-   Expected: `original saved: …` for each new file, then `DONE: original car in place on all screens.`
-4. Set `MODE` to `install`, run it again. Expected: `DONE: modified car installed on all screens.`
-5. Restart the MMI, open the car menu.
-
-Every run appends to `a4carmenu_log.txt` on the card; the unit's own originals are kept in
-`a4carmenu_backup/` on the card.
-
-The script refuses (and changes nothing) if any file on the MMI is neither the original nor one of
-our modified ones, or if a file on the card is damaged.
-
-## Undo
-
-- `MODE` = `restore`, Run Custom Script, restart the MMI.
-- MMI does not start: rescue card.
-- Last resort: a full firmware reflash through SWDL restores everything (CarPlay mod needs reinstalling).
-
-## Format notes
-
-Material property ids (car_cubeMapShader): 0x728 Diffuse, 0x20 Ambient, 0x733 SpecularColor,
-0x734 SpecularExponent, 0x72f CubemapColor, 0x97 ReflectionAdjustment.
-Node transform: 0x6b2 = [flags, sx, sy, sz, rx, ry, rz, tx, ty, tz]; 0x6ba/0x6bb/0x6bc = translation x/y/z.
-KZB format and tools: https://github.com/Toprr/audi-a6-a7-c7-mib2-high-diy-info-database-carplay-cockpit-overlay-vehicle-data-3d-car-model-kzb-mods (GPL-3.0)
+All need the `.kzb` files (build them first); the last two need Node.

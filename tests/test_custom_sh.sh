@@ -85,6 +85,17 @@ cmp -s "$U/OPS_AU492.kzb" "$F/OPS_AU492.orig.kzb"; check "others untouched (unkn
 rm -f "$U/MAINWIZARD_AU492.kzb"
 check "missing unit file rc" "$(run install)" 1
 stock
+# backup: works with no .kzb in the package, copies the originals, changes nothing on the unit
+stock; rm -rf "$BK"; mkdir "$T/away"; mv "$PKG"/*.kzb "$T/away/"
+check "backup rc" "$(run backup)" 0
+for n in $NAMES; do cmp -s "$BK/$n.kzb" "$F/$n.orig.kzb"; check "backup copy $n" $? 0; done
+check "backup: unit untouched" "$(all orig)" yes
+check "log backup" "$(logged 'DONE: the five original files are in')" yes
+rm -rf "$BK"; rm -f "$U/CARMENU_AU492.kzb"; cp "$F/CARMENU_AU492.mod.kzb" "$U/CARMENU_AU492.kzb"
+check "backup of a modified unit rc" "$(run backup)" 1
+check "backup of a modified unit: untouched" "$(cmp -s "$U/CARMENU_AU492.kzb" "$F/CARMENU_AU492.mod.kzb" && echo yes)" yes
+mv "$T/away"/*.kzb "$PKG/"; rm -rf "$BK"
+stock
 check "bad MODE rc" "$(run nonsense)" 1
 check "untouched (MODE)" "$(all orig)" yes
 

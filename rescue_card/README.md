@@ -1,9 +1,10 @@
-# Rescue card: MMI stuck on the Audi logo after the car menu install
+# Rescue card: MMI stuck on the Audi logo after installing the car files
 
 Use this only if the MMI no longer starts (logo over and over, Green Engineering Menu unreachable).
 It puts Audi's original car files (`MAINWIZARD`, `CARMENU`, `MEKKA_COMPASS`, `OPS`, `ARA`, all `_AU492.kzb`) back through the MMI's software-update mode, which runs
-even when the normal MMI does not. Based on the CarPlay mod's rescue card (confirmed on a car, issue #24).
-It touches nothing else (the CarPlay mod stays installed).
+even when the normal MMI does not. The same method is used by the rescue card of another M.I.B.-based mod,
+where it was confirmed on a car; this card itself has not had to be used yet.
+It touches nothing else (other mods stay installed).
 
 ## Prepare (now, before installing anything)
 
@@ -13,7 +14,13 @@ It touches nothing else (the CarPlay mod stays installed).
    - `Swdlautorun.txt` -> card root (empty file; it switches on SWDL autorun)
    - `Launcher/stuff.sh` -> replaces M.I.B.'s `Launcher/stuff.sh` (M.I.B. 3.7.1's own script with one
      block added at the start)
-   - the five `a4carmenu/*.orig.kzb` -> `a4carmenu/` in the card root
+   - a folder `a4carmenu/` in the card root with Audi's five original files, named exactly:
+     `MAINWIZARD_AU492.orig.kzb`, `CARMENU_AU492.orig.kzb`, `MEKKA_COMPASS_AU492.orig.kzb`,
+     `OPS_AU492.orig.kzb`, `ARA_AU492.orig.kzb`.
+     From the installer's backup (`a4carmenu_backup/` on your M.I.B. card, made with `MODE` = `backup`):
+     copy the five files and add `.orig` before `.kzb` (`CARMENU_AU492.kzb` -> `CARMENU_AU492.orig.kzb`).
+     If you built from the firmware archive (`make_files.sh`), `rescue_card/a4carmenu/` already has them.
+     The card checks each file's size before using it; a wrong file is skipped.
 3. Keep this card separate from your normal M.I.B. card, labelled.
 
 ## Use

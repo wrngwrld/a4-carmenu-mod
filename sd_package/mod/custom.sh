@@ -1,8 +1,10 @@
 #!/bin/sh
-# M.I.B. -> Advanced Settings -> Run Custom Script: black, lowered A4 Avant (AU492) on all MMI screens.
+# M.I.B. -> Advanced Settings -> Run Custom Script: a modified A4 Avant (AU492) on all MMI screens.
 #
-#   mod/a4carmenu/MODE = install  -> modified files (lowered, black)
+#   mod/a4carmenu/MODE = install  -> the modified files in this package
 #   mod/a4carmenu/MODE = restore  -> Audi's original files
+#   mod/a4carmenu/MODE = backup   -> only copy the unit's original files to the card (changes nothing on the
+#                                    unit; for the customizer, works without any .kzb on the card)
 #
 # Only for MHI2Q_ER_AUG22_P5092 (MU1329): every file on the unit must be exactly the original
 # or exactly one of our modified ones (SHA-256), otherwise nothing is changed.
@@ -62,7 +64,7 @@ info() {
 PKG=$D/a4carmenu
 CARD=${D%/mod}
 MODE=$(cat "$PKG/MODE" 2>/dev/null) || MODE=
-case $MODE in *restore*) MODE=restore ;; *install*) MODE=install ;; *) MODE= ;; esac
+case $MODE in *restore*) MODE=restore ;; *install*) MODE=install ;; *backup*) MODE=backup ;; *) MODE= ;; esac
 
 # The card may be mounted read-only: remount the mount point that holds it.
 # Subshell: a failed redirection prints an error (and can end the shell) otherwise.
@@ -80,9 +82,9 @@ fail() { say "FAILED: $*"; say "Nothing was changed."; exit 1; }
 
 say ""
 say "=== a4carmenu $MODE $(date 2>/dev/null)"
-[ -n "$MODE" ] || fail "mod/a4carmenu/MODE must say install or restore"
+[ -n "$MODE" ] || fail "mod/a4carmenu/MODE must say install, restore or backup"
 
-# M.I.B. ships micropython; the CarPlay installer uses it the same way.
+# M.I.B. ships micropython; other M.I.B. scripts use it the same way.
 mp=${A4_MP:-}
 if [ -z "$mp" ]; then
     for c in "$CARD/apps/sbin/beta/micropython" /fs/sda0/apps/sbin/beta/micropython /fs/sdb0/apps/sbin/beta/micropython "$(command -v micropython 2>/dev/null)"; do
@@ -118,6 +120,7 @@ for n in $NAMES; do
         *) fail "$n on this unit is not the file this package was made for (sha256 $now)" ;;
     esac
     if [ "$now" = "$OSHA" ]; then say "$n: original"; else say "$n: modified"; fi
+    [ "$MODE" = backup ] && continue
     source_for $n || fail "$SRC on the card is damaged or missing (copy the package again)"
 done
 
@@ -131,6 +134,21 @@ for n in $NAMES; do
     [ "$(sha "$BK/$n.kzb")" = "$OSHA" ] || fail "backup of $n to $BK did not verify"
     say "original saved: $BK/$n.kzb"
 done
+
+if [ "$MODE" = backup ]; then
+    missing=
+    for n in $NAMES; do
+        info $n
+        [ "$(sha "$BK/$n.kzb")" = "$OSHA" ] || missing="$missing $n"
+    done
+    if [ -n "$missing" ]; then
+        say "FAILED: no original on the unit or the card for:$missing (the unit has a modified file)."
+        say "Nothing on the unit was changed."
+        exit 1
+    fi
+    say "DONE: the five original files are in $BK (nothing on the unit was changed)."
+    exit 0
+fi
 
 # 3. Write them one by one.
 # put FILE SHA: (into $TARGET) write FILE to a temporary name next to the target, check it, then swap it in.

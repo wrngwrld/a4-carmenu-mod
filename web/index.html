@@ -15,9 +15,10 @@
 
 <section id="load" class="card">
   <h2><span class="n">1</span> Audi's original files</h2>
-  <p>The five original <code>.kzb</code> files of your firmware, for example the backup the installer saved on your
-    SD card (<code>a4carmenu_backup/</code>), or <code>files/*.orig.kzb</code> in this repo. The file names do not
-    matter: each one is recognised by its SHA-256.</p>
+  <p>The five original <code>.kzb</code> files from your car. To get them, run this repo's script on the M.I.B.
+    card with <code>mod/a4carmenu/MODE</code> = <code>backup</code>: it copies them to <code>a4carmenu_backup/</code>
+    on the card and changes nothing on the MMI (see the README, step 2). The file names do not matter: each one is
+    recognised by its SHA-256. They stay in this browser.</p>
   <div id="drop" class="drop">
     <input type="file" id="pick" multiple accept=".kzb">
     <label for="pick">Choose files</label> or drop them here
