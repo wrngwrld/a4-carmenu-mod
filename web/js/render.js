@@ -308,9 +308,8 @@ export class Preview {
     let t = this.tex[key];
     if (!t) { t = this.tex[key] = gl.createTexture(); }
     gl.bindTexture(gl.TEXTURE_2D, t);
-    const internal = format === 'R' ? gl.R8 : gl.RGB8, fmt = format === 'R' ? gl.RED : gl.RGB;
+    const internal = format === 'R' ? gl.LUMINANCE : gl.RGB8, fmt = format === 'R' ? gl.LUMINANCE : gl.RGB;   // grey in all three channels
     gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, fmt, gl.UNSIGNED_BYTE, data);
-    for (const [p, c] of [[gl.TEXTURE_SWIZZLE_G, gl.GREEN], [gl.TEXTURE_SWIZZLE_B, gl.BLUE]]) gl.texParameteri(gl.TEXTURE_2D, p, format === 'R' ? gl.RED : c);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
