@@ -150,9 +150,14 @@ export class Preview {
 
   /** meshes of the car (once per file) */
   setMeshes(meshes) {
-    const gl = this.gl;
     this.parts = [];
-    for (const [name, m] of Object.entries(meshes)) {
+    for (const [name, m] of Object.entries(meshes)) this.setMesh(name, m);
+  }
+
+  /** add or replace one mesh */
+  setMesh(name, m) {
+    const gl = this.gl;
+    {
       const vbo = gl.createBuffer(), data = new Float32Array(m.count * 8);
       for (let v = 0; v < m.count; v++) {
         data.set(m.positions.subarray(3 * v, 3 * v + 3), 8 * v);
@@ -175,8 +180,17 @@ export class Preview {
         return { mat: s.mat, ibo, count: s.indices.length };
       });
       gl.bindVertexArray(null);
-      this.parts.push({ name, vao, subs, lowered: name !== 'AU492_Tires' });
+      const part = { name, vao, vbo, subs, lowered: name !== 'AU492_Tires' };
+      const i = this.parts.findIndex((p) => p.name === name);
+      if (i >= 0) {                       // free the old buffers
+        const old = this.parts[i];
+        gl.deleteVertexArray(old.vao);
+        if (old.vbo) gl.deleteBuffer(old.vbo);
+        for (const s of old.subs) gl.deleteBuffer(s.ibo);
+        this.parts[i] = part;
+      } else this.parts.push(part);
     }
+    this.draw?.();
   }
 
   texture2d(key, w, h, format, data) {

@@ -13,9 +13,11 @@ export A4_TDIR=$U A4_MP=$(command -v python3)
 pass=0; failn=0
 check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else failn=$((failn+1)); echo "FAIL: $1 (got $2, want $3)"; fi; }
 run() { echo "$1" > "$PKG/MODE"; "$SHELL_UNDER_TEST" "$T/card/mod/command.sh" >"$T/out" 2>&1; echo $?; }
-stock() { for n in $NAMES; do rm -f "$U/$n.kzb"; cp "$F/$n.orig.kzb" "$U/$n.kzb"; chmod 444 "$U/$n.kzb"; done; }
+stock() { for n in $NAMES; do rm -f "$U/$n.kzb"; cp "$F/$n.orig.kzb" "$U/$n.kzb"; chmod 444 "$U/$n.kzb"; done
+    if [ -f "$F/CARMENU_AU493.orig.kzb" ] && [ ! -f "$U/CARMENU_AU493.kzb" ]; then cp "$F/CARMENU_AU493.orig.kzb" "$U/CARMENU_AU493.kzb"; chmod 444 "$U/CARMENU_AU493.kzb"; fi; }
+ours() { ls "$U" | grep -v '^CARMENU_AU493.kzb$' | wc -l | tr -d ' '; }    # files in the unit folder besides the A5 one
 # all KIND: yes if every unit file is files/NAME.KIND.kzb and nothing else is in the folder
-all() { for n in $NAMES; do cmp -s "$U/$n.kzb" "$F/$n.$1.kzb" || { echo "no: $n"; return; }; done; [ "$(ls "$U" | wc -l | tr -d ' ')" = 5 ] && echo yes || echo leftovers; }
+all() { for n in $NAMES; do cmp -s "$U/$n.kzb" "$F/$n.$1.kzb" || { echo "no: $n"; return; }; done; [ "$(ours)" = 5 ] && echo yes || echo leftovers; }
 logged() { grep -q "$1" "$LOG" && echo yes || echo no; }
 
 stock
@@ -91,6 +93,10 @@ check "backup rc" "$(run backup)" 0
 for n in $NAMES; do cmp -s "$BK/$n.kzb" "$F/$n.orig.kzb"; check "backup copy $n" $? 0; done
 check "backup: unit untouched" "$(all orig)" yes
 check "log backup" "$(logged 'DONE: the five original files are in')" yes
+if [ -f "$F/CARMENU_AU493.orig.kzb" ]; then
+    cmp -s "$BK/CARMENU_AU493.kzb" "$F/CARMENU_AU493.orig.kzb"; check "backup copies the A5 file" $? 0
+    check "A5 file stays on the unit" "$(cmp -s "$U/CARMENU_AU493.kzb" "$F/CARMENU_AU493.orig.kzb" && echo yes)" yes
+fi
 rm -rf "$BK"; rm -f "$U/CARMENU_AU492.kzb"; cp "$F/CARMENU_AU492.mod.kzb" "$U/CARMENU_AU492.kzb"
 check "backup of a modified unit rc" "$(run backup)" 1
 check "backup of a modified unit: untouched" "$(cmp -s "$U/CARMENU_AU492.kzb" "$F/CARMENU_AU492.mod.kzb" && echo yes)" yes
@@ -132,7 +138,7 @@ LIAR
 chmod +x "$T/liar"; A4_MP=$T/liar
 check "bad swap rc" "$(run install)" 1
 cmp -s "$U/MAINWIZARD_AU492.kzb" "$F/MAINWIZARD_AU492.orig.kzb"; check "bad swap rolled back" $? 0
-check "bad swap: no temp left" "$(ls "$U" | wc -l | tr -d ' ')" 5
+check "bad swap: no temp left" "$(ours)" 5
 check "bad swap logged" "$(logged 'its original is back in place')" yes
 
 echo "$SHELL_UNDER_TEST: $pass passed, $failn failed"

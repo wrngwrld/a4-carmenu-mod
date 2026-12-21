@@ -87,6 +87,8 @@ Neither contains Audi's files.
 4. Green Engineering Menu → **m.i.b.** → **Advanced Settings** → **Run Custom Script**.
    (Older M.I.B. releases, up to 3.7.1, call it *Run individual script*; both work.)
 5. Wait for `DONE: the five original files are in …/a4carmenu_backup`. Nothing on the MMI was changed.
+   It also copies `CARMENU_AU493.kzb`, the A5 Sportback's car menu file that every MMI with this firmware
+   has (`A5 wheels saved: …`): the customizer takes the A5 rim design from it. It is only read, never changed.
    If it says `FAILED`, read the line before it; it tells you what is wrong. The most likely: your
    firmware is a different version, so these files do not fit your car.
 6. Take the card out and put it in your computer. Keep `a4carmenu_backup/` safe (copy it to your computer
@@ -108,11 +110,12 @@ unzip `a4carmenu-rescue-card-….zip` and follow its `README.md` (also here:
    server with `python3 -m http.server 8000` (Windows: `py -m http.server 8000`), leave it running and open
    **http://localhost:8000/web/**. Both are the same page.
 2. The page runs entirely in your browser.
-3. **1 Audi's original files:** choose or drop the five `.kzb` files from the card's `a4carmenu_backup/`.
+3. **1 Audi's original files:** choose or drop the `.kzb` files from the card's `a4carmenu_backup/` (the five,
+   and `CARMENU_AU493.kzb` if you want the A5 rim design).
    Each one gets a ✓ when it is recognised (by its checksum; names do not matter). They stay on your
    computer: the page does not upload anything. The browser keeps them for the next visit.
-4. **2 Look:** paint (presets or any colour), gloss, black optic, rims, how much lower, window tint, rear
-   lights. The 3D preview shows the drive select and car menu views, or turn the car freely; hold
+4. **2 Look:** paint (presets or any colour), gloss, black optic, rim finish, rim design (A4 or A5), how
+   much lower, window tint, rear lights. The 3D preview shows the drive select and car menu views, or turn the car freely; hold
    **Hold: stock** to compare with Audi's original. Below are the pictures of the other screens.
 5. **3 SD card package:** *Build package* (10 to 30 seconds), then *Download zip*.
 
@@ -145,8 +148,9 @@ needed in between.
 
 ## Limits
 
-- Only the **finish** of the rims changes, not their design: the firmware contains no other rims that fit
-  this model's wheels safely.
+- **Rim designs:** Audi's A4 rim or the A5's (tyre and rim taken from the A5 Sportback's file of the same
+  firmware). The A5 design is in the 3D model only: the main menu picture keeps the A4 rim. The Q models'
+  rims do not fit the wheel mesh.
 - In the 3D model, Audi painted the headlights into the same texture as the body and they share the
   paint's material. A coloured paint therefore tints the LED strips a little (black, white and grey do
   not). The pictures are not affected.
@@ -243,8 +247,14 @@ Meshes: half-float positions, normals and UVs, one index list per material.
 KZB format and tools: Toprr's database,
 https://github.com/Toprr/audi-a6-a7-c7-mib2-high-diy-info-database-carplay-cockpit-overlay-vehicle-data-3d-car-model-kzb-mods (GPL-3.0).
 
-A one-off check of the rims of every car menu file in this firmware: only the A4 files share this rim; the
-A5 rim fits the wheel mesh, the Q models' rims are bigger. Swapping rims was left out (risk for little gain).
+**Rim design (`web/js/wheels.js`).** The firmware has five rim designs, one per model family (A4, A5, Q2, Q5,
+Q7). The A5's wheel mesh (`AU493_Wheels` in `CARMENU_AU493.kzb`: 13520 vertices, 1280 tyre and 5176 rim
+triangles) fits into `AU492_Tires` (14140 vertices, 1536 and 5260): its vertices are copied in, each wheel moved
+onto the A4 wheel's centre, the rest filled with copies of the last vertex and empty triangles. Its texture
+coordinates stay: in the body texture the A5 wheel only uses the A4 wheel's own area and texels that nothing
+else in that texture uses (the overlaps are parts drawn with the colour texture or the glass shader), so its
+texels are copied over and the A4 wheel's leftover texels set to black, which keeps the texture within its
+size. The Q rims have 1420 to 1620 triangles per wheel against 1315 and do not fit without simplifying.
 
 ### Customizer internals
 

@@ -26,7 +26,7 @@
       <div class="screen">
         <div class="intro" id="intro">
           <h2><span class="step">1</span> Load Audi's original files</h2>
-          <p>Five <code>.kzb</code> files from your car. The installer copies them to <code>a4carmenu_backup/</code>
+          <p>Five <code>.kzb</code> files from your car (a sixth, <code>CARMENU_AU493.kzb</code>, adds the A5 rim design). The installer copies them to <code>a4carmenu_backup/</code>
             on your M.I.B. card when <code>MODE</code> says <code>backup</code>, without changing the MMI
             (<a href="https://github.com/wrngwrld/a4-carmenu-mod#2-copy-the-original-files-from-your-car-backup-mode">guide, step 2</a>).</p>
           <div id="drop" class="drop">
@@ -76,7 +76,13 @@
       <div class="seg" id="rims">
         <button data-v="stock">Silver</button><button data-v="gunmetal">Gunmetal</button><button data-v="black">Black</button>
       </div>
-      <p class="hint">Audi's rim design; the finish changes. Gunmetal keeps polished spoke faces.</p></div>
+      <p class="hint">Gunmetal keeps polished spoke faces.</p></div>
+
+    <div class="field"><div class="label"><span>Rim design</span></div>
+      <div class="seg two" id="wheels">
+        <button data-v="a4">A4 (stock)</button><button data-v="a5">A5</button>
+      </div>
+      <p class="hint" id="wheelsHint"></p></div>
 
     <label class="field"><span class="label"><span>Lowered</span><output id="lowerOut"></output></span>
       <input type="range" id="lowerCm" min="0" max="11" step="1"></label>

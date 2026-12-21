@@ -1,4 +1,4 @@
-// Reading CARMENU_AU492.kzb: property records, meshes and images, at the directory entries in data/au492.json.
+// Reading CARMENU_AU492.kzb (and the A5's CARMENU_AU493.kzb for its wheels): property records, meshes and images, at the directory entries in data/au492.json.
 import { decodePng, pngLength } from './png.js';
 
 export const P = {
@@ -16,7 +16,7 @@ export const MAT_NAMES = {
 };
 export const IMAGES = '/Resource Files/Images/';
 
-const HALF = new Float32Array(65536);
+export const HALF = new Float32Array(65536);
 for (let h = 0; h < 65536; h++) {
   const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 0x1f, f = h & 0x3ff;
   HALF[h] = e === 0 ? s * f * 2 ** -24 : e === 31 ? (f ? NaN : s * Infinity) : s * (1 + f / 1024) * 2 ** (e - 15);
@@ -90,8 +90,8 @@ export class CarFile {
     return { off: start, length: size, png, img: decodePng(png) };
   }
 
-  /** mesh: positions, normals, uvs (Float32Array) and [{mat, indices}] */
-  mesh(name) {
+  /** byte layout of a mesh entry: where the vertices and the index lists are (for in-place edits) */
+  meshLayout(name) {
     const [off, size] = this.entry('/Mesh Data/' + name);
     const dv = this.dv, buf = this.buf;
     for (let start = 0; start < 400; start++) {
@@ -119,33 +119,43 @@ export class CarFile {
       const stride = attrs.reduce((s, a) => s + a.cnt * 2, 0);
       const nv = dv.getUint32(o, true);
       const base = o + 4;
-      const out = {};
-      let col = 0;
-      for (const a of attrs) {
-        const arr = new Float32Array(nv * a.cnt);
-        for (let v = 0; v < nv; v++) {
-          for (let c = 0; c < a.cnt; c++) arr[v * a.cnt + c] = HALF[dv.getUint16(base + v * stride + col + c * 2, true)];
-        }
-        if (a.sem === 0) out.positions = arr;
-        else if (a.sem === 1) out.normals = arr;
-        else if (a.sem === 3 && !out.uvs) out.uvs = arr;
-        col += a.cnt * 2;
-      }
       let q = base + nv * stride;
       const count = dv.getUint32(q, true); q += 4;
-      out.subs = [];
+      const subs = [];
       for (let s = 0; s < count; s++) {
         const mat = dv.getUint32(q, true), cnt = dv.getUint32(q + 4, true), width = dv.getUint32(q + 8, true);
         q += 12;
-        const idx = new Uint32Array(cnt);
-        for (let i = 0; i < cnt; i++) idx[i] = width === 2 ? dv.getUint16(q + 2 * i, true) : dv.getUint32(q + 4 * i, true);
-        out.subs.push({ mat, indices: idx });
+        subs.push({ mat, cnt, width, off: q });
         q += cnt * width + ((cnt * width) % 4);
       }
       if (q > off + size) throw new Error(name + ': mesh runs past its entry');
-      out.count = nv;
-      return out;
+      return { attrs, stride, nv, base, subs };
     }
     throw new Error(name + ': mesh not understood');
+  }
+
+  /** mesh: positions, normals, uvs (Float32Array) and [{mat, indices}] */
+  mesh(name) {
+    const { attrs, stride, nv, base, subs } = this.meshLayout(name);
+    const dv = this.dv;
+    const out = {};
+    let col = 0;
+    for (const a of attrs) {
+      const arr = new Float32Array(nv * a.cnt);
+      for (let v = 0; v < nv; v++) {
+        for (let c = 0; c < a.cnt; c++) arr[v * a.cnt + c] = HALF[dv.getUint16(base + v * stride + col + c * 2, true)];
+      }
+      if (a.sem === 0) out.positions = arr;
+      else if (a.sem === 1) out.normals = arr;
+      else if (a.sem === 3 && !out.uvs) out.uvs = arr;
+      col += a.cnt * 2;
+    }
+    out.subs = subs.map(({ mat, cnt, width, off }) => {
+      const idx = new Uint32Array(cnt);
+      for (let i = 0; i < cnt; i++) idx[i] = width === 2 ? dv.getUint16(off + 2 * i, true) : dv.getUint32(off + 4 * i, true);
+      return { mat, indices: idx };
+    });
+    out.count = nv;
+    return out;
   }
 }

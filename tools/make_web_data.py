@@ -14,6 +14,10 @@ from build_au492_mod import LOWERED_NODES, IMAGES          # noqa: E402
 from build_images_mod import PICTURES                      # noqa: E402
 
 CAR = 'CARMENU_AU492'
+# the A5 Sportback's car menu file of the same firmware, read for its wheels (web/js/wheels.js); entries from
+# its directory (Toprr's kzb_dir.py on CARMENU_AU493.kzb)
+DONOR = {'name': 'CARMENU_AU493', 'entries': {'/Mesh Data/AU493_Wheels': [1800584, 255284],
+                                              '/Resource Files/Images/Car_Tex/AU493_Atlas_BW.png': [2591053, 1003668]}}
 SHADERS = {'car_cubeMapShader': ['B9_Alu', 'B9_CarPaintMaterial', 'B9_Plastic', 'B9_Plastic_darker',
                                  'B9_RearLights', 'B9_rim', 'B9_Rubber'],
            'GlassShader': ['Glass_New', 'Scheinwerfer_Glass']}
@@ -40,7 +44,8 @@ def main():
         if name.endswith('.orig.kzb'):
             sums[name[:-len('.orig.kzb')]] = h
     pictures = {name[:-4]: [[off, w, h, kind] for off, w, h, kind in p] for name, p in PICTURES.items()}
-    out = {'firmware': 'MHI2Q_ER_AUG22_P5092_MU1329', 'originals': sums, 'carmenu': entries, 'pictures': pictures}
+    out = {'firmware': 'MHI2Q_ER_AUG22_P5092_MU1329', 'originals': sums, 'carmenu': entries, 'pictures': pictures,
+           'donor': DONOR}
     json.dump(out, open('web/data/au492.json', 'w'), indent=1)
     print('web/data/au492.json:', len(entries), 'entries')
 

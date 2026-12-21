@@ -5,7 +5,8 @@
   "CARMENU_AU492": "9f218ed70c5608857b677989610db9e411e436a54948cbcba6bf65e8e34be91f",
   "MAINWIZARD_AU492": "68d312736968af37d683f37d8df040ec48a9ad389e3752c6422eb9f6b2d999af",
   "MEKKA_COMPASS_AU492": "94882add6a0fd8868cd9a9ed7a74d04c7ec1863fc02d7f79b66d81f7db01efdb",
-  "OPS_AU492": "a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9"
+  "OPS_AU492": "a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9",
+  "CARMENU_AU493": "345aae679ff08f628111e69cb6ec9bd90a8db1f5a9dd83ecedd2b33781b056a3"
  },
  "carmenu": {
   "/Materials/car_cubeMapShader/B9_Alu": [
@@ -178,5 +179,18 @@
     "ara"
    ]
   ]
+ },
+ "donor": {
+  "name": "CARMENU_AU493",
+  "entries": {
+   "/Mesh Data/AU493_Wheels": [
+    1800584,
+    255284
+   ],
+   "/Resource Files/Images/Car_Tex/AU493_Atlas_BW.png": [
+    2591053,
+    1003668
+   ]
+  }
  }
 }

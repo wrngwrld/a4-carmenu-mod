@@ -1,9 +1,10 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { atlas, cubeFace, DEFAULTS, lowerUnits, materials, NAMES, pictures, recolour } from './build.js';
+import { atlas, baseCar, cubeFace, DEFAULTS, lowerUnits, materials, NAMES, pictures, recolour } from './build.js';
 import { CarFile } from './kzb.js';
 import { customScript, makeZip, sha256 } from './pack.js';
 import { Preview } from './render.js';
 import { clearFiles, loadFile, saveFile } from './store.js';
+import { DONOR } from './wheels.js';
 
 const $ = (id) => document.getElementById(id);
 const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#e9e9e6'],
@@ -11,6 +12,7 @@ const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a
 const PICTURE_NAMES = { MAINWIZARD_AU492: 'Main menu', MEKKA_COMPASS_AU492: 'Navigation compass', OPS_AU492: 'Parking aid', ARA_AU492: 'Trailer assist' };
 
 let data, opts, originals = {}, car, preview, stockLook, picCache = [];
+let base = null, baseKey = '';     // the car menu file the look starts from (A4 or A5 wheels) and its atlas
 
 function saveOpts() { localStorage.setItem('a4carmenu.opts', JSON.stringify(opts)); }
 function loadOpts() {
@@ -27,6 +29,10 @@ function listFiles(extra = {}) {
     if (originals[n]) li.className = 'ok';
     $('fileList').append(li);
   }
+  const li = document.createElement('li');
+  li.textContent = `${DONOR.name}.kzb (optional: ${DONOR.label} wheels)`;
+  li.className = originals[DONOR.name] ? 'ok' : 'optional';
+  $('fileList').append(li);
   for (const [name, why] of Object.entries(extra)) {
     const li = document.createElement('li');
     li.className = 'bad';
@@ -45,12 +51,13 @@ async function addFiles(items) {
     saveFile(match[0], bytes).catch(() => {});
   }
   listFiles(bad);
+  if (car && originals[DONOR.name]) { syncControls(); return; }        // the A5 file added later
   if (NAMES.every((n) => originals[n])) start();
 }
 
 async function fromRepo() {
   const items = [];
-  for (const n of NAMES) {
+  for (const n of [...NAMES, DONOR.name]) {
     const r = await fetch(`../files/${n}.orig.kzb`);
     if (r.ok) items.push([n, new Uint8Array(await r.arrayBuffer())]);
   }
@@ -75,12 +82,30 @@ function lookFor(o) {
   };
   return {
     materials: materials(car, o),
-    atlasBW: o ? atlas(car, car.image('Car_Tex/AU492_Atlas_BW.png').img, o) : car.image('Car_Tex/AU492_Atlas_BW.png').img.data,
+    atlasBW: o ? atlasFor(o) : car.image('Car_Tex/AU492_Atlas_BW.png').img.data,
     cube: cubeNames.map(face), cubeWindow: winNames.map(face),
     dy: o ? -lowerUnits(o) : car.rideHeight(),
   };
 }
 const cubeFaceEdited = (name) => name !== 'Cubemap/minus_y.png';
+
+/** the start file for these options (A4 or A5 wheels), made once per choice */
+function baseFor(o) {
+  const wheels = o.wheels === 'a5' && originals[DONOR.name] ? 'a5' : 'a4';
+  if (baseKey !== wheels) {
+    const b = baseCar(originals.CARMENU_AU492, data.carmenu, { wheels }, { bytes: originals[DONOR.name], entries: data.donor.entries });
+    base = { car: b.atlas ? new CarFile(b.bytes, data.carmenu) : car, atlas: b.atlas || car.image('Car_Tex/AU492_Atlas_BW.png').img };
+    baseKey = wheels;
+  }
+  return base;
+}
+function atlasFor(o) { const b = baseFor(o); return atlas(b.car, b.atlas, o); }
+let shownWheels = 'a4';
+function showWheels(o) {      // the tyre and rim mesh in the preview
+  const b = o ? baseFor(o) : { car };
+  const w = b.car === car ? 'a4' : 'a5';
+  if (w !== shownWheels) { preview.setMesh?.('AU492_Tires', b.car.mesh('AU492_Tires')); shownWheels = w; }
+}
 
 function drawPictures(o) {
   for (const p of picCache) {
@@ -103,7 +128,7 @@ function update(what = 'all') {
   preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts) });
   clearTimeout(pending);
   pending = setTimeout(() => {
-    if (what !== 'materials') preview.setLook({ atlasBW: atlas(car, car.image('Car_Tex/AU492_Atlas_BW.png').img, opts) });
+    if (what !== 'materials') { showWheels(opts); preview.setLook({ atlasBW: atlasFor(opts) }); }
     drawPictures(opts);
   }, 120);
 }
@@ -163,6 +188,13 @@ function syncControls() {
   $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
   $('blackOptic').checked = opts.blackOptic;
   markSeg('rims', opts.rims);
+  const haveDonor = !!originals[DONOR.name];
+  if (!haveDonor && opts.wheels === 'a5') opts.wheels = 'a4';
+  markSeg('wheels', opts.wheels);
+  $('wheels').querySelector('[data-v=a5]').disabled = !haveDonor;
+  $('wheelsHint').textContent = haveDonor
+    ? (opts.wheels === 'a5' ? "The A5's tyre and rim on your car, in the 3D model. The main menu picture keeps Audi's A4 rim." : "Audi's design for this car.")
+    : `The A5 design needs ${DONOR.name}.kzb: backup mode copies it to a4carmenu_backup/ (backups from before ${DONOR.label} wheels existed don't have it; run backup again).`;
   $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `${opts.lowerCm} cm` : 'stock height';
   $('windowTint').value = opts.windowTint; $('tintOut').textContent = opts.windowTint <= 0.6 ? 'stock' : Math.round(opts.windowTint * 100) + ' %';
   $('rearLights').value = opts.rearLights; $('rearOut').textContent = opts.rearLights === 1 ? 'stock' : `${Math.round(opts.rearLights * 100)} %`;
@@ -184,12 +216,13 @@ function controls() {
   }
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
   $('rims').onclick = (e) => { if (e.target.dataset.v) { opts.rims = e.target.dataset.v; update(); } };
+  $('wheels').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.wheels = e.target.dataset.v; update(); } };
   $('views').onclick = (e) => { if (e.target.dataset.v) { markSeg('views', e.target.dataset.v); preview.setView(e.target.dataset.v); } };
   $('reset').onclick = () => { opts = { ...DEFAULTS }; update(); };
   const cmp = $('compare');
   const show = (stock) => {
     if (!car) return;
-    if (stock) { preview.setLook(stockLook); drawPictures(null); } else { preview.setLook(lookFor(opts)); drawPictures(opts); }
+    if (stock) { showWheels(null); preview.setLook(stockLook); drawPictures(null); } else { showWheels(opts); preview.setLook(lookFor(opts)); drawPictures(opts); }
   };
   cmp.onpointerdown = () => show(true);
   for (const ev of ['pointerup', 'pointerleave']) cmp.addEventListener(ev, () => show(false));
@@ -212,7 +245,8 @@ function controls() {
 // ------------------------------------------------------------------ package
 
 function summary(o) {
-  return [`paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim', `${o.rims} rims`,
+  return [`paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
+    `${o.wheels === 'a5' ? 'A5 ' : ''}${o.rims} rims`,
     `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, `rear lights ${o.rearLights}`].join(', ');
 }
 
@@ -271,7 +305,7 @@ async function build() {
   syncControls();
   listFiles();
   fetch('../files/CARMENU_AU492.orig.kzb', { method: 'HEAD' }).then((r) => { $('fromRepo').hidden = !r.ok; }).catch(() => {});
-  const stored = await Promise.all(NAMES.map(async (n) => [n, await loadFile(n).catch(() => null)]));
+  const stored = await Promise.all([...NAMES, DONOR.name].map(async (n) => [n, await loadFile(n).catch(() => null)]));
   const have = stored.filter(([, b]) => b);
   if (have.length) await addFiles(have);
   if (new URLSearchParams(location.search).has('repo')) await fromRepo();

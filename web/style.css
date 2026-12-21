@@ -171,6 +171,7 @@ body.loaded .intro { display: none; }
 .files li.ok { color: var(--alu); border-color: #3c5a46; }
 .files li.ok::before { background: var(--ok); border-color: var(--ok); }
 .files li.bad { color: #f0a6a0; border-color: #6a2b2b; }
+.files li.optional { border-style: dashed; }
 .files li.bad::before { border-color: #f0a6a0; }
 
 /* overlay on the screen: tabs like the MMI's, a selection frame in red */
@@ -263,6 +264,8 @@ body.loaded .intro { display: none; }
   cursor: pointer;
 }
 .seg button:hover { background: #262a30; }
+.seg.two { grid-template-columns: repeat(2, 1fr); }
+.seg button:disabled { opacity: 0.4; cursor: not-allowed; background: transparent; }
 .seg button.on { border-color: var(--red); background: rgba(122, 16, 24, 0.45); }
 
 /* sliders: thin track, filled up to the value (--p set by the page), aluminium knob */

@@ -4,6 +4,7 @@
 import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
 import { decodePng, encodePngExact, pngLength } from './png.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
+import { DONOR, swapWheels } from './wheels.js';
 
 export const NAMES = ['MEKKA_COMPASS_AU492', 'OPS_AU492', 'ARA_AU492', 'CARMENU_AU492', 'MAINWIZARD_AU492'];
 
@@ -12,6 +13,7 @@ export const DEFAULTS = {
   gloss: 0.55,             // strength of the paint's reflections (3D)
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
   rims: 'gunmetal',        // 'stock' | 'gunmetal' | 'black'
+  wheels: 'a4',            // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493, see wheels.js)
   lowerCm: 9,              // 0..11
   windowTint: 0.82,        // glass opacity, stock 0.6
   rearLights: 1.4,         // rear light brightness (3D), stock 1.0
@@ -198,11 +200,21 @@ function fit(img, was, header, length, what) {
   throw new Error(`${what}: does not fit into ${length} bytes`);
 }
 
+/** the car menu file to start from and its body texture's pixels: Audi's, or with the A5 wheels in it.
+ *  donor: {bytes, entries} of CARMENU_AU493, needed for wheels 'a5'. */
+export function baseCar(orig, entries, opts, donor) {
+  if (opts.wheels !== 'a5') return { bytes: orig, atlas: null };
+  if (!donor?.bytes) throw new Error(`the A5 wheels need ${DONOR.name}.kzb (from the backup)`);
+  return swapWheels(orig, entries, donor);
+}
+
 /** CARMENU_AU492.kzb, modified (a new Uint8Array) */
-export function buildCarmenu(orig, entries, opts, log = () => {}) {
-  const out = Uint8Array.from(orig);
+export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null) {
+  const base = baseCar(orig, entries, opts, donor);
+  if (base.atlas) log('A5 wheels in the 3D model');
+  const out = Uint8Array.from(base.bytes);
   const car = new CarFile(out, entries);
-  const src = new CarFile(orig, entries);
+  const src = new CarFile(base.bytes, entries);
   for (const [id, pid, vals] of materialEdits(opts)) {
     const [off, n] = car.record('/Materials/' + MAT_NAMES[id], pid);
     if (vals.length > n) throw new Error('record too short');
@@ -225,7 +237,7 @@ export function buildCarmenu(orig, entries, opts, log = () => {}) {
     log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
   };
   const at = src.image('Car_Tex/AU492_Atlas_BW.png');
-  put('Car_Tex/AU492_Atlas_BW.png', atlas(src, at.img, opts));
+  put('Car_Tex/AU492_Atlas_BW.png', atlas(src, base.atlas || at.img, opts));
   for (const name of Object.keys(CUBE_EDITS)) put(name, cubeFace(src.image(name).img, name));
   if (out.length !== orig.length) throw new Error('size changed');
   return out;
@@ -384,7 +396,7 @@ export function buildAll(originals, data, opts, log = () => {}) {
   for (const name of NAMES) {
     log(name);
     out[name] = name === 'CARMENU_AU492'
-      ? buildCarmenu(originals[name], data.carmenu, opts, log)
+      ? buildCarmenu(originals[name], data.carmenu, opts, log, { bytes: originals[DONOR.name], entries: data.donor.entries })
       : buildPictures(originals[name], data.pictures[name], opts, log);
   }
   return out;

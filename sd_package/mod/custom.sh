@@ -29,6 +29,10 @@ fi
 
 # compass, parking aid, trailer assist, car menu + drive select, main menu (needed at start-up: last)
 NAMES="MEKKA_COMPASS_AU492 OPS_AU492 ARA_AU492 CARMENU_AU492 MAINWIZARD_AU492"
+# The A5 Sportback's car menu file on the same unit: backup mode copies it (it is never changed); the
+# customizer takes the A5 wheels from it.
+DONOR=CARMENU_AU493
+DSHA=345aae679ff08f628111e69cb6ec9bd90a8db1f5a9dd83ecedd2b33781b056a3
 # info NAME: sets OSHA (original), MSHA (modified), OLD (earlier modified versions that may be installed)
 info() {
     OLD=
@@ -152,6 +156,15 @@ if [ "$MODE" = backup ]; then
         say "FAILED: no original on the unit or the card for:$missing (the unit has a modified file)."
         say "Nothing on the unit was changed."
         exit 1
+    fi
+    if [ "$(sha "$BK/$DONOR.kzb")" != "$DSHA" ] && [ "$(sha "$TDIR/$DONOR.kzb")" = "$DSHA" ]; then
+        cp "$TDIR/$DONOR.kzb" "$BK/$DONOR.kzb" 2>/dev/null; flush
+        if [ "$(sha "$BK/$DONOR.kzb")" = "$DSHA" ]; then
+            say "A5 wheels saved: $BK/$DONOR.kzb"
+        else
+            rm -f "$BK/$DONOR.kzb" 2>/dev/null
+            say "note: $DONOR.kzb could not be copied (only needed for the A5 wheels)"
+        fi
     fi
     say "DONE: the five original files are in $BK (nothing on the unit was changed)."
     exit 0

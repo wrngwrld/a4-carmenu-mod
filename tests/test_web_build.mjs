@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { buildAll, DEFAULTS, NAMES, pictures } from '../web/js/build.js';
 import { CarFile } from '../web/js/kzb.js';
 import { decodePng } from '../web/js/png.js';
+import { DONOR, halfRoundTrip, swapWheels } from '../web/js/wheels.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const data = JSON.parse(readFileSync(root + 'web/data/au492.json', 'utf8'));
@@ -53,5 +54,57 @@ for (const n of NAMES) {
     if (process.env.VERBOSE) console.log(`  ${n} ${name}: mean ${mean.toFixed(3)}, >24 ${(100 * share).toFixed(3)}%`);
   }
 }
+// A5 wheels (web/js/wheels.js), if files/CARMENU_AU493.orig.kzb is there
+const donorPath = `${root}files/${DONOR.name}.orig.kzb`;
+let donorBytes = null;
+try { donorBytes = new Uint8Array(readFileSync(donorPath)); } catch { console.log('skip A5 wheels: no ' + donorPath); }
+if (donorBytes) {
+  orig[DONOR.name] = donorBytes;
+  const donor = { bytes: donorBytes, entries: data.donor.entries };
+  check('half floats', [0.49, -2.224, 1.165, 0.0001, 3.5].every((v) => Math.abs(halfRoundTrip(v) - v) <= Math.abs(v) * 1e-3 + 1e-4));
+  const sw = swapWheels(orig.CARMENU_AU492, data.carmenu, donor);
+  check('A5 swap size', sw.bytes.length === orig.CARMENU_AU492.length);
+  const a4 = new CarFile(orig.CARMENU_AU492, data.carmenu).mesh('AU492_Tires');
+  const m = new CarFile(sw.bytes, data.carmenu).mesh('AU492_Tires');
+  const a5 = new CarFile(donorBytes, data.donor.entries).mesh(DONOR.mesh);
+  check('A5 swap vertex count', m.count === a4.count);
+  check('A5 swap materials', m.subs.map((x) => x.mat).join() === a4.subs.map((x) => x.mat).join());
+  const real = (sub) => { let n = 0; for (let i = 0; i < sub.indices.length; i += 3) { const [a, b, c] = sub.indices.subarray(i, i + 3); if (a !== b && b !== c && a !== c) n++; } return n; };
+  const want = { 340: DONOR.rim, 341: DONOR.rubber };
+  for (const sub of m.subs) check(`A5 swap triangles ${sub.mat}`, real(sub) === real(a5.subs.find((x) => x.mat === want[sub.mat])));
+  // each wheel's tyre sits where the A4 tyre was
+  const centre = (mesh, mat) => {
+    const out = {};
+    for (const i of mesh.subs.find((x) => x.mat === mat).indices) {
+      const p = mesh.positions.subarray(3 * i, 3 * i + 3), k = `${Math.sign(p[0])}${Math.sign(p[2])}`;
+      const b = out[k] ||= [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+      for (let a = 0; a < 3; a++) { b[a] = Math.min(b[a], p[a]); b[a + 3] = Math.max(b[a + 3], p[a]); }
+    }
+    return Object.fromEntries(Object.entries(out).map(([k, b]) => [k, [0, 1, 2].map((a) => (b[a] + b[a + 3]) / 2)]));
+  };
+  const c4 = centre(a4, 341), cm = centre(m, 341);
+  check('A5 wheels in place', Object.keys(c4).length === 4 && Object.keys(c4).every((k) => c4[k].every((v, a) => Math.abs(v - cm[k][a]) < 0.004)), JSON.stringify(cm));
+  // texels: the A5 rim's are copied
+  const at5 = new CarFile(donorBytes, data.donor.entries).image(DONOR.atlas).img.data;
+  let same = 0, n = 0;
+  const rim = a5.subs.find((x) => x.mat === DONOR.rim);
+  for (let i = 0; i < rim.indices.length; i += 97) {
+    const v = rim.indices[i], x = Math.floor((a5.uvs[2 * v] % 1) * 2048), y = Math.floor((1 - (a5.uvs[2 * v + 1] % 1)) * 2048);
+    if (x < 0 || y < 0 || x >= 2048 || y >= 2048) continue;
+    n++; if (sw.atlas.data[y * 2048 + x] === at5[y * 2048 + x]) same++;
+  }
+  check('A5 texels copied', n > 50 && same === n, `${same}/${n}`);
+  for (const o of [{ ...DEFAULTS, wheels: 'a5' }, { ...DEFAULTS, wheels: 'a5', rims: 'black', paint: '#a9adb2' }]) {
+    const b = buildAll(orig, data, o);
+    check(`A5 build ${o.rims} size`, b.CARMENU_AU492.length === orig.CARMENU_AU492.length);
+    const car = new CarFile(b.CARMENU_AU492, data.carmenu);
+    check(`A5 build ${o.rims} mesh`, car.mesh('AU492_Tires').count === a4.count);
+    check(`A5 build ${o.rims} atlas decodes`, car.image('Car_Tex/AU492_Atlas_BW.png').img.width === 2048);
+  }
+  let threw = '';
+  try { buildAll({ ...orig, [DONOR.name]: undefined }, data, { ...DEFAULTS, wheels: 'a5' }); } catch (e) { threw = e.message; }
+  check('A5 without the file: clear error', /CARMENU_AU493/.test(threw), threw);
+}
+
 console.log(`web build: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
