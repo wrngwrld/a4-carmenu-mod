@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""web/data/au492.json: what the customizer needs to know about Audi's files (no Audi data itself):
+SHA-256 of the five originals, and the directory entries (offset, size) of the parts it reads or changes
+in CARMENU_AU492.kzb.
+
+usage: make_web_data.py            (from the repo root; reads files/dir_AU492.json and files/SHA256SUMS)
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from build_au492_mod import LOWERED_NODES, IMAGES          # noqa: E402
+from build_images_mod import PICTURES                      # noqa: E402
+
+CAR = 'CARMENU_AU492'
+SHADERS = {'car_cubeMapShader': ['B9_Alu', 'B9_CarPaintMaterial', 'B9_Plastic', 'B9_Plastic_darker',
+                                 'B9_RearLights', 'B9_rim', 'B9_Rubber'],
+           'GlassShader': ['Glass_New', 'Scheinwerfer_Glass']}
+NEEDED = ([f'/Materials/{s}/{m}' for s, ms in SHADERS.items() for m in ms] + LOWERED_NODES
+          + [IMAGES + n for n in ('Car_Tex/AU492_Atlas_BW.png', 'Car_Tex/AU492_Atlas_RGB.png', 'Car_Tex/Schatten.png',
+                                  'Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap/minus_y.png',
+                                  'Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png')]
+          + ['/Mesh Data/AU492_' + m for m in ('Exterior', 'Glas', 'Interior', 'Tires')]
+          + ['/Scenes/B9_driveSelect/Point Light1', '/Scenes/B9_driveSelect/Point Light',
+             '/Scenes/B9/CarmenueObjects/Point Light_1', '/Scenes/B9/CarmenueObjects/Point Light_2'])
+
+
+def main():
+    files = json.load(open('files/dir_AU492.json'))['files']
+    entries = {}
+    for p in NEEDED:
+        f = [x for x in files if x['path'] == p]
+        if len(f) != 1:
+            raise SystemExit('%s: %d entries' % (p, len(f)))
+        entries[p] = [f[0]['off'], f[0]['size']]
+    sums = {}
+    for line in open('files/SHA256SUMS'):
+        h, name = line.split()
+        if name.endswith('.orig.kzb'):
+            sums[name[:-len('.orig.kzb')]] = h
+    pictures = {name[:-4]: [[off, w, h, kind] for off, w, h, kind in p] for name, p in PICTURES.items()}
+    out = {'firmware': 'MHI2Q_ER_AUG22_P5092_MU1329', 'originals': sums, 'carmenu': entries, 'pictures': pictures}
+    json.dump(out, open('web/data/au492.json', 'w'), indent=1)
+    print('web/data/au492.json:', len(entries), 'entries')
+
+
+if __name__ == '__main__':
+    main()

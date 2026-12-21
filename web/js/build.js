@@ -1,0 +1,391 @@
+// The modification itself, as functions of the options. Port of tools/build_au492_mod.py (3D model) and
+// tools/build_images_mod.py (pictures); with DEFAULTS it gives the look of version 4.
+// Everything is an in-place edit: file sizes and directories stay the same.
+import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
+import { decodePng, encodePngExact, pngLength } from './png.js';
+import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
+
+export const NAMES = ['MEKKA_COMPASS_AU492', 'OPS_AU492', 'ARA_AU492', 'CARMENU_AU492', 'MAINWIZARD_AU492'];
+
+export const DEFAULTS = {
+  paint: '#000000',        // body colour
+  gloss: 0.55,             // strength of the paint's reflections (3D)
+  blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
+  rims: 'gunmetal',        // 'stock' | 'gunmetal' | 'black'
+  lowerCm: 9,              // 0..11
+  windowTint: 0.82,        // glass opacity, stock 0.6
+  rearLights: 1.4,         // rear light brightness (3D), stock 1.0
+};
+
+// ------------------------------------------------------------------ colour helpers
+
+export function hexToRgb(hex) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
+}
+
+/** the paint in the 3D model: texture brightness for the body, material colours.
+ *  The headlights share the paint's material: its colour is only partly the paint's hue (TINT), the
+ *  reflections carry the rest. Light colours get more light so that white reads as white, not silver. */
+const TINT = 0.7;
+export function paintModel(opts) {
+  const c = hexToRgb(opts.paint);
+  const max = Math.max(...c);
+  // hue at full brightness; grey and black give white (no tint)
+  const hue = max > 1e-3 ? c.map((v) => v / max) : [1, 1, 1];
+  const tint = hue.map((h) => 1 - TINT + TINT * h);
+  const lift = 1 + 0.45 * max * max * (1 - (max - Math.min(...c)) / Math.max(max, 1e-3));   // light, unsaturated
+  const body = 0.04 + 0.96 * Math.pow(max, 1.25);
+  const g = opts.gloss / 0.55;
+  return {
+    body,
+    ambient: [0.9 * tint[0] * lift, 0.9 * tint[1] * lift, 0.92 * tint[2] * lift],
+    diffuse: [0.75 * tint[0], 0.75 * tint[1], 0.77 * tint[2]],
+    cube: [0.55 * g * hue[0], 0.55 * g * hue[1], 0.57 * g * hue[2]],
+  };
+}
+
+// ------------------------------------------------------------------ 3D model (CARMENU)
+
+const LOWER_PER_CM = 0.136 / 9;          // mesh units per cm (0.136 = about 9 cm)
+const KEEP = [[795, 1025, 1288, 1230], [1362, 1186, 1500, 1234], [1208, 1246, 1310, 1308]];  // headlights, mirror lamps
+const GRILLE_FRAME = [495, 995, 812, 1280];
+const ROOF_RAILS = [1208, 1246, 1310, 1290];
+export const LOWERED_NODES = [
+  '/Prefabs/AU492/b9/Au492/Exterior', '/Prefabs/AU492/b9/Au492/Glas', '/Prefabs/AU492/b9/Au492/Interior',
+  '/Prefabs/AU492_RHD/b9/Au492/Exterior', '/Prefabs/AU492_RHD/b9/Au492/Glas', '/Prefabs/AU492_RHD/b9/Au492/Interior',
+];
+
+/** material values to write: [material id, property, values] */
+export function materialEdits(opts) {
+  const p = paintModel(opts);
+  const e = [
+    [MAT.PAINT, P.AMBIENT, p.ambient], [MAT.PAINT, P.DIFFUSE, p.diffuse], [MAT.PAINT, P.CUBEMAP, p.cube],
+    [MAT.PLASTIC, P.DIFFUSE, [0.06, 0.06, 0.065]], [MAT.PLASTIC, P.CUBEMAP, [0.35, 0.35, 0.35]],
+    [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], [MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]],
+    [MAT.REAR, P.DIFFUSE, [opts.rearLights, opts.rearLights, opts.rearLights]], [MAT.REAR, P.AMBIENT, [0.6, 0.6, 0.6]],
+    [MAT.GLASS, P.GLASS_OPACITY, [opts.windowTint]],
+  ];
+  if (opts.blackOptic) {
+    e.push([MAT.ALU, P.DIFFUSE, [0.05, 0.05, 0.055]], [MAT.ALU, P.AMBIENT, [0.04, 0.04, 0.045]],
+      [MAT.ALU, P.SPECULAR, [0.45, 0.45, 0.45]], [MAT.ALU, P.SPEC_EXP, [40]], [MAT.ALU, P.CUBEMAP, [0.22, 0.22, 0.23]]);
+  }
+  if (opts.rims === 'gunmetal') {
+    e.push([MAT.RIM, P.DIFFUSE, [0.85, 0.85, 0.87]], [MAT.RIM, P.AMBIENT, [0.3, 0.3, 0.31]], [MAT.RIM, P.CUBEMAP, [0.18, 0.18, 0.19]]);
+  } else if (opts.rims === 'black') {
+    e.push([MAT.RIM, P.DIFFUSE, [0.5, 0.5, 0.5]], [MAT.RIM, P.AMBIENT, [0.12, 0.12, 0.12]], [MAT.RIM, P.CUBEMAP, [0.14, 0.14, 0.15]],
+      [MAT.RIM, P.SPECULAR, [0.5, 0.5, 0.5]], [MAT.RIM, P.SPEC_EXP, [40]]);
+  }
+  return e;
+}
+
+/** material table as the shaders see it: stock values from the file with the edits applied */
+export function materials(car, opts) {
+  const m = {};
+  for (const id of Object.keys(MAT_NAMES)) m[id] = car.material(+id);
+  if (!opts) return m;
+  const key = { [P.DIFFUSE]: 'diffuse', [P.AMBIENT]: 'ambient', [P.CUBEMAP]: 'cube', [P.SPECULAR]: 'spec' };
+  for (const [id, pid, v] of materialEdits(opts)) {
+    if (pid === P.SPEC_EXP) m[id].exp = v[0];
+    else if (pid === P.GLASS_OPACITY) m[id].blend = v[0];
+    else m[id][key[pid]] = v.slice(0, 3);
+  }
+  return m;
+}
+
+export const lowerUnits = (opts) => (opts ? Math.max(0, Math.min(11, opts.lowerCm)) * LOWER_PER_CM : 0);
+
+const masksCache = new WeakMap();
+/** uv masks of the atlas (computed once per file) */
+function atlasMasks(car) {
+  if (masksCache.has(car)) return masksCache.get(car);
+  const S = 2048;
+  const uvMask = (mesh, mats) => {
+    const m = new Uint8Array(S * S), tris = [];
+    for (const { mat, indices } of mesh.subs) {
+      if (!mats.has(mat)) continue;
+      for (let i = 0; i < indices.length; i += 3) {
+        let mu = Infinity, mv = Infinity;
+        for (let k = 0; k < 3; k++) {
+          mu = Math.min(mu, mesh.uvs[2 * indices[i + k]]);
+          mv = Math.min(mv, mesh.uvs[2 * indices[i + k] + 1]);
+        }
+        const fu = Math.floor(mu), fv = Math.floor(mv);
+        for (let k = 0; k < 3; k++) {
+          const u = mesh.uvs[2 * indices[i + k]] - fu, v = mesh.uvs[2 * indices[i + k] + 1] - fv;
+          tris.push(u * S, (1 - v) * S);
+        }
+      }
+    }
+    return fillTriangles(m, S, S, tris);
+  };
+  const ext = car.mesh('AU492_Exterior'), tires = car.mesh('AU492_Tires');
+  const all = new Set(ext.subs.map((s) => s.mat));
+  all.delete(MAT.PAINT); all.delete(MAT.REAR);          // rear lights: other texture
+  const others = uvMask(ext, all);
+  const paint = maxFilter(uvMask(ext, new Set([MAT.PAINT])), S, S, 7);
+  const keep = boxMask(S, S, KEEP);
+  const alu = uvMask(ext, new Set([MAT.ALU]));
+  const frameBox = boxMask(S, S, [GRILLE_FRAME]), rails = boxMask(S, S, [ROOF_RAILS]);
+  const rim = maxFilter(uvMask(tires, new Set([MAT.RIM])), S, S, 5);
+  // 0 untouched, 1 body, 2 grille frame / roof rails, 3 rim
+  const region = new Uint8Array(S * S);
+  for (let i = 0; i < S * S; i++) {
+    if (paint[i] && !others[i] && !keep[i]) region[i] = 1;
+    else if ((alu[i] && frameBox[i]) || rails[i]) region[i] = 2;
+    else if (rim[i]) region[i] = 3;
+  }
+  masksCache.set(car, region);
+  return region;
+}
+
+/** the atlas (grey, 2048x2048 Uint8Array) for these options */
+export function atlas(car, img, opts) {
+  const region = atlasMasks(car);
+  const body = paintModel(opts).body;
+  const out = new Uint8Array(img.data.length);
+  const src = img.data;
+  for (let i = 0; i < src.length; i++) {
+    const v = src[i] / 255;
+    let r = v;
+    const g = region[i];
+    if (g === 1) r = v * body;
+    else if (g === 2 && opts.blackOptic) r = v * 0.12;
+    else if (g === 3 && opts.rims !== 'stock') {
+      const t = smooth(clamp01((v - 0.62) / 0.3));
+      r = opts.rims === 'gunmetal' ? v * (0.24 + 0.76 * t) : v * (0.08 + 0.3 * t);
+    }
+    out[i] = Math.min(255, Math.max(0, Math.round(r * 255)));
+  }
+  return out;
+}
+
+// reflection images: steep-edged studio lights (fixed, part of the gloss look)
+export const CUBE_EDITS = {
+  'Cubemap/minus_z.png': (v, max) => 0.95 * Math.pow(v / max, 3.2),             // side light: crisp lower edge
+  'Cubemap/plus_y.png': (v, max) => {                                          // top light: softbox
+    const t = clamp01((v / max - 0.35) / 0.5);
+    return (smooth(t) * 0.95 + 0.1 * v) * 0.45;
+  },
+  'Cubemap_Window/grau.png': () => 0,                                          // flat grey haze on all glass
+  'Cubemap_Window/plus_y.png': (v) => v * 0.45,
+};
+
+/** grey channel of a (grey or grey+alpha) image, edited; returns the full new pixel data */
+export function cubeFace(img, name) {
+  const fn = CUBE_EDITS[name];
+  const ch = img.channels, n = img.width * img.height;
+  let max = 0;
+  for (let i = 0; i < n; i++) max = Math.max(max, img.data[i * ch] / 255);
+  const out = Uint8Array.from(img.data);
+  for (let i = 0; i < n; i++) out[i * ch] = Math.round(clamp01(fn(img.data[i * ch] / 255, max || 1)) * 255);
+  if (name === 'Cubemap_Window/grau.png') out.fill(0);          // all zero packs smallest; alpha is not used
+  return out;
+}
+
+/** quantise the changed pixels more coarsely until the PNG fits */
+function fit(img, was, header, length, what) {
+  if (img.channels === 4) {               // fully transparent pixels: colour does not matter, zero packs best
+    const d = Uint8Array.from(img.data);
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 0) d[i] = d[i + 1] = d[i + 2] = 0;
+    img = { ...img, data: d };
+  }
+  for (const step of [1, 2, 3, 4, 6, 8, 11, 16]) {
+    const data = step === 1 ? img.data : img.data.map((v, i) => (v !== was[i] ? Math.floor(v / step) * step : v));
+    const png = encodePngExact({ ...img, data }, header, length);
+    if (png) return { png, step };
+  }
+  throw new Error(`${what}: does not fit into ${length} bytes`);
+}
+
+/** CARMENU_AU492.kzb, modified (a new Uint8Array) */
+export function buildCarmenu(orig, entries, opts, log = () => {}) {
+  const out = Uint8Array.from(orig);
+  const car = new CarFile(out, entries);
+  const src = new CarFile(orig, entries);
+  for (const [id, pid, vals] of materialEdits(opts)) {
+    const [off, n] = car.record('/Materials/' + MAT_NAMES[id], pid);
+    if (vals.length > n) throw new Error('record too short');
+    vals.forEach((v, i) => car.dv.setFloat32(off + 4 * i, v, true));
+  }
+  const lower = lowerUnits(opts);
+  for (const node of LOWERED_NODES) {
+    const [off] = car.record(node, P.SRT);
+    const srt = Array.from({ length: 10 }, (_, i) => src.dv.getFloat32(off + 4 * i, true));
+    if (srt.slice(1, 4).some((v) => Math.abs(v) !== 1) || srt.slice(7, 10).some((v) => v !== 0)) {
+      throw new Error(node + ': unexpected transform');
+    }
+    car.dv.setFloat32(off + 32, -lower, true);
+    car.dv.setFloat32(car.record(node, P.TRANS_Y)[0], -lower, true);
+  }
+  const put = (name, data) => {
+    const im = src.image(name);
+    const { png, step } = fit({ ...im.img, data }, im.img.data, im.png, im.length, name);
+    out.set(png, im.off);
+    log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
+  };
+  const at = src.image('Car_Tex/AU492_Atlas_BW.png');
+  put('Car_Tex/AU492_Atlas_BW.png', atlas(src, at.img, opts));
+  for (const name of Object.keys(CUBE_EDITS)) put(name, cubeFace(src.image(name).img, name));
+  if (out.length !== orig.length) throw new Error('size changed');
+  return out;
+}
+
+// ------------------------------------------------------------------ pictures
+
+// main menu picture, coordinates at 4x (from tools/build_images_mod.py)
+const REAR_WHEEL = [[46, 360], [60, 325], [90, 304], [120, 310], [150, 345], [170, 390], [185, 430], [205, 455],
+  [228, 468], [230, 520], [180, 545], [110, 550], [40, 530], [20, 440]];
+const FRONT_WHEEL = [[605, 490], [640, 445], [690, 432], [730, 455], [760, 510], [780, 580], [795, 620], [806, 645],
+  [790, 692], [700, 692], [620, 692], [585, 620], [594, 540]];
+const HEADLIGHTS = [[[805, 410], [1015, 424], [985, 472], [835, 470]], [[1245, 385], [1324, 350], [1324, 420], [1270, 425]]];
+const RINGS = [[1112, 419], [1250, 411], [1250, 452], [1114, 468]];
+const ARA_CAR = [[285, -5], [735, -5], [722, 60], [706, 100], [660, 122], [530, 130], [490, 130], [365, 120], [318, 95], [300, 50]];
+const RECIPE = {   // gain, gamma, lo, hi, shine, edge
+  main: [0.20, 4.0, 0.62, 0.92, 0.27, 0.4], rear: [0.18, 3.0, 0.55, 0.85, 0.30, 0.9],
+  top: [0.10, 3.0, 0.72, 1.00, 0.20, 0.9], ara: [0.25, 3.0, 0.35, 0.75, 0.30, 0.7],
+};
+
+/** grey paint -> gloss paint of colour C: crush the midtones, keep the highlights; red lamps stay red */
+function paintPixels(rgb, w, h, kind, opts) {
+  const n = w * h, out = new Float32Array(n * 3);
+  const [gain, gamma, lo, hi, shine, edge] = RECIPE[kind];
+  const C = hexToRgb(opts.paint);
+  const cMax = Math.max(...C), cSat = cMax > 1e-3 ? (cMax - Math.min(...C)) / cMax : 0;
+  const litScale = 1 - 0.6 * cSat * Math.min(1, cMax * 4);        // saturated paints: fewer white highlights
+  const light = cMax * cMax * (1 - cSat);                          // white and silver: brighter, flatter
+  const whiteLift = 1 + 0.3 * light, whiteFill = light;
+  const v = new Float32Array(n);
+  for (let i = 0; i < n; i++) v[i] = Math.max(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]);
+  const q = v.map((x) => Math.floor(x * 255) / 255);
+  const soft = gaussianBlur(q, w, h, 5);
+  const lamp = kind === 'main' ? 0.75 : 1.35;
+  const tint = [0.97, 0.985, 1.03];
+  for (let i = 0; i < n; i++) {
+    const r = rgb[3 * i], g = rgb[3 * i + 1], b = rgb[3 * i + 2], x = v[i];
+    const mn = Math.min(r, g, b);
+    const sat = (x - mn) / Math.max(x, 1e-3);
+    const t = smooth(clamp01((x - lo) / (hi - lo)));
+    const lit = (shine * t + edge * clamp01(x - soft[i] - 0.02)) * litScale;
+    const base = gain * Math.pow(x, gamma) + lit;
+    const col = 1.2 * Math.pow(x, 1.25) * whiteLift + 0.22 * whiteFill;   // the colour of the paint (none for black)
+    const red = clamp01((sat - 0.25) / 0.25) * (r >= x - 1e-6 ? 1 : 0);
+    for (let c = 0; c < 3; c++) {
+      const paint = base * tint[c] + 0.06 * Math.min(x, 0.25) + C[c] * col;
+      out[3 * i + c] = paint * (1 - red) + lamp * rgb[3 * i + c] * red;
+    }
+  }
+  return out;
+}
+
+function rimPixel(rgb, i, rims) {
+  if (rims === 'stock') return [rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]];
+  const v = Math.max(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]);
+  const t = smooth(clamp01((v - 0.62) / 0.3));
+  const f = rims === 'gunmetal' ? 0.24 + 0.76 * t : 0.1 + 0.3 * t;
+  return [rgb[3 * i] * f, rgb[3 * i + 1] * f, rgb[3 * i + 2] * f * 1.02];
+}
+
+/** recoloured pixels (Uint8Array, same channels as the picture: RGB or RGBA) of one decoded picture */
+export function recolour(img, kind, opts) {
+  const { width: w, height: h, data, channels: ch } = img;
+  if (ch !== 3 && ch !== 4) throw new Error('pictures are RGB or RGBA');
+  const n = w * h;
+  const rgb = new Float32Array(n * 3), alpha = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    rgb[3 * i] = data[ch * i] / 255; rgb[3 * i + 1] = data[ch * i + 1] / 255; rgb[3 * i + 2] = data[ch * i + 2] / 255;
+    alpha[i] = ch === 4 ? data[4 * i + 3] / 255 : 1;
+  }
+  const res = new Float32Array(n * 4);
+  if (kind === 'ara') {            // opaque picture: the car sits at the top, the floor must not change
+    const car = polyMask(w, h, [ARA_CAR], 1, 2);
+    const p = paintPixels(rgb, w, h, kind, opts);
+    for (let i = 0; i < n; i++) {
+      for (let c = 0; c < 3; c++) res[4 * i + c] = rgb[3 * i + c] * (1 - car[i]) + p[3 * i + c] * car[i];
+      res[4 * i + 3] = alpha[i];
+    }
+  } else if (kind !== 'main') {
+    const p = paintPixels(rgb, w, h, kind, opts);
+    for (let i = 0; i < n; i++) {
+      for (let c = 0; c < 3; c++) res[4 * i + c] = p[3 * i + c];
+      res[4 * i + 3] = alpha[i];
+    }
+  } else {
+    const rings = polyMask(w, h, [RINGS]);
+    const heads = polyMask(w, h, HEADLIGHTS);
+    const wheels = polyMask(w, h, [REAR_WHEEL, FRONT_WHEEL]);
+    const src = Float32Array.from(rgb);
+    if (opts.blackOptic) {                                   // black rings: darker, highlights stay
+      for (let i = 0; i < n; i++) {
+        for (let c = 0; c < 3; c++) src[3 * i + c] = rgb[3 * i + c] * (1 - rings[i]) + Math.pow(rgb[3 * i + c], 1.6) * 0.6 * rings[i];
+      }
+    }
+    const p = paintPixels(src, w, h, kind, opts);
+    const L = Math.round(Math.max(0, Math.min(11, opts.lowerCm)));
+    const body = new Float32Array(n * 3), ba = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const y = Math.floor(i / w);
+      const j = i - L * w;                                    // body moved down by L rows, over the wheels
+      if (y >= L) {
+        const keepJ = Math.max(heads[j], rings[j] * 0.8);
+        for (let c = 0; c < 3; c++) body[3 * i + c] = p[3 * j + c] * (1 - keepJ) + src[3 * j + c] * keepJ;
+        ba[i] = alpha[j] * (1 - wheels[j]);
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const wa = alpha[i] * wheels[i];
+      const oa = ba[i] + wa * (1 - ba[i]);
+      const wr = rimPixel(rgb, i, opts.rims);
+      for (let c = 0; c < 3; c++) res[4 * i + c] = (body[3 * i + c] * ba[i] + wr[c] * wa * (1 - ba[i])) / Math.max(oa, 1e-4);
+      res[4 * i + 3] = oa;
+    }
+  }
+  const out = new Uint8Array(n * ch);
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) out[ch * i + c] = Math.round(clamp01(res[4 * i + c]) * 255);
+  return out;
+}
+
+/** the pictures of one file: [{off, length, png, img, kind}] */
+export function pictures(file, list) {
+  return list.map(([off, w, h, kind]) => {
+    const length = pngLength(file, off);
+    const png = file.subarray(off, off + length);
+    const img = decodePng(png);
+    if (img.width !== w || img.height !== h) throw new Error('unexpected picture size');
+    // the directory lists (offset - 4, PNG length) big-endian, exactly once
+    const key = new Uint8Array(8);
+    new DataView(key.buffer).setUint32(0, off - 4);
+    new DataView(key.buffer).setUint32(4, length);
+    let hits = 0;
+    for (let i = file.indexOf(key[0]); i >= 0 && i + 8 <= file.length; i = file.indexOf(key[0], i + 1)) {
+      let k = 1;
+      while (k < 8 && file[i + k] === key[k]) k++;
+      if (k === 8) hits++;
+    }
+    if (hits !== 1) throw new Error(`no PNG record at ${off.toString(16)}`);
+    return { off, length, png, img, kind };
+  });
+}
+
+export function buildPictures(orig, list, opts, log = () => {}) {
+  const out = Uint8Array.from(orig);
+  for (const p of pictures(orig, list)) {
+    const data = recolour(p.img, p.kind, opts);
+    const { png, step } = fit({ ...p.img, data }, p.img.data, p.png, p.length, 'picture ' + p.off.toString(16));
+    out.set(png, p.off);
+    log(`picture ${p.off.toString(16)} ${p.img.width}x${p.img.height}: ${p.length} bytes${step > 1 ? ', step ' + step : ''}`);
+  }
+  return out;
+}
+
+/** all five files; originals: {NAME: Uint8Array}, data: data/au492.json */
+export function buildAll(originals, data, opts, log = () => {}) {
+  const out = {};
+  for (const name of NAMES) {
+    log(name);
+    out[name] = name === 'CARMENU_AU492'
+      ? buildCarmenu(originals[name], data.carmenu, opts, log)
+      : buildPictures(originals[name], data.pictures[name], opts, log);
+  }
+  return out;
+}

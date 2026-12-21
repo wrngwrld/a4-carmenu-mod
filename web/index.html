@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A4 Avant MMI customizer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>A4 Avant (B9) MMI customizer</h1>
+  <p class="sub">Colour, trim, rims and ride height of the car on the MMI screens.
+    For <code>MHI2Q_ER_AUG22_P5092_MU1329</code> only. Everything runs in this browser: your files are not uploaded.</p>
+</header>
+
+<section id="load" class="card">
+  <h2><span class="n">1</span> Audi's original files</h2>
+  <p>The five original <code>.kzb</code> files of your firmware, for example the backup the installer saved on your
+    SD card (<code>a4carmenu_backup/</code>), or <code>files/*.orig.kzb</code> in this repo. The file names do not
+    matter: each one is recognised by its SHA-256.</p>
+  <div id="drop" class="drop">
+    <input type="file" id="pick" multiple accept=".kzb">
+    <label for="pick">Choose files</label> or drop them here
+    <button id="fromRepo" class="ghost" hidden>Load from this repo (files/)</button>
+  </div>
+  <ul id="fileList" class="files"></ul>
+</section>
+
+<main id="studio" class="disabled">
+  <section class="card controls">
+    <h2><span class="n">2</span> Look</h2>
+
+    <div class="field">
+      <span class="label">Paint</span>
+      <div id="swatches" class="swatches"></div>
+      <div class="row"><input type="color" id="paint"><code id="paintHex"></code></div>
+    </div>
+
+    <label class="field"><span class="label">Gloss <output id="glossOut"></output></span>
+      <input type="range" id="gloss" min="0.2" max="0.9" step="0.01"></label>
+
+    <label class="field check"><input type="checkbox" id="blackOptic">
+      <span><span class="label">Black optic</span>
+      <small>rings, badges, window trim, roof rails and grille frame gloss black</small></span></label>
+
+    <div class="field"><span class="label">Rims</span>
+      <div class="seg" id="rims">
+        <button data-v="stock">Silver (stock)</button><button data-v="gunmetal">Gunmetal, polished</button><button data-v="black">Gloss black</button>
+      </div>
+      <small>Audi's rim design; only the finish changes.</small></div>
+
+    <label class="field"><span class="label">Lowered <output id="lowerOut"></output></span>
+      <input type="range" id="lowerCm" min="0" max="11" step="1"></label>
+
+    <label class="field"><span class="label">Window tint <output id="tintOut"></output></span>
+      <input type="range" id="windowTint" min="0.6" max="0.95" step="0.01"></label>
+
+    <label class="field"><span class="label">Rear lights <output id="rearOut"></output></span>
+      <input type="range" id="rearLights" min="1" max="2" step="0.05"></label>
+
+    <button id="reset" class="ghost">Back to version 4 (repo default)</button>
+    <p class="note" id="paintNote" hidden>In the 3D model Audi painted the headlights into the body texture, so a
+      coloured paint tints their LED strips a little. The pictures are not affected.</p>
+  </section>
+
+  <section class="card stage">
+    <div class="stagebar">
+      <div class="seg" id="views">
+        <button data-v="driveSelect">Drive select</button><button data-v="carMenu">Car menu</button><button data-v="orbit">Free</button>
+      </div>
+      <button id="compare" class="ghost" title="Hold to see Audi's original">Hold: stock</button>
+    </div>
+    <canvas id="gl"></canvas>
+    <p class="note">The MMI's own model, materials, reflections and lights, drawn in the browser. Drag to turn,
+      scroll to zoom. On the real screen the light lines sit a little differently.</p>
+    <h3>Pictures on the other screens</h3>
+    <div id="pics" class="pics"></div>
+  </section>
+
+  <section class="card build">
+    <h2><span class="n">3</span> SD card package</h2>
+    <button id="build" class="primary">Build package</button>
+    <pre id="log" class="log" hidden></pre>
+    <div id="done" hidden>
+      <p><a id="download" class="primary">Download zip</a> <span id="zipInfo"></span></p>
+      <ol>
+        <li>Unzip. Copy the <code>mod</code> folder's contents into the <code>mod</code> folder of your M.I.B. card
+          (merge, don't replace: M.I.B. needs its own files there).</li>
+        <li><code>mod/a4carmenu/MODE</code> already says <code>install</code>.</li>
+        <li>Engine running or a charger on. M.I.B. → Advanced Settings → Run Custom Script.</li>
+        <li>Wait for <code>DONE</code>, then restart the MMI (hold the volume knob).</li>
+      </ol>
+      <p class="note">The installer checks every file first, saves your originals to the card, writes each file to a
+        temporary name, checks it, and only then swaps it in. <code>MODE</code> = <code>restore</code> brings Audi's
+        car back. If it says <code>FAILED</code>, don't restart: nothing (or only the failed file, rolled back) was
+        changed.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Not affiliated with Audi. Audi's files are needed but not included; this page changes your own copies.
+  Uses <a href="https://github.com/101arrowz/fflate">fflate</a> (MIT).
+</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

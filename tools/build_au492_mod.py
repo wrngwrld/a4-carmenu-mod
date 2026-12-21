@@ -136,7 +136,7 @@ def box(size, rects):
     return np.asarray(im) > 0
 
 
-def atlas(v, mesh):
+def atlas(v, mesh, tires):
     """black body, grille frame and roof rails, gunmetal rims; headlights and the rest untouched"""
     size = v.shape[0]
     uv, subs = mesh_uv(mesh)
@@ -147,9 +147,10 @@ def atlas(v, mesh):
     frame = np.asarray(uv_mask(uv, subs, {MAT_ALU}, size)) > 0
     frame &= box(size, [GRILLE_FRAME])
     frame |= box(size, [ROOF_RAILS])
-    rim = np.asarray(uv_mask(uv, subs, {MAT_RIM}, size).filter(ImageFilter.MaxFilter(5))) > 0
+    tuv, tsubs = mesh_uv(tires)                                   # the rims are in the tyre mesh
+    rim = np.asarray(uv_mask(tuv, tsubs, {MAT_RIM}, size).filter(ImageFilter.MaxFilter(5))) > 0
     t = np.clip((v - 0.62) / 0.3, 0, 1)
-    gunmetal = v * (0.16 + 0.84 * t * t * (3 - 2 * t))         # dark, only the bright spoke faces stay
+    gunmetal = v * (0.24 + 0.76 * t * t * (3 - 2 * t))         # dark, only the bright spoke faces stay
     return np.where(paint, v * BODY, np.where(frame, v * 0.12, np.where(rim, gunmetal, v)))
 
 
@@ -203,7 +204,8 @@ def main():
         put(off, [-LOWER], node + ' TranslationY')
 
     mesh = orig[slice(*entry('/Mesh Data/AU492_Exterior'))]
-    for name, fn in (('Car_Tex/AU492_Atlas_BW.png', lambda v: atlas(v, mesh)),
+    tires = orig[slice(*entry('/Mesh Data/AU492_Tires'))]
+    for name, fn in (('Car_Tex/AU492_Atlas_BW.png', lambda v: atlas(v, mesh, tires)),
                      ('Cubemap/minus_z.png', light_strip), ('Cubemap/plus_y.png', lambda v: softbox(v) * 0.45),
                      ('Cubemap_Window/grau.png', lambda v: v * 0),          # was a flat grey haze on all glass
                      ('Cubemap_Window/plus_y.png', lambda v: v * 0.45)):

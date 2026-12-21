@@ -49,6 +49,19 @@ if [ -f "$F/CARMENU_AU492.mod.v3.kzb" ]; then
     check "upgrade from 3 rc" "$(run install)" 0
     check "upgraded from 3" "$(all mod)" yes
 fi
+# a package with other hashes (as the customizer makes them), then this one again: the card remembers
+stock
+cp "$T/card/mod/custom.sh" "$T/custom.keep"; cp "$PKG/CARMENU_AU492.mod.kzb" "$T/car.keep"
+printf 'other colour' >> "$PKG/CARMENU_AU492.mod.kzb"
+X=$(python3 "$PKG/sha256.py" "$PKG/CARMENU_AU492.mod.kzb"); M=$(python3 "$PKG/sha256.py" "$T/car.keep")
+sed "s/MSHA=$M/MSHA=$X/" "$T/custom.keep" > "$T/card/mod/custom.sh"
+check "other package rc" "$(run install)" 0
+check "other package installed" "$(python3 "$PKG/sha256.py" "$U/CARMENU_AU492.kzb")" "$X"
+check "recorded" "$(grep -c "^CARMENU_AU492 $X\$" "$BK/installed_sha256.txt")" 1
+cp "$T/custom.keep" "$T/card/mod/custom.sh"; cp "$T/car.keep" "$PKG/CARMENU_AU492.mod.kzb"
+check "back from other package rc" "$(run install)" 0
+check "back from other package" "$(all mod)" yes
+rm -f "$BK/installed_sha256.txt"
 stock
 
 # restore uses the card backup when a shipped original is damaged

@@ -28,7 +28,8 @@ The virtual cockpit is a separate unit with its own firmware; nothing here chang
 | `files/` | `dir_AU492.json` (file directory, input for the build), `SHA256SUMS`; the `.kzb` files after setup |
 | `make_files.sh` | rebuilds all `.kzb` files from the firmware archive and checks them |
 | `tools/` | `qnx6_extract.py`, `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `render_screens.py` and `render_car.py` (preview), `rim_sheet.py` (rims of all car menu files) |
-| `tests/` | host tests: `test_custom_sh.sh [/bin/ksh]`, `test_rescue_block.sh` |
+| `web/` | customizer: colour, trim, rims, ride height in the browser, makes an SD card package (see *Customizer*) |
+| `tests/` | host tests: `test_custom_sh.sh [/bin/ksh]`, `test_rescue_block.sh`, `test_web_build.mjs`, `test_web_package.sh` |
 
 3D model: the headlights are painted in the same texture and share the paint's material, so the material
 stays bright and the body, grille frame and roof rails are made black in the texture (`AU492_Atlas_BW.png`).
@@ -75,14 +76,43 @@ below) on `CARMENU_AU492.kzb`.
 it was a one-off check). Result: only the A4 files share our rim; the A5 rim fits our wheel mesh, the
 Q-model rims are bigger. Decision: keep the stock rims (low risk).
 
+## Customizer
+
+`web/` is a static page that does what the two build scripts do, with choices: paint colour and gloss, black
+optic (rings, badges, window trim, roof rails, grille frame), rim finish, how much lower (0 to 11 cm), window
+tint and rear light brightness. It shows the MMI's own 3D model (WebGL, a port of the MMI's shaders with the
+drive select and car menu camera and lights) and all pictures while you choose, then builds a zip with
+`mod/` for the M.I.B. card: the five files plus this repo's installer with the new checksums.
+
+```sh
+python3 -m http.server 8000          # from the repo root, then open http://localhost:8000/web/
+```
+
+It needs Audi's five original files: drop them in (the installer's backup `a4carmenu_backup/` on the card,
+or `files/*.orig.kzb`; *Load from this repo* appears when served from a clone with `files/`). They are
+recognised by SHA-256, kept in the browser (IndexedDB) and never uploaded; the page contains no Audi data
+(`web/data/au492.json` is checksums, offsets and sizes, made by `tools/make_web_data.py`).
+
+The installer of a customizer package is `sd_package/mod/custom.sh` with the new checksums; the repo's own
+version goes to its accepted list. The card also remembers every file it installed
+(`a4carmenu_backup/installed_sha256.txt`), so switching colours needs no restore in between.
+
+Limits: Audi painted the headlights into the body texture and they share the paint's material, so in the 3D
+model a coloured paint tints the LED strips a little (the pictures are not affected). Pictures must keep their
+exact byte length: busier colours can need coarser colour steps in the small parking aid and trailer assist
+pictures (the build log says so). With the defaults the page gives version 4, except that the main menu
+wheels follow the rim choice.
+
 ## Tests
 
 ```sh
 tests/test_custom_sh.sh /bin/ksh     # install script against a fake card and unit file
 tests/test_rescue_block.sh           # rescue card block against a fake /net/mmx
+node tests/test_web_build.mjs        # customizer build (defaults) against files/*.mod.kzb
+tests/test_web_package.sh /bin/ksh   # a customizer package (red, black rims, 6 cm) with the real installer
 ```
 
-Both need the `.kzb` files (run setup first).
+All need the `.kzb` files (run setup first); the last two need Node.
 
 ## Install
 

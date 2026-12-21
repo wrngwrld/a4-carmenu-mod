@@ -1,0 +1,26 @@
+// Build a customizer package in Node and unpack it: node tests/make_web_package.mjs OUT_DIR '{"paint":"#8a0f12"}'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { unzipSync } from '../web/vendor/fflate.js';
+import { buildAll, DEFAULTS, NAMES } from '../web/js/build.js';
+import { customScript, makeZip, sha256 } from '../web/js/pack.js';
+
+const root = new URL('..', import.meta.url).pathname;
+const [out, json = '{}'] = process.argv.slice(2);
+const opts = { ...DEFAULTS, ...JSON.parse(json) };
+const data = JSON.parse(readFileSync(root + 'web/data/au492.json', 'utf8'));
+const originals = {};
+for (const n of NAMES) originals[n] = new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`));
+const built = buildAll(originals, data, opts);
+const shas = {};
+for (const n of NAMES) shas[n] = await sha256(built[n]);
+const read = (p) => readFileSync(root + 'sd_package/mod/' + p, 'utf8');
+const zip = makeZip({
+  commandSh: read('command.sh'), customSh: customScript(read('custom.sh'), shas, JSON.stringify(opts)),
+  sha256Py: read('a4carmenu/sha256.py'), originals, built, optionsJson: JSON.stringify(opts, null, 1),
+});
+for (const [path, bytes] of Object.entries(unzipSync(zip))) {
+  mkdirSync(dirname(`${out}/${path}`), { recursive: true });
+  writeFileSync(`${out}/${path}`, bytes);
+}
+console.log(Object.entries(shas).map(([n, h]) => `${h}  ${n}.mod.kzb`).join('\n'));

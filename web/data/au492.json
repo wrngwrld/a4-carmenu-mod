@@ -1,0 +1,182 @@
+{
+ "firmware": "MHI2Q_ER_AUG22_P5092_MU1329",
+ "originals": {
+  "ARA_AU492": "855f1ce3c4d5dc0600aed4f1ee63fd1bc5c0d8cb9e9ea0d71cb2c2e1b175c46b",
+  "CARMENU_AU492": "9f218ed70c5608857b677989610db9e411e436a54948cbcba6bf65e8e34be91f",
+  "MAINWIZARD_AU492": "68d312736968af37d683f37d8df040ec48a9ad389e3752c6422eb9f6b2d999af",
+  "MEKKA_COMPASS_AU492": "94882add6a0fd8868cd9a9ed7a74d04c7ec1863fc02d7f79b66d81f7db01efdb",
+  "OPS_AU492": "a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9"
+ },
+ "carmenu": {
+  "/Materials/car_cubeMapShader/B9_Alu": [
+   150032,
+   244
+  ],
+  "/Materials/car_cubeMapShader/B9_CarPaintMaterial": [
+   150292,
+   244
+  ],
+  "/Materials/car_cubeMapShader/B9_Plastic": [
+   150552,
+   244
+  ],
+  "/Materials/car_cubeMapShader/B9_Plastic_darker": [
+   150812,
+   244
+  ],
+  "/Materials/car_cubeMapShader/B9_RearLights": [
+   151072,
+   244
+  ],
+  "/Materials/car_cubeMapShader/B9_rim": [
+   151332,
+   244
+  ],
+  "/Materials/car_cubeMapShader/B9_Rubber": [
+   151592,
+   244
+  ],
+  "/Materials/GlassShader/Glass_New": [
+   155317,
+   284
+  ],
+  "/Materials/GlassShader/Scheinwerfer_Glass": [
+   155618,
+   284
+  ],
+  "/Prefabs/AU492/b9/Au492/Exterior": [
+   2650355,
+   1734
+  ],
+  "/Prefabs/AU492/b9/Au492/Glas": [
+   2648566,
+   1762
+  ],
+  "/Prefabs/AU492/b9/Au492/Interior": [
+   2648274,
+   276
+  ],
+  "/Prefabs/AU492_RHD/b9/Au492/Exterior": [
+   2665680,
+   1734
+  ],
+  "/Prefabs/AU492_RHD/b9/Au492/Glas": [
+   2663891,
+   1762
+  ],
+  "/Prefabs/AU492_RHD/b9/Au492/Interior": [
+   2663599,
+   276
+  ],
+  "/Resource Files/Images/Car_Tex/AU492_Atlas_BW.png": [
+   2931579,
+   1096439
+  ],
+  "/Resource Files/Images/Car_Tex/AU492_Atlas_RGB.png": [
+   2796657,
+   134918
+  ],
+  "/Resource Files/Images/Car_Tex/Schatten.png": [
+   2789804,
+   6849
+  ],
+  "/Resource Files/Images/Cubemap/minus_z.png": [
+   4028022,
+   5519
+  ],
+  "/Resource Files/Images/Cubemap/plus_y.png": [
+   4033545,
+   7740
+  ],
+  "/Resource Files/Images/Cubemap/minus_y.png": [
+   4041289,
+   499
+  ],
+  "/Resource Files/Images/Cubemap_Window/grau.png": [
+   4332320,
+   467
+  ],
+  "/Resource Files/Images/Cubemap_Window/plus_y.png": [
+   4332791,
+   5396
+  ],
+  "/Mesh Data/AU492_Exterior": [
+   252102,
+   937488
+  ],
+  "/Mesh Data/AU492_Glas": [
+   1189607,
+   33436
+  ],
+  "/Mesh Data/AU492_Interior": [
+   1223052,
+   632088
+  ],
+  "/Mesh Data/AU492_Tires": [
+   2335880,
+   267208
+  ],
+  "/Scenes/B9_driveSelect/Point Light1": [
+   2644282,
+   424
+  ],
+  "/Scenes/B9_driveSelect/Point Light": [
+   2644728,
+   424
+  ],
+  "/Scenes/B9/CarmenueObjects/Point Light_1": [
+   2623372,
+   424
+  ],
+  "/Scenes/B9/CarmenueObjects/Point Light_2": [
+   2623818,
+   424
+  ]
+ },
+ "pictures": {
+  "MAINWIZARD_AU492": [
+   [
+    434418,
+    331,
+    173,
+    "main"
+   ]
+  ],
+  "MEKKA_COMPASS_AU492": [
+   [
+    73384,
+    141,
+    117,
+    "rear"
+   ]
+  ],
+  "OPS_AU492": [
+   [
+    457193,
+    111,
+    189,
+    "top"
+   ],
+   [
+    585341,
+    286,
+    128,
+    "top"
+   ],
+   [
+    700900,
+    102,
+    227,
+    "top"
+   ]
+  ],
+  "ARA_AU492": [
+   [
+    386487,
+    1024,
+    440,
+    "ara"
+   ]
+  ]
+ }
+}

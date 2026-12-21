@@ -1,0 +1,261 @@
+// The page: load the originals, preview while choosing, build the SD card package.
+import { atlas, cubeFace, DEFAULTS, lowerUnits, materials, NAMES, pictures, recolour } from './build.js';
+import { CarFile } from './kzb.js';
+import { customScript, makeZip, sha256 } from './pack.js';
+import { Preview } from './render.js';
+import { clearFiles, loadFile, saveFile } from './store.js';
+
+const $ = (id) => document.getElementById(id);
+const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#e9e9e6'],
+  ['Dark blue', '#14223f'], ['Blue', '#1f4f9a'], ['Red', '#8a0f12'], ['Green', '#1f3a2c']];
+const PICTURE_NAMES = { MAINWIZARD_AU492: 'Main menu', MEKKA_COMPASS_AU492: 'Navigation compass', OPS_AU492: 'Parking aid', ARA_AU492: 'Trailer assist' };
+
+let data, opts, originals = {}, car, preview, stockLook, picCache = [];
+
+function saveOpts() { localStorage.setItem('a4carmenu.opts', JSON.stringify(opts)); }
+function loadOpts() {
+  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('a4carmenu.opts') || '{}') }; } catch { return { ...DEFAULTS }; }
+}
+
+// ------------------------------------------------------------------ files
+
+function listFiles(extra = {}) {
+  $('fileList').innerHTML = '';
+  for (const n of NAMES) {
+    const li = document.createElement('li');
+    li.textContent = n + '.kzb';
+    if (originals[n]) li.className = 'ok';
+    $('fileList').append(li);
+  }
+  for (const [name, why] of Object.entries(extra)) {
+    const li = document.createElement('li');
+    li.className = 'bad';
+    li.textContent = `${name}: ${why}`;
+    $('fileList').append(li);
+  }
+}
+
+async function addFiles(items) {
+  const bad = {};
+  for (const [name, bytes] of items) {
+    const h = await sha256(bytes);
+    const match = Object.entries(data.originals).find(([, s]) => s === h);
+    if (!match) { bad[name] = 'not an original file of this firmware'; continue; }
+    originals[match[0]] = bytes;
+    saveFile(match[0], bytes).catch(() => {});
+  }
+  listFiles(bad);
+  if (NAMES.every((n) => originals[n])) start();
+}
+
+async function fromRepo() {
+  const items = [];
+  for (const n of NAMES) {
+    const r = await fetch(`../files/${n}.orig.kzb`);
+    if (r.ok) items.push([n, new Uint8Array(await r.arrayBuffer())]);
+  }
+  await addFiles(items);
+}
+
+// ------------------------------------------------------------------ preview
+
+const grey = (img) => {   // grey channel of a grey or grey+alpha image
+  const out = new Uint8Array(img.width * img.height);
+  for (let i = 0; i < out.length; i++) out[i] = img.data[i * img.channels];
+  return out;
+};
+
+function lookFor(o) {
+  const cubeNames = ['Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap/minus_y.png'];
+  const winNames = ['Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png'];
+  const face = (name) => {
+    const img = car.image(name).img;
+    if (!o || !cubeFaceEdited(name)) return grey(img);
+    return grey({ ...img, data: cubeFace(img, name) });
+  };
+  return {
+    materials: materials(car, o),
+    atlasBW: o ? atlas(car, car.image('Car_Tex/AU492_Atlas_BW.png').img, o) : car.image('Car_Tex/AU492_Atlas_BW.png').img.data,
+    cube: cubeNames.map(face), cubeWindow: winNames.map(face),
+    dy: o ? -lowerUnits(o) : car.rideHeight(),
+  };
+}
+const cubeFaceEdited = (name) => name !== 'Cubemap/minus_y.png';
+
+function drawPictures(o) {
+  for (const p of picCache) {
+    const { img, kind, canvas } = p;
+    const px = o ? recolour(img, kind, o) : img.data;
+    const rgba = new Uint8ClampedArray(img.width * img.height * 4);
+    for (let i = 0; i < img.width * img.height; i++) {
+      for (let c = 0; c < 3; c++) rgba[4 * i + c] = px[img.channels * i + c];
+      rgba[4 * i + 3] = img.channels === 4 ? px[4 * i + 3] : 255;
+    }
+    canvas.getContext('2d').putImageData(new ImageData(rgba, img.width, img.height), 0, 0);
+  }
+}
+
+let pending = 0;
+function update(what = 'all') {
+  saveOpts();
+  syncControls();
+  // materials and ride height are instant, textures and pictures a moment later
+  preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts) });
+  clearTimeout(pending);
+  pending = setTimeout(() => {
+    if (what !== 'materials') preview.setLook({ atlasBW: atlas(car, car.image('Car_Tex/AU492_Atlas_BW.png').img, opts) });
+    drawPictures(opts);
+  }, 120);
+}
+
+function start() {
+  car = new CarFile(originals.CARMENU_AU492, data.carmenu);
+  try {
+    preview = new Preview($('gl'));
+  } catch (e) {
+    $('gl').replaceWith(Object.assign(document.createElement('p'), { textContent: 'No preview: ' + e.message }));
+    preview = { setLook() {}, setView() {}, draw() {} };
+  }
+  preview.setMeshes?.(Object.fromEntries(['AU492_Exterior', 'AU492_Glas', 'AU492_Interior', 'AU492_Tires'].map((m) => [m, car.mesh(m)])));
+  const rgb = car.image('Car_Tex/AU492_Atlas_RGB.png').img, sh = car.image('Car_Tex/Schatten.png').img;
+  const lights = { driveSelect: car.lights('driveSelect'), carMenu: car.lights('carMenu') };
+  stockLook = { ...lookFor(null), lights };
+  preview.setLook({ ...lookFor(opts), lights, atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: grey(sh) } });
+  preview.enableOrbit?.((v) => markSeg('views', v));
+
+  $('pics').innerHTML = '';
+  picCache = [];
+  for (const name of ['MAINWIZARD_AU492', 'MEKKA_COMPASS_AU492', 'OPS_AU492', 'ARA_AU492']) {
+    for (const p of pictures(originals[name], data.pictures[name])) {
+      const fig = document.createElement('figure');
+      const c = document.createElement('canvas');
+      c.width = p.img.width; c.height = p.img.height;
+      fig.append(c, Object.assign(document.createElement('figcaption'), { textContent: PICTURE_NAMES[name] }));
+      if (p.img.width > 300) fig.className = 'wide';
+      $('pics').append(fig);
+      picCache.push({ ...p, canvas: c });
+    }
+  }
+  $('studio').classList.remove('disabled');
+  update();
+}
+
+// ------------------------------------------------------------------ controls
+
+function markSeg(id, v) { for (const b of $(id).querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === v); }
+
+function syncControls() {
+  $('paint').value = opts.paint; $('paintHex').textContent = opts.paint;
+  for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.v === opts.paint);
+  $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
+  $('blackOptic').checked = opts.blackOptic;
+  markSeg('rims', opts.rims);
+  $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `about ${opts.lowerCm} cm` : 'stock height';
+  $('windowTint').value = opts.windowTint; $('tintOut').textContent = opts.windowTint <= 0.6 ? 'stock' : Math.round(opts.windowTint * 100) + ' %';
+  $('rearLights').value = opts.rearLights; $('rearOut').textContent = opts.rearLights === 1 ? 'stock' : '×' + opts.rearLights.toFixed(2);
+  const c = parseInt(opts.paint.slice(1), 16), r = c >> 16, g = (c >> 8) & 255, b = c & 255;
+  $('paintNote').hidden = Math.max(r, g, b) - Math.min(r, g, b) < 24;
+}
+
+function controls() {
+  for (const [label, hex] of SWATCHES) {
+    const b = document.createElement('button');
+    b.title = label; b.dataset.v = hex; b.style.background = hex;
+    b.onclick = () => { opts.paint = hex; update(); };
+    $('swatches').append(b);
+  }
+  $('paint').oninput = (e) => { opts.paint = e.target.value; update(); };
+  for (const [id, key, what] of [['gloss', 'gloss', 'materials'], ['lowerCm', 'lowerCm', 'pictures'], ['windowTint', 'windowTint', 'materials'], ['rearLights', 'rearLights', 'materials']]) {
+    $(id).oninput = (e) => { opts[key] = +e.target.value; update(what); };
+  }
+  $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
+  $('rims').onclick = (e) => { if (e.target.dataset.v) { opts.rims = e.target.dataset.v; update(); } };
+  $('views').onclick = (e) => { if (e.target.dataset.v) { markSeg('views', e.target.dataset.v); preview.setView(e.target.dataset.v); } };
+  $('reset').onclick = () => { opts = { ...DEFAULTS }; update(); };
+  const cmp = $('compare');
+  const show = (stock) => {
+    if (!car) return;
+    if (stock) { preview.setLook(stockLook); drawPictures(null); } else { preview.setLook(lookFor(opts)); drawPictures(opts); }
+  };
+  cmp.onpointerdown = () => show(true);
+  for (const ev of ['pointerup', 'pointerleave']) cmp.addEventListener(ev, () => show(false));
+  markSeg('views', 'driveSelect');
+  window.addEventListener('resize', () => preview?.draw());
+
+  const drop = $('drop');
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = async (e) => {
+    e.preventDefault(); drop.classList.remove('over');
+    await addFiles(await Promise.all([...e.dataTransfer.files].map(async (f) => [f.name, new Uint8Array(await f.arrayBuffer())])));
+  };
+  $('pick').onchange = async (e) => addFiles(await Promise.all([...e.target.files].map(async (f) => [f.name, new Uint8Array(await f.arrayBuffer())])));
+  $('fromRepo').onclick = fromRepo;
+  $('build').onclick = build;
+}
+
+// ------------------------------------------------------------------ package
+
+function summary(o) {
+  return [`paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim', `${o.rims} rims`,
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, `rear lights ${o.rearLights}`].join(', ');
+}
+
+async function build() {
+  const log = $('log');
+  log.hidden = false; log.textContent = '';
+  $('done').hidden = true;
+  $('build').disabled = true;
+  const say = (s) => { log.textContent += s + '\n'; log.scrollTop = log.scrollHeight; };
+  const o = { ...opts };
+  try {
+    say('Building (about 10 to 20 seconds) …');
+    const built = await new Promise((ok, no) => {
+      const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+      w.onmessage = (e) => {
+        if (e.data.log) say('  ' + e.data.log);
+        else if (e.data.error) { w.terminate(); no(new Error(e.data.error)); } else { w.terminate(); ok(e.data.built); }
+      };
+      w.onerror = (e) => { w.terminate(); no(new Error(e.message || 'worker failed')); };
+      w.postMessage({ originals, data, opts: o });
+    });
+    const shas = {};
+    for (const n of NAMES) {
+      if (built[n].length !== originals[n].length) throw new Error(n + ': size changed');
+      shas[n] = await sha256(built[n]);
+      say(`${shas[n]}  ${n}.mod.kzb`);
+    }
+    const get = async (p) => { const r = await fetch('../sd_package/mod/' + p); if (!r.ok) throw new Error('cannot read sd_package/mod/' + p); return r.text(); };
+    const zip = makeZip({
+      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), shas, summary(o)),
+      sha256Py: await get('a4carmenu/sha256.py'), originals, built, optionsJson: JSON.stringify(o, null, 1),
+    });
+    const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
+    const a = $('download');
+    a.href = url;
+    a.download = `a4carmenu-${o.paint.slice(1)}-${new Date().toISOString().slice(0, 10)}.zip`;
+    $('zipInfo').textContent = `${(zip.length / 1e6).toFixed(1)} MB · ${summary(o)}`;
+    $('done').hidden = false;
+    say('Done.');
+  } catch (e) {
+    say('FAILED: ' + e.message);
+  } finally {
+    $('build').disabled = false;
+  }
+}
+
+// ------------------------------------------------------------------ start
+
+(async () => {
+  data = await (await fetch('data/au492.json')).json();
+  opts = loadOpts();
+  controls();
+  syncControls();
+  listFiles();
+  fetch('../files/SHA256SUMS', { method: 'HEAD' }).then((r) => { $('fromRepo').hidden = !r.ok; }).catch(() => {});
+  const stored = await Promise.all(NAMES.map(async (n) => [n, await loadFile(n).catch(() => null)]));
+  const have = stored.filter(([, b]) => b);
+  if (have.length) await addFiles(have);
+  if (new URLSearchParams(location.search).has('repo')) await fromRepo();
+  window.a4 = { clearFiles };          // a4.clearFiles() in the console forgets the stored originals
+})();
