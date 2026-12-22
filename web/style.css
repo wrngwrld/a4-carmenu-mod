@@ -246,6 +246,9 @@ body.loaded .intro { display: none; }
 }
 .panel.disabled > :not(h2) { opacity: 0.4; pointer-events: none; }
 
+.missing { margin: 0 0 22px; padding: 12px 14px 14px; border: 1.5px dashed #464b54; border-radius: 11px; }
+.missing .hint { margin: 0 0 10px; overflow-wrap: anywhere; }
+.missing .button { display: inline-block; }
 .field { display: block; margin: 0 0 22px; }
 .label { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 600; font-size: 15px; margin-bottom: 9px; }
 .label output { font-weight: 400; font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; }

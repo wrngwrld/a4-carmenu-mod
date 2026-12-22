@@ -52,6 +52,16 @@ function listFiles(extra = {}) {
   }
 }
 
+/** once the page is running: which optional files could still be added, and files that were not recognised */
+function showMissing(bad = {}) {
+  const lines = Object.entries(bad).map(([n, why]) => `${n}: ${why}.`);
+  if (!originals[DONOR.name]) lines.push(`For the ${DONOR.label} rims: ${DONOR.name}.kzb.`);
+  const boot = BOOT_FILES.filter((n) => !originals[n]);
+  if (boot.length) lines.push(`For the boot animation: ${boot.map((n) => n + '.canim').join(' and ')}.`);
+  $('missing').hidden = !lines.length;
+  $('missingText').textContent = lines.join(' ') + ' Your other files stay loaded.';
+}
+
 async function addFiles(items) {
   const bad = {};
   for (const [name, bytes] of items) {
@@ -62,6 +72,7 @@ async function addFiles(items) {
     saveFile(match[0], bytes).catch(() => {});
   }
   listFiles(bad);
+  showMissing(bad);
   if (car) { update(); return; }        // the A5 file or the boot animations added later
   if (NAMES.every((n) => originals[n])) start();
 }
@@ -288,7 +299,7 @@ function syncControls() {
   markSeg('boot', opts.boot);
   for (const b of $('boot').querySelectorAll('button')) b.disabled = b.dataset.v !== 'off' && !haveBoot();
   $('bootHint').textContent = !haveBoot()
-    ? `Needs ${BOOT_FILES.join('.canim and ')}.canim: backup mode copies them to a4carmenu_backup/.`
+    ? `Needs ${BOOT_FILES.join('.canim and ')}.canim: backup mode copies them to a4carmenu_backup/. Add them above.`
     : opts.boot === 'off' ? "The animation on your MMI stays as it is."
     : "New, not tried in a car yet. The start-up animation with your paint, trim and ride height. Choose the lettering of your car.";
   $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `${opts.lowerCm} cm` : 'stock height';
@@ -338,7 +349,18 @@ function controls() {
     e.preventDefault(); drop.classList.remove('over');
     await addFiles(await Promise.all([...e.dataTransfer.files].map(async (f) => [f.name, new Uint8Array(await f.arrayBuffer())])));
   };
-  $('pick').onchange = async (e) => addFiles(await Promise.all([...e.target.files].map(async (f) => [f.name, new Uint8Array(await f.arrayBuffer())])));
+  $('pick').onchange = async (e) => {
+    const items = await Promise.all([...e.target.files].map(async (f) => [f.name, new Uint8Array(await f.arrayBuffer())]));
+    e.target.value = '';                   // the same file can be chosen again
+    await addFiles(items);
+  };
+  // files can also be dropped anywhere on the page, before and after the first ones are loaded
+  document.addEventListener('dragover', (e) => e.preventDefault());
+  document.addEventListener('drop', async (e) => {
+    if (e.defaultPrevented) return;        // dropped on the field
+    e.preventDefault();
+    await addFiles(await Promise.all([...e.dataTransfer.files].map(async (f) => [f.name, new Uint8Array(await f.arrayBuffer())])));
+  });
   $('fromRepo').onclick = fromRepo;
   $('build').onclick = build;
   $('forget').onclick = async () => { await clearFiles().catch(() => {}); location.reload(); };
