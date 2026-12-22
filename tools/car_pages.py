@@ -105,6 +105,9 @@ def pages(directory, buf):
             o['light'] = LIGHT[tex[-1]]
         return o
 
+    def last(n):                               # the last key's value
+        return round(struct.unpack('<f', entry('/Animation Data/' + n)[-4:])[0], 4)
+
     out = []
     start = clip('0_Default_Position')
     for c, label, layers in PAGES:
@@ -120,6 +123,19 @@ def pages(directory, buf):
                     'overlays': [layer(n) for n in layers]})
         if c not in APART:                     # file offsets of pos: the customizer raises a lowered car there
             out[-1]['at'] = [where['CarmenueObjects', k] for k in ('tx', 'ty', 'tz')]
+            # seven pages have a second clip for right-hand drive. The seats page is a mix of both on every car
+            # (seen on screenshots of the MMI), so the car has to be raised in both.
+            if '/Animation Clips/' + c + '_RHD' in by_path:
+                where = {}
+                v = {**start, **clip(c + '_RHD', where)}
+                out[-1]['rhd'] = {'pos': vec('CarmenueObjects'), 'rot': vec('CarmenueObjects', ('rx', 'ry', 'rz')),
+                                  'at': [where['CarmenueObjects', k] for k in ('tx', 'ty', 'tz')]}
+        if c == 'Serviceintervalle':           # the lifting platform goes up within two seconds: shown at the top
+            out[-1]['lift'] = last('B9- Transformation - TRANSLATION_Y')
+            fork = next(o for o in out[-1]['overlays'] if o['img'].endswith('/Gabel.png'))
+            fork['y'] = last('ServiceIntervalle_Hinten - LayerRenderTransformation - TRANSLATION_Y')
+        if c == 'Oelstand':                    # the MMI fades the car out
+            out[-1]['hidden'] = True
     return out
 
 

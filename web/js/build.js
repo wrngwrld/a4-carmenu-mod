@@ -317,11 +317,14 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, 
     car.dv.setFloat32(car.record(node, P.TRANS_Y)[0], -lower, true);
   }
   for (const page of pages) {
-    const { pos } = pageFor(page, opts);
-    page.at?.forEach((off, k) => {
-      if (Math.abs(car.dv.getFloat32(off, true) - page.pos[k]) > 1e-3) throw new Error(page.id + ': unexpected car position');
-      if (pos[k] !== page.pos[k]) car.dv.setFloat32(off, pos[k], true);
-    });
+    for (const p of [page, page.rhd]) {
+      if (!p?.at) continue;
+      const { pos } = pageFor(p, opts);
+      p.at.forEach((off, k) => {
+        if (Math.abs(car.dv.getFloat32(off, true) - p.pos[k]) > 1e-3) throw new Error(page.id + ': unexpected car position');
+        if (pos[k] !== p.pos[k]) car.dv.setFloat32(off, pos[k], true);
+      });
+    }
   }
   const put = (name, data) => {
     const im = src.image(name);

@@ -32,7 +32,7 @@ MATS = {335: 'B9_Alu', 336: 'B9_CarPaintMaterial', 337: 'B9_Plastic', 338: 'B9_P
         345: 'Scheinwerfer_Glass', 298: 'InteriorBW', 299: 'InteriorRGB'}
 GLASS = {344, 345}
 UNLIT = {298: 'bw', 299: 'rgb'}
-P_DIFFUSE, P_AMBIENT, P_CUBE, P_SPEC, P_SPECEXP = 0x728, 0x20, 0x72F, 0x733, 0x734
+P_AMBIENT, P_DIFFUSE, P_CUBE, P_SPEC, P_SPECEXP = 0x728, 0x72F, 0x20, 0x733, 0x734
 P_BLEND, P_LC0, P_LC1 = 0x729, 0x98, 0x99
 P_LIGHT_COLOR, P_LIGHT_ATT, P_SRT, P_TY = 0x714, 0x715, 0x6B2, 0x6BB
 MESHES = r'AU492_(Exterior|Glas|Interior|Tires)'

@@ -24,7 +24,7 @@ from build_images_mod import encode
 LOWER = 0.136          # mesh units (~0.66 m per unit) = about 9 cm
 
 # property ids in this file (car_cubeMapShader materials)
-DIFFUSE, AMBIENT, CUBEMAP, SPECULAR, SPEC_EXP = 0x728, 0x20, 0x72F, 0x733, 0x734
+AMBIENT, DIFFUSE, CUBEMAP, SPECULAR, SPEC_EXP = 0x728, 0x72F, 0x20, 0x733, 0x734
 GLASS_OPACITY = 0x729     # GlassShader BlendIntensity
 # node transform: 0x6B2 = [?, sx, sy, sz, rx, ry, rz, tx, ty, tz]; 0x6BB = translation y field
 SRT, TRANS_Y = 0x6B2, 0x6BB

@@ -2,7 +2,8 @@
 import { decodePng, pngLength } from './png.js';
 
 export const P = {
-  DIFFUSE: 0x728, AMBIENT: 0x20, CUBEMAP: 0x72f, SPECULAR: 0x733, SPEC_EXP: 0x734,
+  AMBIENT: 0x728, DIFFUSE: 0x72f, CUBEMAP: 0x20,       // which is which: measured on screenshots of the MMI
+  SPECULAR: 0x733, SPEC_EXP: 0x734,
   GLASS_OPACITY: 0x729, GLASS_LC0: 0x98, GLASS_LC1: 0x99,
   LIGHT_COLOR: 0x714, LIGHT_ATT: 0x715, SRT: 0x6b2, TRANS_Y: 0x6bb,
 };

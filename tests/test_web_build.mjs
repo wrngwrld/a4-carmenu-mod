@@ -41,7 +41,7 @@ for (const n of NAMES) {
     const car = new CarFile(orig[n], data.carmenu);
     for (const name of Object.keys(DOORS)) { const im = car.image(name); inside.fill(1, im.off, im.off + im.length); }
    
-    for (const p of data.pages) for (const off of p.at || []) inside.fill(1, off, off + 4);      // moved with the body, checked below
+    for (const p of data.pages) for (const off of [...(p.at || []), ...(p.rhd?.at || [])]) inside.fill(1, off, off + 4);      // moved with the body, checked below
   }
   for (const [, off, len] of ranges) inside.fill(1, off, off + len);
   let diff = 0;
@@ -172,10 +172,12 @@ for (const n of NAMES) {
   for (const p of data.pages) {
     const q = pageFor(p, DEFAULTS);
     if (p.at && !p.at.every((off, k) => f32(orig.CARMENU_AU492, off).toFixed(3) === p.pos[k].toFixed(3) && f32(built.CARMENU_AU492, off) === q.pos[k])) file += p.id + ' ';
+    if (p.rhd) { const r = pageFor(p.rhd, DEFAULTS); if (!p.rhd.at.every((off, k) => f32(orig.CARMENU_AU492, off).toFixed(3) === p.rhd.pos[k].toFixed(3) && f32(built.CARMENU_AU492, off) === r.pos[k])) file += p.id + '_RHD '; }
     if (Math.abs(Math.hypot(...q.pos.map((v, k) => v - p.pos[k])) - (p.at ? 0.136 : 0)) > 1e-3) far += p.id + ' ';
   }
   check('pages: car raised in the file as in the preview', !file, file);
   check('pages: raised by the lowering, or not at all', !far, far);
+  check('right-hand drive clips raised too', data.pages.filter((p) => p.rhd).length === 5);
   check('stock height: pages stay', data.pages.every((p) => pageFor(p, { ...DEFAULTS, lowerCm: 0 }) === p));
   check('start page and icons stay', data.pages.filter((p) => !p.at).length === 9, data.pages.filter((p) => !p.at).map((p) => p.id).join());
 }

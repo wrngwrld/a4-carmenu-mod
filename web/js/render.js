@@ -63,7 +63,7 @@ const REFL = { driveSelect: refl([64, 21, 92], [-20, 9, 26]), carMenu: refl([-29
 
 // The car menu's sub-pages: the scene fills the 1024 pixel wide screen (camera B9_masterCam, 48.46 degrees across,
 // aspect 1.667), the pictures lie in a frame 650 pixels wide and 480 high at its right edge.
-const PAGE = { w: 1024, h: 614.4, x: 374, y: 67.2, fw: 650, fh: 480, eye: [18.2, 3.6, 4.5], cam: mul3(mat3RotY(92), mat3RotX(-7.7)), fov: 48.46 };
+const PAGE = { w: 1024, h: 614.4, x: 375, y: 67.2, fw: 650, fh: 480, eye: [18.2, 3.6, 4.5], cam: mul3(mat3RotY(92), mat3RotX(-7.7)), fov: 48.46 };
 function mat3RotZ(a) { const c = Math.cos(deg(a)), s = Math.sin(deg(a)); return [c, -s, 0, s, c, 0, 0, 0, 1]; }
 const euler = ([x, y, z]) => mul3(mat3RotZ(z), mul3(mat3RotY(y), mat3RotX(x)));
 const apply = (R, p, t) => [0, 1, 2].map((i) => R[3 * i] * p[0] + R[3 * i + 1] * p[1] + R[3 * i + 2] * p[2] + t[i]);
@@ -74,7 +74,7 @@ export const inScene = (page, v) => apply(euler(page.rot), v, [0, 0, 0]);
 // Audi drive select, the MMI's screen of 1024 x 480 (in coordinates of PAGE: 67.2 further down). The car's view is 1440
 // wide with 60 degrees across; its height was found with Audi's shadow picture and a photo. The mode's pictures lie in
 // a group at (190, 194).
-const DRIVE = { eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 60, w: 1440, cx: 512, cy: 183, turn: 51, scale: 0.936, x: 190 - PAGE.x, y: 194 };
+const DRIVE = { eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 60, w: 1440, cx: 512, cy: 182, turn: 51, scale: 0.936, x: 190 - PAGE.x, y: 194 };
 
 /** The floor behind it. On the MMI this is a picture of the menus, not part of the car's files: here it is calculated,
  *  tiles in the same perspective and a light above their middle. */
@@ -111,38 +111,40 @@ export const VIEWS = {
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
 // ------------------------------------------------------------------ shaders
+// The car: Materials/car_cubeMapShader and GlassShader. As on the MMI the lights are worked out per vertex, only the
+// reflection per pixel, and a normal that points away from the viewer stays as it is.
 const VS = `#version 300 es
 in vec3 aPos; in vec3 aNrm; in vec2 aUv;
 uniform mat4 uModel, uViewProj; uniform mat3 uNrm;
-out vec3 vPos; out vec3 vNrm; out vec2 vUv;
+uniform vec3 uAmb, uDif, uSpec, uEye; uniform float uExp;
+uniform vec3 uLPos[2], uLCol[2]; uniform float uLAtt[2];
+out vec3 vPos; out vec3 vNrm; out vec2 vUv; out vec3 vAd; out vec3 vSp;
 void main() {
   vec4 p = uModel * vec4(aPos, 1.0);
-  vPos = p.xyz; vNrm = uNrm * aNrm; vUv = vec2(aUv.x, 1.0 - aUv.y);
+  vec3 n = normalize(uNrm * aNrm), V = normalize(p.xyz - uEye);
+  vAd = uAmb; vSp = vec3(0.0);
+  for (int k = 0; k < 2; k++) {
+    vec3 L = normalize(uLPos[k] - p.xyz), H = normalize(-V + L);
+    vAd += max(dot(L, n), 0.0) * uDif * uLAtt[k] * uLCol[k];
+    vSp += uSpec * pow(max(dot(n, H), 0.0), uExp) * uLAtt[k] * uLCol[k];
+  }
+  vPos = p.xyz; vNrm = n; vUv = vec2(aUv.x, 1.0 - aUv.y);
   gl_Position = uViewProj * p;
 }`;
 const FS = `#version 300 es
 precision highp float;
-in vec3 vPos; in vec3 vNrm; in vec2 vUv;
+in vec3 vPos; in vec3 vNrm; in vec2 vUv; in vec3 vAd; in vec3 vSp;
 uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 unlit, 4 glass
 uniform sampler2D uBW, uRGB; uniform samplerCube uCube, uCubeWin;
-uniform vec3 uAmb, uDif, uSpec, uCubeCol; uniform float uExp, uBlend;
-uniform vec3 uLPos[2], uLCol[2]; uniform float uLAtt[2];
-uniform vec3 uEye, uRA;
+uniform vec3 uCubeCol; uniform float uBlend;
+uniform vec3 uRA;
 out vec4 o;
 void main() {
   vec3 tex = (uMode == 1 || uMode == 3) ? texture(uRGB, vUv).rgb : texture(uBW, vUv).rgb;
   if (uMode == 2 || uMode == 3) { o = vec4(tex, 1.0); return; }
-  vec3 n = normalize(vNrm), V = normalize(vPos - uEye);
-  if (dot(n, V) > 0.0) n = -n;                                  // two-sided
-  vec3 ad = uAmb, sp = vec3(0.0);
-  for (int k = 0; k < 2; k++) {
-    vec3 L = normalize(uLPos[k] - vPos), H = normalize(-V + L);
-    ad += max(dot(L, n), 0.0) * uDif * uLAtt[k] * uLCol[k];
-    sp += uSpec * pow(max(dot(n, H), 0.0), uExp) * uLAtt[k] * uLCol[k];
-  }
-  vec3 R = reflect(normalize(vPos - uRA), n);
-  if (uMode == 4) { o = vec4(sp + texture(uCubeWin, R).r * uCubeCol, uBlend); return; }
-  o = vec4(ad * tex + sp + texture(uCube, R).r * uCubeCol, 1.0);
+  vec3 R = reflect(normalize(vPos - uRA), normalize(vNrm));
+  if (uMode == 4) { o = vec4(vSp + texture(uCubeWin, R).r * uCubeCol, uBlend); return; }
+  o = vec4(vAd * tex + vSp + texture(uCube, R).r * uCubeCol, 1.0);
 }`;
 const BG_VS = `#version 300 es
 in vec2 aP; out float vY;
@@ -356,7 +358,8 @@ export class Preview {
     if (!t) { t = this.tex[key] = gl.createTexture(); }
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
     faces.forEach((f, i) => gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.R8, size, size, 0, gl.RED, gl.UNSIGNED_BYTE, f));
-    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -431,7 +434,8 @@ export class Preview {
     const vp = mul4(cam.proj, view(cam.C, cam.eye));
 
     if (cam.drive) this.drawDrive(cam.win, false); else if (cam.win) this.drawFloor(cam, vp); else this.drawStudio(cam, vp);
-    this.drawCar(cam, vp, this.parts);
+    const page = cam.win && !cam.drive ? this.page : {};
+    if (!page.hidden) this.drawCar(page.lift ? { ...cam, t: apply(cam.R, [0, page.lift, 0], cam.t) } : cam, vp, this.parts);
     if (cam.drive) this.drawDrive(cam.win, true); else if (cam.win) this.drawOverlays(cam.win);
   }
 
@@ -487,7 +491,7 @@ export class Preview {
     const far = mul4(vp, model(mul3(euler([rx, ry, rz]), mat3RotY(-ry)), 1, cam.t));
     const [y0, y1] = [27 - 35, 27 + 35], z = 250, x = -450;
     this.textured('scene_horizon', far, [x, y1, z, 0, 0, x, y0, z, 0, 1, x, y0, -z, 1, 1, x, y1, z, 0, 0, x, y0, -z, 1, 1, x, y1, -z, 1, 0]);
-    this.drawCar(cam, vp, [this.mirror]);
+    if (!this.page.hidden && !this.page.lift) this.drawCar(cam, vp, [this.mirror]);
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.textured('scene_grid', mul4(vp, model(cam.R, 0.97, apply(cam.R, [0, 0.01, 0], cam.t))), this.gridBuf, { gain: 0.92, count: this.gridCount });
     if (this.page.id === 'Serviceintervalle') {          // the lifting platform's column (SI_pole)
@@ -542,7 +546,7 @@ export class Preview {
           const m = L.materials[s.mat];
           const mode = glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
           gl.uniform1i(P.u.uMode, mode);
-          gl.uniform3fv(P.u.uRA, points[glass ? 'glass' : 'body']);
+          gl.uniform3fv(P.u.uRA, part.lowered ? points[glass ? 'glass' : 'body'] : [0, 0, 0]);   // the wheels' and the mirrored car's nodes set no point
           if (m) {
             gl.uniform3fv(P.u.uAmb, m.ambient); gl.uniform3fv(P.u.uDif, m.diffuse); gl.uniform3fv(P.u.uSpec, m.spec);
             gl.uniform3fv(P.u.uCubeCol, m.cube); gl.uniform1f(P.u.uExp, m.exp);

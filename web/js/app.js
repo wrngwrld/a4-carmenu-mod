@@ -236,7 +236,7 @@ function syncControls() {
   $('blackOptic').checked = opts.blackOptic;
   markSeg('rims', opts.rims);
   const haveDonor = !!originals[DONOR.name];
-  if (!haveDonor && opts.wheels === 'a5') opts.wheels = 'a4';
+  if (car && !haveDonor && opts.wheels === 'a5') opts.wheels = 'a4';       // not before the files are loaded
   markSeg('wheels', opts.wheels);
   $('wheels').querySelector('[data-v=a5]').disabled = !haveDonor;
   $('wheelsHint').textContent = haveDonor
