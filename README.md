@@ -114,7 +114,7 @@ unzip `a4carmenu-rescue-card-….zip` and follow its `README.md` (also here:
    and `CARMENU_AU493.kzb` if you want the A5 rim design).
    Each one gets a ✓ when it is recognised (by its checksum; names do not matter). They stay on your
    computer: the page does not upload anything. The browser keeps them for the next visit.
-4. **2 Look:** paint (presets or any colour), gloss, black optic, rim finish, rim design (A4 or A5), how
+4. **2 Look:** paint (presets or any colour), gloss, black optic, rim finish, rim design (A4, A5 or two 20 inch designs), how
    much lower, window tint, rear lights. The 3D preview shows the drive select and car menu views, or turn the car freely; hold
    **Hold: stock** to compare with Audi's original. Below are the pictures of the other screens.
 5. **3 SD card package:** *Build package* (10 to 30 seconds), then *Download zip*.
@@ -151,6 +151,10 @@ needed in between.
 - **Rim designs:** Audi's A4 rim or the A5's (tyre and rim taken from the A5 Sportback's file of the same
   firmware). The A5 design is in the 3D model only: the main menu picture keeps the A4 rim. The Q models'
   rims do not fit the wheel mesh.
+- **20 inch designs:** a five Y-spoke wheel (polished on black) and a five-spoke rotor (matt grey, polished ends),
+  modelled for this project. They need no extra file. The rim is about 6 % larger and the tyre's side wall flatter;
+  the tyre's outside and the car's height stay. In the 3D model only, like the A5 design, and **not tried in a car
+  yet**.
 - The pictures (main menu, compass, parking aid, trailer assist) have their light baked in: the gloss does not change
   them. The paint only goes on the painted panels (`NOT_PAINT` in `web/js/build.js`).
 - Every paint is made the same way: it is in the body texture, so that the headlights and reflections, which share
@@ -269,6 +273,11 @@ coordinates stay: in the body texture the A5 wheel only uses the A4 wheel's own 
 else in that texture uses (the overlaps are parts drawn with the colour texture or the glass shader), so its
 texels are copied over and the A4 wheel's leftover texels set to black, which keeps the texture within its
 size. The Q rims have 1420 to 1620 triangles per wheel against 1315 and do not fit without simplifying.
+
+The 20 inch wheels come from `tools/make_wheels.py`, which models them from measured outlines and paints their
+texture (no Audi data) into `web/data/wheels.json`: 1130 and 870 triangles per wheel. The rim's texture in the body
+texture is a plain front view of the wheel, so any design can be painted there. `ownWheels` puts mesh and texture in
+place, moves the tyre's inner rings outwards and keeps the hub cap's texels from the car's own file.
 
 **The car menu's pages (`tools/car_pages.py`).** Every page has an animation clip in `/Animation Clips` that
 refers to one-key entries in `/Animation Data`: position and rotation (Z·Y·X) of `CarmenueObjects`, position and

@@ -6,10 +6,11 @@ import { readFileSync } from 'node:fs';
 import { buildAll, DEFAULTS, doorPng, DOORS, NAMES, pageFor, pictures } from '../web/js/build.js';
 import { CarFile } from '../web/js/kzb.js';
 import { decodePng } from '../web/js/png.js';
-import { DONOR, halfRoundTrip, swapWheels } from '../web/js/wheels.js';
+import { DONOR, halfRoundTrip, OWN, ownWheels, swapWheels } from '../web/js/wheels.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const data = JSON.parse(readFileSync(root + 'web/data/au492.json', 'utf8'));
+data.wheels = JSON.parse(readFileSync(root + 'web/data/wheels.json', 'utf8'));
 const orig = {}, py = {};
 for (const n of NAMES) {
   orig[n] = new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`));
@@ -231,6 +232,43 @@ if (donorBytes) {
   let threw = '';
   try { buildAll({ ...orig, [DONOR.name]: undefined }, data, { ...DEFAULTS, wheels: 'a5' }); } catch (e) { threw = e.message; }
   check('A5 without the file: clear error', /CARMENU_AU493/.test(threw), threw);
+}
+// the own 20 inch wheels (data/wheels.json)
+for (const key of Object.keys(OWN)) {
+  const a4 = new CarFile(orig.CARMENU_AU492, data.carmenu), b4 = a4.mesh('AU492_Tires'), w = data.wheels[key];
+  const own = ownWheels(orig.CARMENU_AU492, data.carmenu, data.wheels, key);
+  check(`${key} size`, own.bytes.length === orig.CARMENU_AU492.length);
+  const m = new CarFile(own.bytes, data.carmenu).mesh('AU492_Tires');
+  check(`${key} counts`, m.count === b4.count && m.subs.every((x, i) => x.mat === b4.subs[i].mat && x.indices.length === b4.subs[i].indices.length));
+  const box = (mesh, mat) => {
+    const o = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    for (const i of mesh.subs.find((x) => x.mat === mat).indices) for (let a = 0; a < 3; a++) { const v = mesh.positions[3 * i + a]; o[a] = Math.min(o[a], v); o[a + 3] = Math.max(o[a + 3], v); }
+    return o;
+  };
+  check(`${key} tyre outside stays`, box(b4, 341).every((v, a) => Math.abs(v - box(m, 341)[a]) < 1e-6));
+  check(`${key} rim larger, not wider`, box(m, 340).every((v, a) => { const d = (v - box(b4, 340)[a]) * (a < 3 ? -1 : 1); return a % 3 === 2 ? d < 0.012 : d > 0.015 && d < 0.03; }), box(m, 340).join());
+  const rim = m.subs.find((x) => x.mat === 340).indices;
+  let real = 0, wrong = 0;
+  for (let i = 0; i < rim.length; i += 3) {
+    const t = [rim[i], rim[i + 1], rim[i + 2]];
+    if (new Set(t).size < 3) continue;
+    real++;
+    const [a, b, c] = t.map((v) => m.positions.subarray(3 * v, 3 * v + 3)), u = [0, 1, 2].map((k) => b[k] - a[k]), v = [0, 1, 2].map((k) => c[k] - a[k]);
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    if (t.reduce((s, x) => s + [0, 1, 2].reduce((q, k) => q + n[k] * m.normals[3 * x + k], 0), 0) < -1e-9) wrong++;
+  }
+  check(`${key} triangles`, real === (4 * w.t.length) / 3, `${real}`);
+  check(`${key} triangles face their normals`, wrong === 0, `${wrong}`);
+  const t4 = a4.image('Car_Tex/AU492_Atlas_BW.png').img.data;
+  let outside = 0, inside = 0;
+  for (let y = 0; y < 2048; y++) for (let x = 0; x < 2048; x++) if (own.atlas.data[y * 2048 + x] !== t4[y * 2048 + x]) { if (Math.hypot(x - 339.8, y - 1446.7) < 262) inside++; else outside++; }
+  check(`${key} texture: only the rim`, outside === 0 && inside > 50000, `${inside} ${outside}`);
+  for (const rims of ['stock', 'gunmetal', 'black']) {
+    const b = buildAll(orig, data, { ...DEFAULTS, wheels: key, rims, paint: rims === 'black' ? '#e9e9e6' : '#000000' });
+    const car = new CarFile(b.CARMENU_AU492, data.carmenu);
+    check(`${key} build ${rims}`, b.CARMENU_AU492.length === orig.CARMENU_AU492.length && car.image('Car_Tex/AU492_Atlas_BW.png').img.width === 2048
+      && car.mesh('AU492_Tires').positions.every((v, i) => v === m.positions[i]));
+  }
 }
 
 console.log(`web build: ${pass} passed, ${fail} failed`);

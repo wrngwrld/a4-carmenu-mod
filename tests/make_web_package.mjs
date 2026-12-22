@@ -9,6 +9,7 @@ const root = new URL('..', import.meta.url).pathname;
 const [out, json = '{}'] = process.argv.slice(2);
 const opts = { ...DEFAULTS, ...JSON.parse(json) };
 const data = JSON.parse(readFileSync(root + 'web/data/au492.json', 'utf8'));
+data.wheels = JSON.parse(readFileSync(root + 'web/data/wheels.json', 'utf8'));
 const originals = {};
 for (const n of NAMES) originals[n] = new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`));
 const built = buildAll(originals, data, opts);

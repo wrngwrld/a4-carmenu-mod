@@ -3,13 +3,17 @@
 // than the A4 one, so the rest is filled with copies of its last vertex and empty triangles. In the body texture
 // the A5 wheel only uses the A4 wheel's own area and texels nothing else uses, so its texture coordinates stay
 // as they are and its texels are copied over. The main menu picture keeps Audi's A4 rim (it is a picture).
+// Or one of the own 20 inch wheels (data/wheels.json, made by tools/make_wheels.py): see ownWheels below.
 import { CarFile, HALF, MAT } from './kzb.js';
+import { decodePng } from './png.js';
 import { fillTriangles, maxFilter } from './raster.js';
 
 export const DONOR = {
   name: 'CARMENU_AU493', label: 'A5', mesh: 'AU493_Wheels', atlas: 'Car_Tex/AU493_Atlas_BW.png',
   rim: 342, rubber: 343,                    // material numbers in CARMENU_AU493.kzb
 };
+/** the wheels modelled for this project: key in data/wheels.json -> name */
+export const OWN = { yspoke: '5-Y-spoke 20″', rotor: 'Rotor 20″' };
 const TIRES = 'AU492_Tires', ATLAS = 'Car_Tex/AU492_Atlas_BW.png';
 
 const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
@@ -103,6 +107,61 @@ export function swapWheels(orig, entries, donor) {
   for (let i = 0; i < data.length; i++) {
     if (take[i]) data[i] = a5.data[i];
     else if (old[i]) data[i] = 0;
+  }
+  return { bytes: out, atlas: { ...a4, data } };
+}
+
+// 20 inch look: the rim a bit larger than Audi's (0.3755), the tyre's side wall narrower to match. The tyre's outside
+// stays, so the car keeps its height. TYRE: the side wall's rings, radius -> new radius.
+const RIM_R = 0.398, DEPTH = 0.3755, LIP = 0.176;               // LIP: the lip's place outwards of the tyre's centre
+const TYRE = [[0.3755, 0.398], [0.4055, 0.424], [0.4715, 0.476]];
+const FRONT = { x: 339.8, y: 1446.7, cap: 27 };                 // the wheel's front view in the body texture, pixels; the hub cap inside stays the car's own, with more contrast
+
+/** {bytes, atlas} as swapWheels: one of the own wheels (key of OWN) in place of the A4 rim. set: data/wheels.json */
+export function ownWheels(orig, entries, set, key) {
+  const w = set[key], nv = w.p.length / 3;
+  const out = Uint8Array.from(orig), dv = new DataView(out.buffer);
+  const src = new CarFile(orig, entries), L = src.meshLayout(TIRES), m = src.mesh(TIRES);
+  const centre = wheelCentres(m, MAT.RUBBER), st = L.stride;
+  const at = (i) => `${Math.sign(m.positions[3 * i])}${Math.sign(m.positions[3 * i + 2])}`;
+  const rimSub = L.subs.find((s) => s.mat === MAT.RIM), rim = m.subs.find((s) => s.mat === MAT.RIM);
+  const rubber = m.subs.find((s) => s.mat === MAT.RUBBER);
+  if (rimSub.width !== 2 || 4 * w.t.length > rimSub.cnt) throw new Error('wheels: too many triangles');
+  const slots = {};                                             // the A4 rim's vertices, by wheel
+  for (const i of new Set(rim.indices)) (slots[at(i)] ||= []).push(i);
+  const S = 2048;
+  let n = 0;
+  for (const [k, c] of Object.entries(centre)) {
+    const side = k.endsWith('-1') ? -1 : 1;                     // the car's other side: turned by 180 degrees
+    const ids = slots[k].sort((a, b) => a - b);
+    if (ids.length < nv) throw new Error('wheels: too many vertices');
+    ids.forEach((id, j) => {                                    // left-over vertices: copies of the last one
+      const s = Math.min(j, nv - 1), [x, y, z] = w.p.slice(3 * s, 3 * s + 3);
+      [c[0] + side * x * RIM_R, c[1] + y * RIM_R, c[2] + side * (LIP + z * DEPTH),
+        side * w.n[3 * s], w.n[3 * s + 1], side * w.n[3 * s + 2],
+        (FRONT.x + w.uv[2 * s] * set.px) / S, 1 - (FRONT.y - w.uv[2 * s + 1] * set.px) / S,
+      ].forEach((v, a) => dv.setUint16(L.base + id * st + 2 * a, toHalf(v), true));
+    });
+    for (const t of w.t) dv.setUint16(rimSub.off + 2 * n++, ids[t], true);
+  }
+  const last = dv.getUint16(rimSub.off + 2 * (n - 1), true);
+  while (n < rimSub.cnt) dv.setUint16(rimSub.off + 2 * n++, last, true);
+  for (const i of new Set(rubber.indices)) {
+    const c = centre[at(i)], dx = m.positions[3 * i] - c[0], dy = m.positions[3 * i + 1] - c[1], r = Math.hypot(dx, dy);
+    const ring = TYRE.find(([a]) => Math.abs(a - r) < 0.003);
+    if (!ring) continue;
+    dv.setUint16(L.base + i * st, toHalf(c[0] + (dx * ring[1]) / r), true);
+    dv.setUint16(L.base + i * st + 2, toHalf(c[1] + (dy * ring[1]) / r), true);
+  }
+
+  const a4 = src.image(ATLAS).img, data = Uint8Array.from(a4.data);
+  const tex = decodePng(Uint8Array.from(atob(w.png), (c) => c.charCodeAt(0)));
+  const x0 = Math.round(FRONT.x - set.size / 2), y0 = Math.round(FRONT.y - set.size / 2);
+  for (let y = y0; y < y0 + set.size; y++) {
+    for (let x = x0; x < x0 + set.size; x++) {
+      const dx = x - FRONT.x, dy = y - FRONT.y, r = Math.hypot(dx, dy);
+      if (r < set.px) data[y * S + x] = r < FRONT.cap ? Math.min(255, 20 + Math.max(0, a4.data[y * S + x] - 95) * 1.4) : tex.data[(y - y0) * set.size + x - x0];
+    }
   }
   return { bytes: out, atlas: { ...a4, data } };
 }

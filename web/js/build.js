@@ -5,7 +5,7 @@ import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
 import { colourHeader, decodePng, encodePngExact, pngLength } from './png.js';
 import { inScene } from './render.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
-import { DONOR, swapWheels } from './wheels.js';
+import { DONOR, OWN, ownWheels, swapWheels } from './wheels.js';
 
 export const NAMES = ['MEKKA_COMPASS_AU492', 'OPS_AU492', 'ARA_AU492', 'CARMENU_AU492', 'MAINWIZARD_AU492'];
 
@@ -14,7 +14,7 @@ export const DEFAULTS = {
   gloss: 0.4,              // the paint's reflections (3D): strength, and below 0.55 softness
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
   rims: 'gunmetal',        // 'stock' | 'gunmetal' | 'black'
-  wheels: 'a4',            // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493, see wheels.js)
+  wheels: 'a4',            // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493) | 'yspoke' | 'rotor', see wheels.js
   lowerCm: 9,              // 0..11
   windowTint: 0.82,        // glass opacity, stock 0.6
   rearLights: 1.4,         // rear light brightness (3D), stock 1.0
@@ -286,18 +286,19 @@ export function doorPng(im, name, opts) {
   return fit({ ...im.img, data: doorPicture(im.img, name, opts) }, im.img.data, im.png, im.length, name, true);
 }
 
-/** the car menu file to start from and its body texture's pixels: Audi's, or with the A5 wheels in it.
- *  donor: {bytes, entries} of CARMENU_AU493, needed for wheels 'a5'. */
-export function baseCar(orig, entries, opts, donor) {
+/** the car menu file to start from and its body texture's pixels: Audi's, or with other wheels in it.
+ *  donor: {bytes, entries} of CARMENU_AU493, needed for wheels 'a5'; own: data/wheels.json, for the keys of OWN. */
+export function baseCar(orig, entries, opts, donor, own) {
+  if (OWN[opts.wheels]) return ownWheels(orig, entries, own, opts.wheels);
   if (opts.wheels !== 'a5') return { bytes: orig, atlas: null };
   if (!donor?.bytes) throw new Error(`the A5 wheels need ${DONOR.name}.kzb (from the backup)`);
   return swapWheels(orig, entries, donor);
 }
 
 /** CARMENU_AU492.kzb, modified (a new Uint8Array) */
-export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, pages = []) {
-  const base = baseCar(orig, entries, opts, donor);
-  if (base.atlas) log('A5 wheels in the 3D model');
+export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, pages = [], own = null) {
+  const base = baseCar(orig, entries, opts, donor, own);
+  if (base.atlas) log(`${OWN[opts.wheels] || 'A5'} wheels in the 3D model`);
   const out = Uint8Array.from(base.bytes);
   const car = new CarFile(out, entries);
   const src = new CarFile(base.bytes, entries);
@@ -557,7 +558,7 @@ export function buildAll(originals, data, opts, log = () => {}) {
   for (const name of NAMES) {
     log(name);
     out[name] = name === 'CARMENU_AU492'
-      ? buildCarmenu(originals[name], data.carmenu, opts, log, { bytes: originals[DONOR.name], entries: data.donor.entries }, data.pages)
+      ? buildCarmenu(originals[name], data.carmenu, opts, log, { bytes: originals[DONOR.name], entries: data.donor.entries }, data.pages, data.wheels)
       : buildPictures(originals[name], data.pictures[name], opts, log);
   }
   return out;

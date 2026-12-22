@@ -4,7 +4,7 @@ import { CarFile } from './kzb.js';
 import { customScript, makeZip, sha256 } from './pack.js';
 import { Preview } from './render.js';
 import { clearFiles, loadFile, saveFile } from './store.js';
-import { DONOR } from './wheels.js';
+import { DONOR, OWN } from './wheels.js';
 
 const $ = (id) => document.getElementById(id);
 const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#e9e9e6'],
@@ -12,7 +12,7 @@ const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a
 const PICTURE_NAMES = { MAINWIZARD_AU492: 'Main menu', MEKKA_COMPASS_AU492: 'Navigation compass', OPS_AU492: 'Parking aid', ARA_AU492: 'Trailer assist' };
 
 let data, opts, originals = {}, car, preview, stockLook, picCache = [];
-let base = null, baseKey = '';     // the car menu file the look starts from (A4 or A5 wheels) and its atlas
+let base = null, baseKey = '';     // the car menu file the look starts from (with the chosen wheels) and its atlas
 
 function saveOpts() { localStorage.setItem('a4carmenu.opts', JSON.stringify(opts)); }
 function loadOpts() {
@@ -91,11 +91,11 @@ function lookFor(o) {
   };
 }
 
-/** the start file for these options (A4 or A5 wheels), made once per choice */
+/** the start file for these options (with its wheels), made once per choice */
 function baseFor(o) {
-  const wheels = o.wheels === 'a5' && originals[DONOR.name] ? 'a5' : 'a4';
+  const wheels = OWN[o.wheels] || (o.wheels === 'a5' && originals[DONOR.name]) ? o.wheels : 'a4';
   if (baseKey !== wheels) {
-    const b = baseCar(originals.CARMENU_AU492, data.carmenu, { wheels }, { bytes: originals[DONOR.name], entries: data.donor.entries });
+    const b = baseCar(originals.CARMENU_AU492, data.carmenu, { wheels }, { bytes: originals[DONOR.name], entries: data.donor.entries }, data.wheels);
     base = { car: b.atlas ? new CarFile(b.bytes, data.carmenu) : car, atlas: b.atlas || car.image('Car_Tex/AU492_Atlas_BW.png').img };
     baseKey = wheels;
   }
@@ -105,7 +105,7 @@ function atlasFor(o) { const b = baseFor(o); return atlas(b.car, b.atlas, o); }
 let shownWheels = 'a4';
 function showWheels(o) {      // the tyre and rim mesh in the preview
   const b = o ? baseFor(o) : { car };
-  const w = b.car === car ? 'a4' : 'a5';
+  const w = b.car === car ? 'a4' : baseKey;
   if (w !== shownWheels) { preview.setMesh?.('AU492_Tires', b.car.mesh('AU492_Tires')); shownWheels = w; }
 }
 
@@ -239,7 +239,9 @@ function syncControls() {
   if (car && !haveDonor && opts.wheels === 'a5') opts.wheels = 'a4';       // not before the files are loaded
   markSeg('wheels', opts.wheels);
   $('wheels').querySelector('[data-v=a5]').disabled = !haveDonor;
-  $('wheelsHint').textContent = haveDonor
+  $('wheelsHint').textContent = OWN[opts.wheels]
+    ? "New, not tried in a car yet. Modelled for this project: larger rim, flatter tyre, in the 3D model. The main menu picture keeps Audi's A4 rim."
+    : haveDonor
     ? (opts.wheels === 'a5' ? "The A5's tyre and rim on your car, in the 3D model. The main menu picture keeps Audi's A4 rim." : "Audi's design for this car.")
     : `The A5 design needs ${DONOR.name}.kzb: backup mode copies it to a4carmenu_backup/ (backups from before ${DONOR.label} wheels existed don't have it; run backup again).`;
   $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `${opts.lowerCm} cm` : 'stock height';
@@ -295,7 +297,7 @@ function controls() {
 
 function summary(o) {
   return [`paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
-    `${o.wheels === 'a5' ? 'A5 ' : ''}${o.rims} rims`,
+    `${OWN[o.wheels] ? OWN[o.wheels].replace('″', ' inch') + ' ' : o.wheels === 'a5' ? 'A5 ' : ''}${o.rims} rims`,
     `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, `rear lights ${o.rearLights}`].join(', ');
 }
 
@@ -349,6 +351,7 @@ async function build() {
 
 (async () => {
   data = await (await fetch('data/au492.json')).json();
+  data.wheels = await (await fetch('data/wheels.json')).json();
   opts = loadOpts();
   controls();
   syncControls();
