@@ -42,8 +42,8 @@ export function paintModel(opts) {
     // White needs more base light, or it reads as silver.
     ambient: [a, a, a], diffuse: [0.75, 0.75, 0.77], cube: [0.6 * g, 0.6 * g, 0.62 * g],
     blur: Math.max(0, 0.55 - opts.gloss) * 90,                    // less gloss: weaker and softer reflections
-    sharp,                                                        // more: harder edges, smaller highlights
-    exp: 50 * Math.pow(6, sharp),
+    sharp,                                                        // more: hard edges in the reflection images ...
+    lamps: 1 - 0.92 * sharp,                                      // ... and without the lamps' spots, which are always soft
   };
 }
 
@@ -63,7 +63,7 @@ export function materialEdits(opts) {
   const p = paintModel(opts);
   const e = [
     [MAT.PAINT, P.AMBIENT, p.ambient], [MAT.PAINT, P.DIFFUSE, p.diffuse], [MAT.PAINT, P.CUBEMAP, p.cube],
-    ...(p.sharp ? [[MAT.PAINT, P.SPEC_EXP, [p.exp]]] : []),
+    ...(p.sharp ? [[MAT.PAINT, P.SPECULAR, [p.lamps, p.lamps, p.lamps]]] : []),
     [MAT.PLASTIC, P.DIFFUSE, [0.06, 0.06, 0.065]], [MAT.PLASTIC, P.CUBEMAP, [0.35, 0.35, 0.35]],
     [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], [MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]],
     [MAT.REAR, P.DIFFUSE, [opts.rearLights, opts.rearLights, opts.rearLights]], [MAT.REAR, P.AMBIENT, [0.6, 0.6, 0.6]],
@@ -197,7 +197,7 @@ export function cubeFace(img, name, opts) {
     for (let i = 0; i < n; i++) max = Math.max(max, img.data[ch * i]);
     for (let i = 0; i < n; i++) {
       const x = img.data[ch * i] / (max || 1);
-      const hard = name === 'Cubemap/plus_y.png' ? smooth(clamp01((x - 0.45) / 0.18)) : x * smooth(clamp01((x - 0.3) / 0.25));
+      const hard = name === 'Cubemap/plus_y.png' ? smooth(clamp01((x - 0.45) / 0.18)) : (0.35 + 0.65 * x) * smooth(clamp01((x - 0.4) / 0.12));
       out[ch * i] = Math.round(max * (x + (hard - x) * sharp));
     }
     return out;
