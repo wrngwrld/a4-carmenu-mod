@@ -356,7 +356,8 @@ export class Preview {
       const cy = Math.cos(deg(o.pitch));
       const eye = [target[0] + o.dist * cy * Math.sin(deg(o.yaw)), target[1] + o.dist * Math.sin(deg(o.pitch)), target[2] + o.dist * cy * Math.cos(deg(o.yaw))];
       const t = Math.tan(deg(11)) * n;
-      return { eye, C: lookAtRot(eye, target), proj: frustum(-t * aspect, t * aspect, -t, t, n, f), lights: 'carMenu', R: mat3RotY(0), s: 1 };
+      return { eye, C: lookAtRot(eye, target), proj: frustum(-t * aspect, t * aspect, -t, t, n, f), lights: 'carMenu', R: mat3RotY(0), s: 1,
+        refl: { body: eye, glass: eye } };          // no screen of the MMI: real reflections, they move as you turn
     }
     if (this.viewName === 'carMenu' && this.page && this.scene) {
       const P = this.page, R = euler(P.rot);

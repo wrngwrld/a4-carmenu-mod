@@ -33,7 +33,7 @@ export function hexToRgb(hex) {
 export function paintModel(opts) {
   const c = hexToRgb(opts.paint);
   const max = Math.max(...c), min = Math.min(...c), sat = max > 1e-3 ? (max - min) / max : 0;
-  const g = opts.gloss / 0.55;
+  const sharp = clamp01((opts.gloss - 0.55) / 0.35), g = sharp ? 1 + 0.12 * sharp : opts.gloss / 0.55;
   const rgb = sat > 0.07 && max - min > 0.015;
   const white = Math.pow(max, 6) * (1 - sat), a = 0.48 + 0.36 * white;
   return {
@@ -42,6 +42,8 @@ export function paintModel(opts) {
     // White needs more base light, or it reads as silver.
     ambient: [a, a, a], diffuse: [0.75, 0.75, 0.77], cube: [0.6 * g, 0.6 * g, 0.62 * g],
     blur: Math.max(0, 0.55 - opts.gloss) * 90,                    // less gloss: weaker and softer reflections
+    sharp,                                                        // more: harder edges, smaller highlights
+    exp: 50 * Math.pow(6, sharp),
   };
 }
 
@@ -61,6 +63,7 @@ export function materialEdits(opts) {
   const p = paintModel(opts);
   const e = [
     [MAT.PAINT, P.AMBIENT, p.ambient], [MAT.PAINT, P.DIFFUSE, p.diffuse], [MAT.PAINT, P.CUBEMAP, p.cube],
+    ...(p.sharp ? [[MAT.PAINT, P.SPEC_EXP, [p.exp]]] : []),
     [MAT.PLASTIC, P.DIFFUSE, [0.06, 0.06, 0.065]], [MAT.PLASTIC, P.CUBEMAP, [0.35, 0.35, 0.35]],
     [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], [MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]],
     [MAT.REAR, P.DIFFUSE, [opts.rearLights, opts.rearLights, opts.rearLights]], [MAT.REAR, P.AMBIENT, [0.6, 0.6, 0.6]],
@@ -176,7 +179,7 @@ export function atlas(car, img, opts, step = 1) {
   return out;
 }
 
-/** The studio lights the car reflects. The paint's (Cubemap/*) are Audi's own, blurred when the gloss is low; the
+/** The studio lights the car reflects. The paint's (Cubemap/*) are Audi's own, blurred at low gloss, with hard edges at high gloss; the
  *  windows' lose their flat grey haze and half of the light above. */
 export const CUBE_FACES = ['Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png'];
 
@@ -188,7 +191,17 @@ export function cubeFace(img, name, opts) {
     for (let i = 0; i < n; i++) out[ch * i] = Math.round(0.45 * img.data[ch * i]);
     return out;
   }
-  const { blur } = paintModel(opts);
+  const { blur, sharp } = paintModel(opts);
+  if (sharp) {
+    let max = 0;
+    for (let i = 0; i < n; i++) max = Math.max(max, img.data[ch * i]);
+    for (let i = 0; i < n; i++) {
+      const x = img.data[ch * i] / (max || 1);
+      const hard = name === 'Cubemap/plus_y.png' ? smooth(clamp01((x - 0.45) / 0.18)) : x * smooth(clamp01((x - 0.3) / 0.25));
+      out[ch * i] = Math.round(max * (x + (hard - x) * sharp));
+    }
+    return out;
+  }
   if (!blur) return out;
   const v = new Float32Array(n);
   for (let i = 0; i < n; i++) v[i] = img.data[ch * i];
@@ -357,19 +370,60 @@ const RECIPE = {   // gain, gamma, lo, hi, shine, edge
   top: [0.10, 3.0, 0.72, 1.00, 0.20, 0.9], ara: [0.25, 3.0, 0.35, 0.75, 0.30, 0.7],
 };
 
+// What is not painted in the pictures (by size, pixels): glass, grille, lamps, tyres, bumper bottoms. `chrome`: boxes
+// around rings and badges, there only the bright pixels are left out.
+const NOT_PAINT = {
+  '331x173': { areas: [
+    [[21, 39], [34, 25], [45, 18.5], [62, 17.5], [85, 19.5], [103, 23], [113, 29], [121, 38], [129, 53], [139, 70], [130, 69], [124, 58.5], [116, 56.5], [106, 60], [82, 54], [40, 43.5]],
+    [[123, 29], [160, 23], [208, 18], [232, 34], [256, 55], [235, 59.5], [200, 62], [149, 70.5], [138, 53]],
+    [[256, 121], [255.5, 114], [260, 108], [275, 106], [314, 97.5], [319, 104], [318, 125], [314, 136], [310, 139], [264, 146], [259, 132]],
+    [[201, 102.5], [254, 106], [246, 118], [209, 117.5]], [[311, 96], [331, 87.5], [331, 105], [317.5, 106]],
+    [[203, 150], [209, 139], [240, 138], [248, 150]], [[318, 125], [327, 117], [328, 126], [318, 137]]] },
+  '141x117': { areas: [
+    [[21, 37], [27, 19], [112, 19], [119, 38], [117, 44], [95, 44], [60, 43], [23, 43]],
+    [[15, 37], [27, 14], [24, 24], [17, 38]], [[113, 14], [125, 37], [122, 38], [116, 24]],
+    [[0, 20], [15, 20], [15, 31], [0, 31]], [[126, 20], [141, 20], [141, 31], [126, 31]],
+    [[0, 93.5], [141, 93.5], [141, 117], [0, 117]]], chrome: [[60, 49, 81, 59], [25, 66, 37, 74]] },
+  '111x189': { areas: [
+    [[14, 33], [22, 26], [55, 23.5], [88, 26], [97, 32], [90, 39], [55, 37], [22, 40]],
+    [[12, 37], [21, 42], [22, 118], [15, 133], [11, 134], [12, 90]], [[99, 37], [90, 42], [89, 118], [96, 133], [100, 134], [99, 90]],
+    [[24, 125], [55, 128], [87, 125], [90, 148], [55, 153], [20, 150]],
+    [[20, 121], [24, 126], [20, 150], [14, 148]], [[91, 121], [87, 126], [91, 150], [97, 148]],
+    [[15, 181], [96, 181], [96, 189], [15, 189]]], chrome: [[46, 160, 65, 168]] },
+  '286x128': { areas: [
+    [[85, 19], [124, 26], [122, 60], [125, 99], [84, 109], [73, 86], [70, 62], [74, 36]],
+    [[88, 15], [110, 13], [160, 15], [235, 18], [250, 20], [225, 25], [130, 25]],
+    [[88, 111], [130, 102], [225, 102], [250, 106], [225, 109], [160, 112], [110, 113]],
+    [[248, 25], [268, 23], [279, 45], [280, 64], [279, 85], [270, 104], [250, 98], [261, 90], [262, 35]]] },
+  '102x227': { areas: [
+    [[14, 68], [28, 59], [52, 56.5], [74, 58], [88, 66], [81, 99], [52, 96], [21, 99]],
+    [[13, 72], [20, 100], [22, 130], [22, 190], [17, 192], [13, 160], [11, 110]], [[89, 72], [82, 100], [80, 130], [80, 190], [85, 192], [89, 160], [91, 110]],
+    [[24, 196], [28, 203], [52, 206], [75, 203], [79, 196], [83, 212], [52, 220], [20, 212]]] },
+  '1024x440': { areas: [[[280, 104], [745, 104], [745, 140], [280, 140]]], chrome: [[478, 0, 548, 32]] },
+};
+/** 0..1: how much of a pixel is paint */
+function paintMask(w, h, v) {
+  const { areas, chrome = [] } = NOT_PAINT[`${w}x${h}`], m = polyMask(w, h, areas, 1, 0.5).map((x) => 1 - x);
+  for (const [x0, y0, x1, y1] of chrome) {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) m[y * w + x] *= 1 - clamp01((v[y * w + x] - 0.72) / 0.12);
+  }
+  return m;
+}
+
 /** grey paint -> gloss paint of colour C: crush the midtones, keep the highlights; red lamps stay red */
 function paintPixels(rgb, w, h, kind, opts) {
   const n = w * h, out = new Float32Array(n * 3);
   const [gain, gamma, lo, hi, shine, edge] = RECIPE[kind];
   const C = hexToRgb(opts.paint);
   const cMax = Math.max(...C), cSat = cMax > 1e-3 ? (cMax - Math.min(...C)) / cMax : 0;
-  const litScale = 1 - 0.6 * cSat * Math.min(1, cMax * 4);        // saturated paints: fewer white highlights
+  const deep = cSat * Math.min(1, cMax * 4);                       // coloured paints: small white highlights, no haze
   const light = cMax * cMax * (1 - cSat);                          // white and silver: brighter, flatter
   const whiteLift = 1 + 0.3 * light, whiteFill = light;
   const v = new Float32Array(n);
   for (let i = 0; i < n; i++) v[i] = Math.max(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]);
   const q = v.map((x) => Math.floor(x * 255) / 255);
   const soft = gaussianBlur(q, w, h, 5);
+  const mask = paintMask(w, h, v);
   const lamp = kind === 'main' ? 0.75 : 1.35;
   const tint = [0.97, 0.985, 1.03];
   for (let i = 0; i < n; i++) {
@@ -377,12 +431,17 @@ function paintPixels(rgb, w, h, kind, opts) {
     const mn = Math.min(r, g, b);
     const sat = (x - mn) / Math.max(x, 1e-3);
     const t = smooth(clamp01((x - lo) / (hi - lo)));
-    const lit = (shine * t + edge * clamp01(x - soft[i] - 0.02)) * litScale;
-    const base = gain * Math.pow(x, gamma) + lit;
-    const col = 1.2 * Math.pow(x, 1.25) * whiteLift + 0.22 * whiteFill;   // the colour of the paint (none for black)
+    const own = Math.max(deep, light) * mask[i];
+    const lit = shine * t * (1 - 0.75 * own) + edge * clamp01(x - soft[i] - 0.02) * (1 - 0.5 * own);
+    const base = gain * Math.pow(x, gamma) * (1 - 0.8 * own) + lit;
+    // the colour of the paint (none for black): dark where the silver is dark, full where it is bright
+    const flat = 1.2 * Math.pow(x, 1.25) * whiteLift + 0.22 * whiteFill, rich = 1.12 * Math.pow(Math.min(1, x / 0.85), 1.35);
+    const pale = 0.46 + 0.52 * x;                                 // white: bright, but the shading stays visible
+    const shadow = smooth(clamp01((x - 0.05) / 0.17));             // wheel arches and gaps take no paint, in any colour
+    const col = (flat + (rich - flat) * deep + (pale - flat) * light) * mask[i] * shadow;
     const red = clamp01((sat - 0.25) / 0.25) * (r >= x - 1e-6 ? 1 : 0);
     for (let c = 0; c < 3; c++) {
-      const paint = base * tint[c] + 0.06 * Math.min(x, 0.25) + C[c] * col;
+      const paint = base * tint[c] + 0.06 * Math.min(x, 0.25) * (1 - own) + C[c] * col;
       out[3 * i + c] = paint * (1 - red) + lamp * rgb[3 * i + c] * red;
     }
   }

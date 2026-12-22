@@ -151,6 +151,8 @@ needed in between.
 - **Rim designs:** Audi's A4 rim or the A5's (tyre and rim taken from the A5 Sportback's file of the same
   firmware). The A5 design is in the 3D model only: the main menu picture keeps the A4 rim. The Q models'
   rims do not fit the wheel mesh.
+- The pictures (main menu, compass, parking aid, trailer assist) have their light baked in: the gloss does not change
+  them. The paint only goes on the painted panels (`NOT_PAINT` in `web/js/build.js`).
 - Every paint is made the same way: it is in the body texture, so that the headlights and reflections, which share
   its material, stay white. Coloured paints need a colour version of Audi's grey texture for that. **This has not
   been tried in an A4 yet**; the author of a similar mod for the Q5 (same firmware) puts the paint into the texture
@@ -242,7 +244,8 @@ has to know about the change.
   its material, so the material stays bright and the body is made dark (or the paint's brightness) in the
   texture; grille frame and roof rails black; rims darker except the brightest (polished) faces. The rims
   are in the tyre mesh (`AU492_Tires`), the rest in `AU492_Exterior`.
-- **Reflection images** (`Cubemap/*`, `Cubemap_Window/*`): the paint's are Audi's own, blurred below 55 % gloss; the
+- **Reflection images** (`Cubemap/*`, `Cubemap_Window/*`): the paint's are Audi's own, blurred below 55 % gloss, with
+  harder edges above it; the
   flat grey haze on all glass removed.
 - **Ride height**: translation y of the Exterior, Glas and Interior nodes (left- and right-hand drive).
 - **Pictures**: recoloured; the main menu body also moved down. Every PNG is replaced by one with the same

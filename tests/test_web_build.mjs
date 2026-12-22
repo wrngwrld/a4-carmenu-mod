@@ -60,6 +60,32 @@ for (const n of NAMES) {
     if (process.env.VERBOSE) console.log(`  ${n} ${name}: mean ${mean.toFixed(3)}, >24 ${(100 * share).toFixed(3)}%`);
   }
 }
+// the pictures: only the painted panels take the colour (points: [picture, x, y, painted?]), and every paint fits
+{
+  const { buildPictures, recolour } = await import('../web/js/build.js');
+  const spots = [['MAINWIZARD_AU492', 0, 240, 75, 1], ['MAINWIZARD_AU492', 0, 100, 35, 0], ['MAINWIZARD_AU492', 0, 175, 45, 0], ['MAINWIZARD_AU492', 0, 285, 125, 0],
+    ['MEKKA_COMPASS_AU492', 0, 70, 68, 1], ['MEKKA_COMPASS_AU492', 0, 45, 32, 0], ['OPS_AU492', 0, 55, 80, 1], ['OPS_AU492', 0, 55, 140, 0],
+    ['OPS_AU492', 1, 180, 62, 1], ['OPS_AU492', 1, 100, 62, 0], ['OPS_AU492', 2, 52, 150, 1], ['OPS_AU492', 2, 52, 80, 0], ['ARA_AU492', 0, 512, 60, 1], ['ARA_AU492', 0, 512, 300, 0]];
+  for (const [n, k, x, y, painted] of spots) {
+    const p = pictures(orig[n], data.pictures[n])[k], d = recolour(p.img, p.kind, { ...DEFAULTS, paint: '#8a0f12' }), i = p.img.channels * (y * p.img.width + x);
+    const red = d[i] - Math.max(d[i + 1], d[i + 2]);
+    check(`picture ${n} ${k} at ${x},${y} ${painted ? 'painted' : 'not painted'}`, painted ? red > 25 : red <= 8, `${d[i]},${d[i + 1]},${d[i + 2]}`);
+  }
+  for (const paint of ['#ffffff', '#a9adb2', '#ffcc00', '#8a0f12']) {        // wheel arches of the main menu car: dark in Audi's picture, dark in every paint
+    const p = pictures(orig.MAINWIZARD_AU492, data.pictures.MAINWIZARD_AU492)[0], d = recolour(p.img, p.kind, { ...DEFAULTS, paint, lowerCm: 0 });
+    let worst = 0, n = 0;
+    for (const [x0, y0, x1, y1] of [[12, 68, 40, 90], [150, 100, 185, 118]]) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = 4 * (y * p.img.width + x);
+      if (p.img.data[i + 3] > 200 && Math.max(...p.img.data.subarray(i, i + 3)) < 13) { n++; worst = Math.max(worst, d[i], d[i + 1], d[i + 2]); }
+    }
+    check('wheel arches stay dark in ' + paint, n > 50 && worst < 40, `${n} pixels, brightest ${worst}`);
+  }
+  for (const paint of ['#ffffff', '#ffcc00', '#1f4f9a', '#8a0f12', '#1f3a2c', '#ff00ff']) {
+    let bad = '';
+    for (const n of Object.keys(data.pictures)) { try { buildPictures(orig[n], data.pictures[n], { ...DEFAULTS, paint }); } catch (e) { bad += e.message + ' '; } }
+    check('pictures fit in ' + paint, !bad, bad);
+  }
+}
 // a coloured paint: colour texture in the same place, lamps and rims stay grey
 {
   const log = [], blue = buildAll(orig, data, { ...DEFAULTS, paint: '#1f4f9a' }, (l) => log.push(l)).CARMENU_AU492;
@@ -84,7 +110,7 @@ for (const n of NAMES) {
   for (const name of ['Cubemap/minus_z.png', 'Cubemap/plus_y.png']) {
     const im = car.image(name), at = (gloss) => cubeFace(im.img, name, { ...DEFAULTS, paint: '#1f4f9a', gloss });
     check(name + ' stock at default gloss', at(0.55).every((v, i) => v === im.img.data[i]));
-    for (const g of [0.2, 0.3, 0.4, 0.5, 0.54]) {
+    for (const g of [0.2, 0.3, 0.4, 0.5, 0.54, 0.6, 0.7, 0.8, 0.9]) {
       const d = at(g), ok = [1, 2, 3, 4, 6, 8, 11, 16].some((s) => encodePngExact({ ...im.img, data: d.map((v, i) => (v !== im.img.data[i] ? Math.floor(v / s) * s : v)) }, im.png, im.length));
       check(`${name} fits at gloss ${g}`, ok);
     }
