@@ -4,6 +4,7 @@
 import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
 import { colourHeader, decodePng, encodePngExact, pngLength } from './png.js';
 import { inScene } from './render.js';
+import { menuWheels } from './menuwheels.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
 import { DONOR, OWN, ownWheels, swapWheels } from './wheels.js';
 
@@ -366,6 +367,11 @@ const REAR_WHEEL = [[46, 360], [60, 325], [90, 304], [120, 310], [150, 345], [17
   [228, 468], [230, 520], [180, 545], [110, 550], [40, 530], [20, 440]];
 const FRONT_WHEEL = [[605, 490], [640, 445], [690, 432], [730, 455], [760, 510], [780, 580], [795, 620], [806, 645],
   [790, 692], [700, 692], [620, 692], [585, 620], [594, 540]];
+// the wheel arches' openings up to the fender's edge: what is dark in there lies behind the wheel
+const ARCHES = [[[47, 349], [52, 320], [62, 298], [77, 286], [95, 283], [117, 291], [135, 309], [150, 334], [161, 364], [172, 392],
+  [181, 426], [190, 454], [120, 470], [60, 420]],
+[[589, 528], [591, 492], [600, 448], [618, 426], [644, 415], [668, 417], [694, 430], [716, 455], [738, 488], [756, 524], [767, 560],
+  [774, 596], [782, 616], [700, 640], [610, 600]]];
 const HEADLIGHTS = [[[805, 410], [1015, 424], [985, 472], [835, 470]], [[1245, 385], [1324, 350], [1324, 420], [1270, 425]]];
 const RINGS = [[1112, 419], [1250, 411], [1250, 452], [1114, 468]];
 const ARA_CAR = [[285, -5], [735, -5], [722, 60], [706, 100], [660, 122], [530, 130], [490, 130], [365, 120], [318, 95], [300, 50]];
@@ -460,8 +466,15 @@ function rimPixel(rgb, i, rims) {
   return [rgb[3 * i] * f, rgb[3 * i + 1] * f, rgb[3 * i + 2] * f * 1.02];
 }
 
-/** recoloured pixels (Uint8Array, same channels as the picture: RGB or RGBA) of one decoded picture */
-export function recolour(img, kind, opts) {
+/** the project's own wheels for the main menu picture (see menuwheels.js), null for Audi's; base: from baseCar */
+export function wheelsForMenu(base, entries, opts) {
+  if (!OWN[opts.wheels]) return null;
+  return menuWheels(new CarFile(base.bytes, entries).mesh('AU492_Tires'), base.atlas.data, MAT.RIM, 331, 173);
+}
+
+/** recoloured pixels (Uint8Array, same channels as the picture: RGB or RGBA) of one decoded picture;
+ *  own: wheelsForMenu, for the main menu picture */
+export function recolour(img, kind, opts, own = null) {
   const { width: w, height: h, data, channels: ch } = img;
   if (ch !== 3 && ch !== 4) throw new Error('pictures are RGB or RGBA');
   const n = w * h;
@@ -487,8 +500,9 @@ export function recolour(img, kind, opts) {
   } else {
     const rings = polyMask(w, h, [RINGS]);
     const heads = polyMask(w, h, HEADLIGHTS);
-    const wheels = polyMask(w, h, [REAR_WHEEL, FRONT_WHEEL]);
-    const src = Float32Array.from(rgb);
+    const wheels = polyMask(w, h, [REAR_WHEEL, FRONT_WHEEL]), arches = polyMask(w, h, ARCHES);
+    const src = Float32Array.from(rgb), rims = Float32Array.from(rgb);
+    if (own) for (let i = 0; i < 3 * n; i++) { const m = own.mask[Math.floor(i / 3)]; rims[i] = rims[i] * (1 - m) + own.value[Math.floor(i / 3)] * m; }
     if (opts.blackOptic) {                                   // black rings: darker, highlights stay
       for (let i = 0; i < n; i++) {
         for (let c = 0; c < 3; c++) src[3 * i + c] = rgb[3 * i + c] * (1 - rings[i]) + Math.pow(rgb[3 * i + c], 1.6) * 0.6 * rings[i];
@@ -496,7 +510,7 @@ export function recolour(img, kind, opts) {
     }
     const p = paintPixels(src, w, h, kind, opts);
     const L = Math.round(Math.max(0, Math.min(11, opts.lowerCm)));
-    const body = new Float32Array(n * 3), ba = new Float32Array(n);
+    const body = new Float32Array(n * 3), ba = new Float32Array(n), well = new Float32Array(n);     // well: in the arch, behind the wheel
     for (let i = 0; i < n; i++) {
       const y = Math.floor(i / w);
       const j = i - L * w;                                    // body moved down by L rows, over the wheels
@@ -504,13 +518,15 @@ export function recolour(img, kind, opts) {
         const keepJ = Math.max(heads[j], rings[j] * 0.8);
         for (let c = 0; c < 3; c++) body[3 * i + c] = p[3 * j + c] * (1 - keepJ) + src[3 * j + c] * keepJ;
         ba[i] = alpha[j] * (1 - wheels[j]);
+        well[i] = arches[j];
       }
     }
     for (let i = 0; i < n; i++) {
       const wa = alpha[i] * wheels[i];
-      const oa = ba[i] + wa * (1 - ba[i]);
-      const wr = rimPixel(rgb, i, opts.rims);
-      for (let c = 0; c < 3; c++) res[4 * i + c] = (body[3 * i + c] * ba[i] + wr[c] * wa * (1 - ba[i])) / Math.max(oa, 1e-4);
+      const front = ba[i] * (1 - well[i] * wa);                // the wheel covers the arch's inside, the fender covers the wheel
+      const oa = front + wa * (1 - front);
+      const wr = rimPixel(rims, i, opts.rims);
+      for (let c = 0; c < 3; c++) res[4 * i + c] = (body[3 * i + c] * front + wr[c] * wa * (1 - front)) / Math.max(oa, 1e-4);
       res[4 * i + 3] = oa;
     }
   }
@@ -541,10 +557,10 @@ export function pictures(file, list) {
   });
 }
 
-export function buildPictures(orig, list, opts, log = () => {}) {
+export function buildPictures(orig, list, opts, log = () => {}, own = null) {
   const out = Uint8Array.from(orig);
   for (const p of pictures(orig, list)) {
-    const data = recolour(p.img, p.kind, opts);
+    const data = recolour(p.img, p.kind, opts, own);
     const { png, step } = fit({ ...p.img, data }, p.img.data, p.png, p.length, 'picture ' + p.off.toString(16));
     out.set(png, p.off);
     log(`picture ${p.off.toString(16)} ${p.img.width}x${p.img.height}: ${p.length} bytes${step > 1 ? ', step ' + step : ''}`);
@@ -555,11 +571,12 @@ export function buildPictures(orig, list, opts, log = () => {}) {
 /** all five files; originals: {NAME: Uint8Array}, data: data/au492.json */
 export function buildAll(originals, data, opts, log = () => {}) {
   const out = {};
+  const own = OWN[opts.wheels] ? wheelsForMenu(baseCar(originals.CARMENU_AU492, data.carmenu, opts, null, data.wheels), data.carmenu, opts) : null;
   for (const name of NAMES) {
     log(name);
     out[name] = name === 'CARMENU_AU492'
       ? buildCarmenu(originals[name], data.carmenu, opts, log, { bytes: originals[DONOR.name], entries: data.donor.entries }, data.pages, data.wheels)
-      : buildPictures(originals[name], data.pictures[name], opts, log);
+      : buildPictures(originals[name], data.pictures[name], opts, log, own);
   }
   return out;
 }

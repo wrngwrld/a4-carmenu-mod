@@ -149,12 +149,12 @@ needed in between.
 ## Limits
 
 - **Rim designs:** Audi's A4 rim or the A5's (tyre and rim taken from the A5 Sportback's file of the same
-  firmware). The A5 design is in the 3D model only: the main menu picture keeps the A4 rim. The Q models'
+  firmware). The main menu picture shows the A5 rim in every case: Audi made it that way. The Q models'
   rims do not fit the wheel mesh.
 - **20 inch designs:** a five Y-spoke wheel (polished on black) and a five-spoke rotor (matt grey, polished ends),
   modelled for this project. They need no extra file. The rim is about 6 % larger and the tyre's side wall flatter;
-  the tyre's outside and the car's height stay. In the 3D model only, like the A5 design, and **not tried in a car
-  yet**.
+  the tyre's outside and the car's height stay. They are in the 3D model and in the main menu picture.
+  **Not tried in a car yet.**
 - The pictures (main menu, compass, parking aid, trailer assist) have their light baked in: the gloss does not change
   them. The paint only goes on the painted panels (`NOT_PAINT` in `web/js/build.js`).
 - Every paint is made the same way: it is in the body texture, so that the headlights and reflections, which share
@@ -278,6 +278,10 @@ The 20 inch wheels come from `tools/make_wheels.py`, which models them from meas
 texture (no Audi data) into `web/data/wheels.json`: 1130 and 870 triangles per wheel. The rim's texture in the body
 texture is a plain front view of the wheel, so any design can be painted there. `ownWheels` puts mesh and texture in
 place, moves the tyre's inner rings outwards and keeps the hub cap's texels from the car's own file.
+
+**Wheels in the main menu picture (`web/js/menuwheels.js`).** The picture is a render of the same 3D model. Its camera
+was found by fitting the model's outline and rims to it, so the 20 inch wheels are drawn into it at their exact place;
+Audi's tyres and shadows around them stay.
 
 **The car menu's pages (`tools/car_pages.py`).** Every page has an animation clip in `/Animation Clips` that
 refers to one-key entries in `/Animation Data`: position and rotation (Z·Y·X) of `CarmenueObjects`, position and

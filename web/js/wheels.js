@@ -2,7 +2,7 @@
 // the A4 Avant's, in the 3D model. Everything stays in place: the A5 wheel has fewer vertices and triangles
 // than the A4 one, so the rest is filled with copies of its last vertex and empty triangles. In the body texture
 // the A5 wheel only uses the A4 wheel's own area and texels nothing else uses, so its texture coordinates stay
-// as they are and its texels are copied over. The main menu picture keeps Audi's A4 rim (it is a picture).
+// as they are and its texels are copied over. The main menu picture shows the A5 rim already.
 // Or one of the own 20 inch wheels (data/wheels.json, made by tools/make_wheels.py): see ownWheels below.
 import { CarFile, HALF, MAT } from './kzb.js';
 import { decodePng } from './png.js';

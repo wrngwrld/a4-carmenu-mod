@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { buildAll, DEFAULTS, doorPng, DOORS, NAMES, pageFor, pictures } from '../web/js/build.js';
+import { buildAll, DEFAULTS, doorPng, DOORS, NAMES, pageFor, pictures, recolour, wheelsForMenu } from '../web/js/build.js';
 import { CarFile } from '../web/js/kzb.js';
 import { decodePng } from '../web/js/png.js';
 import { DONOR, halfRoundTrip, OWN, ownWheels, swapWheels } from '../web/js/wheels.js';
@@ -263,11 +263,23 @@ for (const key of Object.keys(OWN)) {
   let outside = 0, inside = 0;
   for (let y = 0; y < 2048; y++) for (let x = 0; x < 2048; x++) if (own.atlas.data[y * 2048 + x] !== t4[y * 2048 + x]) { if (Math.hypot(x - 339.8, y - 1446.7) < 262) inside++; else outside++; }
   check(`${key} texture: only the rim`, outside === 0 && inside > 50000, `${inside} ${outside}`);
+  // main menu picture: only the two wheels change
+  const pic = pictures(orig.MAINWIZARD_AU492, data.pictures.MAINWIZARD_AU492)[0];
+  const lookM = { ...DEFAULTS, wheels: key, rims: 'stock', lowerCm: 0 }, menu = wheelsForMenu(own, data.carmenu, lookM);
+  const before = recolour(pic.img, pic.kind, lookM), after = recolour(pic.img, pic.kind, lookM, menu);
+  let inW = 0, outW = 0;
+  for (let i = 0; i < 331 * 173; i++) {
+    if ([0, 1, 2, 3].every((c) => before[4 * i + c] === after[4 * i + c])) continue;
+    const x = i % 331, y = Math.floor(i / 331);
+    if ((x > 148 && x < 186 && y > 112 && y < 171) || (x > 9 && x < 40 && y > 78 && y < 130)) inW++; else outW++;
+  }
+  check(`${key} main menu: only the wheels change`, inW > 1200 && outW === 0, `${inW} ${outW}`);
   for (const rims of ['stock', 'gunmetal', 'black']) {
     const b = buildAll(orig, data, { ...DEFAULTS, wheels: key, rims, paint: rims === 'black' ? '#e9e9e6' : '#000000' });
     const car = new CarFile(b.CARMENU_AU492, data.carmenu);
     check(`${key} build ${rims}`, b.CARMENU_AU492.length === orig.CARMENU_AU492.length && car.image('Car_Tex/AU492_Atlas_BW.png').img.width === 2048
-      && car.mesh('AU492_Tires').positions.every((v, i) => v === m.positions[i]));
+      && car.mesh('AU492_Tires').positions.every((v, i) => v === m.positions[i])
+      && b.MAINWIZARD_AU492.length === orig.MAINWIZARD_AU492.length && b.MAINWIZARD_AU492.some((v, i) => v !== orig.MAINWIZARD_AU492[i]));
   }
 }
 

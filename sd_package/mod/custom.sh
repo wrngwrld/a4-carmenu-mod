@@ -46,7 +46,7 @@ info() {
         CARMENU_AU492) OSHA=9f218ed70c5608857b677989610db9e411e436a54948cbcba6bf65e8e34be91f
             MSHA=90500439d2fc5b489db339946f24b8fb5f83650d50989d005152bd967c3fcf39 ;;
         MAINWIZARD_AU492) OSHA=68d312736968af37d683f37d8df040ec48a9ad389e3752c6422eb9f6b2d999af
-            MSHA=ae11526a0ba74a6e5882baa630cb99ec1060d5ee8b14a0c5b56ec9c0bf5b2e30 ;;
+            MSHA=ae936fe8da56e3791e894ea240c59786fab2114fdd28e3ad1e5de62a0021cc7a ;;
     esac
     # earlier builds of this repo, so a car that has one can be updated or restored
     # (one line each: the hashes are matched between spaces)
@@ -55,7 +55,7 @@ info() {
         OPS_AU492) OLD="54b6fea52561003c8f87a612b8c7dbe72f33deed3a84282d994a9e3e73c84d50" ;;
         ARA_AU492) OLD="cebf24bb4cc59cd4cbed6b852f3ab0fff17b6b3c7b3592156781f5babb727e00" ;;
         CARMENU_AU492) OLD="ab6d42409b687bc43a9a1efb7f161daae9292d58b5b348d5c267c1a46cbaa28c cb7f58f4424852dc3203b868cc034016b17f9e047c9584bcc716138f42cd5e77 b554858111d6d059d00ff4e26013ee1e1c741a635f0b89532e07d5b7b376414f 09829bee2968025da0c4c90bb591a5020a68e6f5b9a077dac6347aef04fc9860 b07cc769f9dc8f97bb73e0b406e18eef9fd6c60706d6eda50bbb80a14041aee6 01581b22d5224d675ccca9943f49fcd1a73caf8cfaf324c8efbba68088e524ac" ;;
-        MAINWIZARD_AU492) OLD="004c72b7621c7e7ddadad657e8ea4eea010e81bf531f2db20d9afae063457a03" ;;
+        MAINWIZARD_AU492) OLD="ae11526a0ba74a6e5882baa630cb99ec1060d5ee8b14a0c5b56ec9c0bf5b2e30 004c72b7621c7e7ddadad657e8ea4eea010e81bf531f2db20d9afae063457a03" ;;
     esac
     # and whatever this card installed before (e.g. other colours made with the customizer)
     if [ -f "$INSTALLED" ]; then

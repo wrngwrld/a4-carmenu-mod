@@ -18,12 +18,17 @@ import zlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-LOWER_PX = 9                     # main menu picture: wheel arches right at the rims (11 cuts into them)
+LOWER_PX = 9                     # main menu picture
 # main menu picture, coordinates at 4x
 REAR_WHEEL = [(46, 360), (60, 325), (90, 304), (120, 310), (150, 345), (170, 390), (185, 430), (205, 455),
               (228, 468), (230, 520), (180, 545), (110, 550), (40, 530), (20, 440)]
 FRONT_WHEEL = [(605, 490), (640, 445), (690, 432), (730, 455), (760, 510), (780, 580), (795, 620), (806, 645),
                (790, 692), (700, 692), (620, 692), (585, 620), (594, 540)]
+# the wheel arches' openings up to the fender's edge: what is dark in there lies behind the wheel
+ARCHES = [[(47, 349), (52, 320), (62, 298), (77, 286), (95, 283), (117, 291), (135, 309), (150, 334), (161, 364),
+           (172, 392), (181, 426), (190, 454), (120, 470), (60, 420)],
+          [(589, 528), (591, 492), (600, 448), (618, 426), (644, 415), (668, 417), (694, 430), (716, 455), (738, 488),
+           (756, 524), (767, 560), (774, 596), (782, 616), (700, 640), (610, 600)]]
 HEADLIGHTS = [[(805, 410), (1015, 424), (985, 472), (835, 470)], [(1245, 385), (1324, 350), (1324, 420), (1270, 425)]]
 RINGS = [(1112, 419), (1250, 411), (1250, 452), (1114, 468)]
 
@@ -82,8 +87,10 @@ def recolour(im, kind):
     wheels = poly(size, [REAR_WHEEL, FRONT_WHEEL])
     body = black(rgb, kind) * (1 - keep) + rgb * keep
     ba = alpha * (1 - wheels)                                 # body without wheels, moved down over the wheels
-    body, ba = (np.concatenate([np.zeros_like(x[:LOWER_PX]), x[:-LOWER_PX]]) for x in (body, ba))
+    well = poly(size, ARCHES)
+    body, ba, well = (np.concatenate([np.zeros_like(x[:LOWER_PX]), x[:-LOWER_PX]]) for x in (body, ba, well))
     wa = alpha * wheels
+    ba = ba * (1 - well * wa)                                 # the wheel covers the arch's inside, the fender the wheel
     oa = ba + wa * (1 - ba)
     out = (body * ba + rgb * wa * (1 - ba)) / np.maximum(oa, 1e-4)
     return np.concatenate([out, oa], -1)

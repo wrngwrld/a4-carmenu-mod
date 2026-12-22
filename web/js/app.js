@@ -1,5 +1,5 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { atlas, baseCar, CUBE_FACES, cubeFace, DEFAULTS, doorPicture, DOORS, lowerUnits, materials, NAMES, pageFor, pictures, recolour } from './build.js';
+import { atlas, baseCar, CUBE_FACES, cubeFace, DEFAULTS, doorPicture, DOORS, lowerUnits, materials, NAMES, pageFor, pictures, recolour, wheelsForMenu } from './build.js';
 import { CarFile } from './kzb.js';
 import { customScript, makeZip, sha256 } from './pack.js';
 import { Preview } from './render.js';
@@ -97,6 +97,7 @@ function baseFor(o) {
   if (baseKey !== wheels) {
     const b = baseCar(originals.CARMENU_AU492, data.carmenu, { wheels }, { bytes: originals[DONOR.name], entries: data.donor.entries }, data.wheels);
     base = { car: b.atlas ? new CarFile(b.bytes, data.carmenu) : car, atlas: b.atlas || car.image('Car_Tex/AU492_Atlas_BW.png').img };
+    base.menu = wheelsForMenu(b, data.carmenu, { wheels });
     baseKey = wheels;
   }
   return base;
@@ -148,7 +149,7 @@ function setView(v) {
 function drawPictures(o) {
   for (const p of picCache) {
     const { img, kind, canvas } = p;
-    const px = o ? recolour(img, kind, o) : img.data;
+    const px = o ? recolour(img, kind, o, baseFor(o).menu) : img.data;
     const rgba = new Uint8ClampedArray(img.width * img.height * 4);
     for (let i = 0; i < img.width * img.height; i++) {
       for (let c = 0; c < 3; c++) rgba[4 * i + c] = px[img.channels * i + c];
@@ -240,9 +241,9 @@ function syncControls() {
   markSeg('wheels', opts.wheels);
   $('wheels').querySelector('[data-v=a5]').disabled = !haveDonor;
   $('wheelsHint').textContent = OWN[opts.wheels]
-    ? "New, not tried in a car yet. Modelled for this project: larger rim, flatter tyre, in the 3D model. The main menu picture keeps Audi's A4 rim."
+    ? "New, not tried in a car yet. Modelled for this project: larger rim, flatter tyre, in the 3D model and the main menu picture."
     : haveDonor
-    ? (opts.wheels === 'a5' ? "The A5's tyre and rim on your car, in the 3D model. The main menu picture keeps Audi's A4 rim." : "Audi's design for this car.")
+    ? (opts.wheels === 'a5' ? "The A5's tyre and rim on your car, in the 3D model. Audi's main menu picture shows this rim anyway." : "Audi's design for this car, in the 3D model. Audi's main menu picture shows the A5's rim.")
     : `The A5 design needs ${DONOR.name}.kzb: backup mode copies it to a4carmenu_backup/ (backups from before ${DONOR.label} wheels existed don't have it; run backup again).`;
   $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `${opts.lowerCm} cm` : 'stock height';
   $('windowTint').value = opts.windowTint; $('tintOut').textContent = opts.windowTint <= 0.6 ? 'stock' : Math.round(opts.windowTint * 100) + ' %';
