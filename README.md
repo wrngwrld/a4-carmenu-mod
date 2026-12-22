@@ -2,9 +2,9 @@
 
 Changes how the car looks on the MMI screens: paint colour, black optic trim, rim finish, ride height,
 window tint. Audi's car model in the MMI is a silver, standard-height A4 Avant. With this, it can look like
-yours, for example gloss black, black optic, gunmetal rims and lowered:
+yours, for example gloss black, black optic, the A5's rims and lowered:
 
-![In the car: main menu and drive select](screens.jpg)
+![Screenshots from the car: main menu and drive select](screens.jpg)
 
 It changes five files of the MMI's user interface: the 3D model (car menu, Audi drive select) and the pictures
 of the car on four other screens. Nothing else is changed: no coding, no adaptations, no other software.
@@ -161,8 +161,8 @@ needed in between.
   can need slightly coarser colour steps in the small parking aid and trailer assist pictures; the build
   log says when.
 - The preview is the MMI's own model, materials, reflection images, lights and positions, drawn in the browser.
-  Drive select and eight of the car menu's pages were compared with photos of the real screen: places and light
-  lines match. The real screen shows more contrast. The pages are the left-hand drive ones.
+  Drive select and 23 of the car menu's pages were compared with screenshots of the MMI: the car, the pictures and
+  the light on the paint match, nearly pixel for pixel. The pages are the left-hand drive ones.
 - Drive select's floor is calculated: on the MMI it is a picture of the menus that is not in the car's files. The tracks,
   raised tiles and shadow are Audi's own. The menu itself is not shown.
 - Many pictures the car menu lays over the car (headlight glow, seats, garage door with a hole in the car's shape ...)
@@ -198,6 +198,7 @@ modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5
 | `files/` | `SHA256SUMS` (the original and the ready-made files), `dir_AU492.json` (file directory of the car menu file, input for the build); after setup also the `.kzb` files |
 | `make_files.sh` | builds all `.kzb` files from the firmware archive and checks them |
 | `tools/` | `qnx6_extract.py` (reads the firmware image), `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `render_car.py` and `render_screens.py` (preview image), `make_web_data.py` (`web/data/au492.json`) |
+| `screenshot_card/` | a second M.I.B. script that takes screenshots of the MMI while you go through the menus (its own README) |
 | `tests/` | host tests of the script, the rescue card and the customizer |
 
 `.kzb` files are never committed (`.gitignore`).
@@ -303,6 +304,7 @@ python3 tools/render_screens.py OBJ_DIR out.png
 tests/test_custom_sh.sh /bin/ksh     # the M.I.B. script against a fake card and MMI (also /bin/dash)
 tests/test_rescue_block.sh           # the rescue card block against a fake /net/mmx
 node tests/test_web_build.mjs        # customizer build (defaults) against the Python build
+tests/test_screens.sh /bin/ksh       # the screenshot script with a stand-in for the MMI's tool
 tests/test_web_package.sh /bin/ksh   # a customizer package (red, black rims, 6 cm) with the real script
 tests/test_release.sh dash ksh       # no Audi files needed: syntax, release zips, backup on unknown files
 ```
