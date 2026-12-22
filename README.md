@@ -183,11 +183,11 @@ needed in between.
 
 The repository also has a fixed look, made by the Python scripts in `tools/`: gloss black, black optic,
 Audi's silver rims, about 9 cm lower, darker windows. The customizer's
-defaults give the same look, except that its main menu picture shows the A4's rims.
+defaults give the same look, but with the 20 inch rotor wheels.
 
 | | |
 |---|---|
-| ![Stock against a black look](preview.png) | Stock (left) and black with 75 % gloss, black optic and 9 cm lower (right): the main menu picture and Audi drive select, both from the customizer's preview. |
+| ![Stock against a black look](preview.png) | Stock (left) and black with 75 % gloss, black optic, 20 inch rotor wheels and 9 cm lower (right): the main menu picture and Audi drive select, both from the customizer's preview. |
 
 To install it without the customizer you need the firmware archive (see *For developers*): it builds the
 modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5 with `sd_package/mod/`.

@@ -20,11 +20,12 @@ let pass = 0, fail = 0;
 const check = (what, ok, info = '') => { if (ok) pass++; else { fail++; console.log('FAIL:', what, info); } };
 
 const t0 = Date.now();
-const built = buildAll(orig, data, DEFAULTS);
+const READY = { ...DEFAULTS, wheels: 'a4' };              // the Python build has no 20 inch wheels
+const built = buildAll(orig, data, READY);
 console.log(`built in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 // the ready-made look keeps Audi's rim design in the main menu picture (the A5's), the customizer draws the A4's
 const plain = buildPictures(orig.MAINWIZARD_AU492, data.pictures.MAINWIZARD_AU492, DEFAULTS);
-check('main menu: A4 rims drawn', buildAll(orig, data, DEFAULTS).MAINWIZARD_AU492.some((v, i) => v !== plain[i]));
+check('main menu: A4 rims drawn', buildAll(orig, data, READY).MAINWIZARD_AU492.some((v, i) => v !== plain[i]));
 built.MAINWIZARD_AU492 = plain;
 
 for (const n of NAMES) {

@@ -1,5 +1,5 @@
 // The modification itself, as functions of the options. Port of tools/build_au492_mod.py (3D model) and
-// tools/build_images_mod.py (pictures); with DEFAULTS it gives the ready-made look.
+// tools/build_images_mod.py (pictures); with DEFAULTS and the A4's wheels it gives the ready-made look.
 // Everything is an in-place edit: file sizes and directories stay the same.
 import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
 import { colourHeader, decodePng, encodePngExact, pngLength } from './png.js';
@@ -14,7 +14,7 @@ export const DEFAULTS = {
   paint: '#000000',        // body colour
   gloss: 0.75,             // the paint's reflections (3D): strength, and below 0.55 softness
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
-  wheels: 'a4',            // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493) | 'yspoke' | 'rotor', see wheels.js
+  wheels: 'rotor',           // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493) | 'yspoke' | 'rotor', see wheels.js
   lowerCm: 9,              // 0..11
   windowTint: 0.82,        // glass opacity, stock 0.6
 };
