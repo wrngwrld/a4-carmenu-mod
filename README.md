@@ -163,6 +163,8 @@ needed in between.
 - The preview is the MMI's own model, materials, reflection images, lights and positions, drawn in the browser.
   Drive select and eight of the car menu's pages were compared with photos of the real screen: places and light
   lines match. The real screen shows more contrast. The pages are the left-hand drive ones.
+- Drive select's floor is calculated: on the MMI it is a picture of the menus that is not in the car's files. The tracks,
+  raised tiles and shadow are Audi's own. The menu itself is not shown.
 - Many pictures the car menu lays over the car (headlight glow, seats, garage door with a hole in the car's shape ...)
   are drawn for the stock ride height. Packages from the customizer raise the car on those pages by as much as it
   is lowered, together with the floor, so that it fits; the body still sits lower over the wheels. With the
@@ -181,7 +183,7 @@ defaults give the same look, except that its main menu wheels follow the rim cho
 
 | | |
 |---|---|
-| ![Stock against the ready-made look](preview.png) | Stock (left) and the ready-made look (right): the main menu picture, and the 3D model drawn from the files with the drive select and car menu camera and lights. |
+| ![Stock against a black look](preview.png) | Stock (left) and black with 75 % gloss, black optic, gunmetal rims and 9 cm lower (right): the main menu picture and Audi drive select, both from the customizer's preview. |
 
 To install it without the customizer you need the firmware archive (see *For developers*): it builds the
 modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5 with `sd_package/mod/`.
@@ -286,8 +288,11 @@ zip with `sd_package/mod/custom.sh` and the new checksums (the ready-made files 
 
 ### Preview image
 
+`preview.png` is made of screenshots of the customizer: *Hold for stock* and the default look with 75 % gloss. An older way to draw the
+ready-made files without a browser:
+
 ```sh
-python3 tools/render_screens.py OBJ_DIR preview.png
+python3 tools/render_screens.py OBJ_DIR out.png
 ```
 
 `OBJ_DIR`: the meshes as OBJ, made with `kzb_extract.py` from Toprr's repository on `CARMENU_AU492.kzb`.

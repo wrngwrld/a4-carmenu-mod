@@ -133,9 +133,13 @@ function showPage(o) {
     return { x, y, turn, img: o && DOORS[name] ? { ...img, data: doorPicture(img, name, o) } : img };
   }));
 }
+function showDrive() {
+  preview.setDrive?.(data.drive[$('mode').value].map(([name, x, y, kind]) => ({ img: overlayCache[name] ||= car.image(name).img, x, y, kind })));
+}
 function setView(v) {
   markSeg('views', v);
   $('page').hidden = v !== 'carMenu';
+  $('mode').hidden = v !== 'driveSelect';
   $('caption').textContent = v === 'carMenu'
     ? "The car menu's pages as the MMI builds them; its list of settings is on the left. Drag to turn the car."
     : "The MMI's own 3D model, materials and lights. Drag to turn the car.";
@@ -190,6 +194,7 @@ function start() {
   const pic = (name) => car.image(name).img;
   preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('AU492_Reflection'),
     images: { grid: pic('Gridtexture/grid_new.png'), horizon: pic('Gridtexture/horizon_new.png'), shade: pic('Overlays_AU491/WeicheMaske2.png'), shadow: sh, pole: pic('Overlays_AU491/Saule_rechts.png') } });
+  showDrive();
   preview.enableOrbit?.(setView);
 
   $('pics').innerHTML = '';
@@ -259,6 +264,7 @@ function controls() {
   $('wheels').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.wheels = e.target.dataset.v; update(); } };
   $('views').onclick = (e) => { if (e.target.dataset.v) { setView(e.target.dataset.v); preview.setView(e.target.dataset.v); } };
   for (const p of data.pages) $('page').append(new Option(p.label, p.id));
+  $('mode').onchange = showDrive;
   $('page').onchange = (e) => { pageId = e.target.value; showPage(opts); };
   $('reset').onclick = () => { opts = { ...DEFAULTS }; update(); };
   const cmp = $('compare');

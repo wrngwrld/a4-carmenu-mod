@@ -44,6 +44,9 @@
           <div class="tabs" id="views" role="tablist">
             <button data-v="driveSelect">Drive select</button><button data-v="carMenu">Car menu</button><button data-v="orbit">Free view</button>
           </div>
+          <select id="mode" class="page-pick" aria-label="Drive select mode" hidden>
+            <option value="comfort">Comfort</option><option value="efficiency">Efficiency</option><option value="dynamic">Dynamic</option>
+          </select>
           <select id="page" class="page-pick" aria-label="Page of the car menu" hidden></select>
         </div>
         <button id="compare" class="hold" title="Press and hold to see Audi's original">Hold for stock</button>

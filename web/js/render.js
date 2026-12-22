@@ -71,6 +71,38 @@ const apply = (R, p, t) => [0, 1, 2].map((i) => R[3 * i] * p[0] + R[3 * i + 1] *
 /** a direction of the car (its own coordinates) on a page, in the scene's */
 export const inScene = (page, v) => apply(euler(page.rot), v, [0, 0, 0]);
 
+// Audi drive select, the MMI's screen of 1024 x 480 (in coordinates of PAGE: 67.2 further down). The car's view is 1440
+// wide with 60 degrees across; its height was found with Audi's shadow picture and a photo. The mode's pictures lie in
+// a group at (190, 194).
+const DRIVE = { eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 60, w: 1440, cx: 512, cy: 183, turn: 51, scale: 0.936, x: 190 - PAGE.x, y: 194 };
+
+/** The floor behind it. On the MMI this is a picture of the menus, not part of the car's files: here it is calculated,
+ *  tiles in the same perspective and a light above their middle. */
+function driveFloor() {
+  const w = 1024, h = 548, data = new Uint8Array(w * h);
+  const V = [[0, 6], [5, 9], [20, 21], [35, 37], [45, 47], [55, 56], [65, 63], [66, 80], [68, 66], [70, 58], [74, 54], [80, 49], [90, 43], [100, 38], [140, 40], [180, 42], [290, 43], [410, 40], [548, 39]];
+  const level = (y) => { let k = 1; while (V[k][0] < y && k < V.length - 1) k++; const [[a, p], [b, q]] = [V[k - 1], V[k]]; return p + ((q - p) * (y - a)) / (b - a); };
+  const line = (d, px) => {                         // a dark joint with a light edge; px: its width
+    const dark = Math.max(0, Math.min(1, px / 2 + 0.5 - Math.abs(d))), edge = Math.max(0, 1 - Math.abs(d - px / 2 - 0.6));
+    return (1 - 0.92 * dark) * (1 + 0.32 * edge * Math.min(1, px));
+  };
+  for (let y = 0; y < h; y++) {
+    const c = level(y), t = Math.max(0, Math.min(1, (y - 60) / 25)), depth = y + 15.7, col = 0.2154 * depth;
+    let row = 1;
+    if (y > 70) {
+      const n = Math.round((1000 / depth - 2.311) / 0.2823), at = 1000 / (2.311 + 0.2823 * n) - 15.7, step = 0.2823e-3 * depth * depth;
+      row = line(at - y, step * 0.03);
+    }
+    for (let x = 0; x < w; x++) {
+      const dx = x - 510, glow = 1 / (1 + (dx / 230) ** 2), light = 0.12 + 0.88 / (1 + (dx / 335) ** 2);
+      let v = c * (glow + (light - glow) * t);
+      if (y > 70) { const u = dx / col - 0.5; v *= row * line((u - Math.round(u)) * col * (dx < 0 ? -1 : 1), col * 0.022); }
+      data[y * w + x] = Math.min(255, v + 0.5);
+    }
+  }
+  return { width: w, height: h, channels: 1, data };
+}
+
 export const VIEWS = {
   driveSelect: { lights: 'driveSelect', turn: 51, scale: 0.936, eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 34, crop: [325, 195, 630, 371] },
   carMenu: { lights: 'carMenu', turn: 0, scale: 1, eye: [18.2, 3.6, 4.5], cam: mul3(mat3RotY(92), mat3RotX(-7.7)), fov: 30, crop: [560, 180, 800, 319] },
@@ -359,6 +391,13 @@ export class Preview {
       return { eye, C: lookAtRot(eye, target), proj: frustum(-t * aspect, t * aspect, -t, t, n, f), lights: 'carMenu', R: mat3RotY(0), s: 1,
         refl: { body: eye, glass: eye } };          // no screen of the MMI: real reflections, they move as you turn
     }
+    if (this.viewName === 'driveSelect' && this.drive) {
+      // right-aligned part of the screen, like the car menu's pages
+      const w = Math.min(PAGE.w, Math.max(PAGE.fw, PAGE.fh * aspect)), h = w / aspect;
+      const win = { w, h, x0: PAGE.w - w, y0: PAGE.h / 2 - h / 2 }, top = win.y0 - PAGE.y, k = (2 * Math.tan(deg(DRIVE.fov / 2)) * n) / DRIVE.w;
+      const proj = frustum((win.x0 - DRIVE.cx) * k, (win.x0 + w - DRIVE.cx) * k, (DRIVE.cy - top - h) * k, (DRIVE.cy - top) * k, n, f);
+      return { eye: DRIVE.eye, C: DRIVE.cam, proj, lights: 'driveSelect', R: mat3RotY(DRIVE.turn), s: DRIVE.scale, win, drive: true };
+    }
     if (this.viewName === 'carMenu' && this.page && this.scene) {
       const P = this.page, R = euler(P.rot);
       // right-aligned part of the screen, as high as the screen, at least as wide as the page's frame
@@ -391,9 +430,9 @@ export class Preview {
     const cam = this.camera();
     const vp = mul4(cam.proj, view(cam.C, cam.eye));
 
-    if (cam.win) this.drawFloor(cam, vp); else this.drawStudio(cam, vp);
+    if (cam.drive) this.drawDrive(cam.win, false); else if (cam.win) this.drawFloor(cam, vp); else this.drawStudio(cam, vp);
     this.drawCar(cam, vp, this.parts);
-    if (cam.win) this.drawOverlays(cam.win);
+    if (cam.drive) this.drawDrive(cam.win, true); else if (cam.win) this.drawOverlays(cam.win);
   }
 
   /** plain background with the car's shadow */
@@ -419,6 +458,22 @@ export class Preview {
     gl.uniform1i(this.sh.u.uShadow, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.disableVertexAttribArray(loc);
+  }
+
+  /** drive select's mode: [{img, x, y, kind}], kind: 'floor', 'shadow' (black, cut out) or 'top' (over the car) */
+  setDrive(pictures) {
+    if (!this.tex.drivefloor) this.picture('drivefloor', driveFloor());
+    this.drive = pictures.map(({ img, ...p }, i) => { this.picture('drive' + i, img); return { ...p, key: 'drive' + i, w: img.width, h: img.height }; });
+    this.draw();
+  }
+
+  drawDrive(win, top) {
+    const gl = this.gl;
+    if (!top) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (!top) this.sprite('drivefloor', win, -PAGE.x, 0, PAGE.w, 548);
+    for (const o of this.drive) if ((o.kind === 'top') === top) this.sprite(o.key, win, DRIVE.x + o.x, DRIVE.y + o.y, o.w, o.h, o.kind === 'shadow' ? 1 : 0);
+    gl.disable(gl.BLEND);
   }
 
   /** the car menu's scene (Scenes/B9_grid): horizon, the car mirrored in the floor, floor, shadow */

@@ -121,3 +121,26 @@ def pages(directory, buf):
         if c not in APART:                     # file offsets of pos: the customizer raises a lowered car there
             out[-1]['at'] = [where['CarmenueObjects', k] for k in ('tx', 'ty', 'tz')]
     return out
+
+
+DRIVE = '/Layers/carMenu_B9_root/driveSelect_complete_offscreen/driveSelect_shift/'
+MODES = {'comfort': ['overlays/Comfort', 'overlays/Shadow'], 'efficiency': ['overlays/Efficiency', 'overlays/Shadow'],
+         'dynamic': ['overlays/Dynamic', 'overlays/Shadow', 'overlays_x1/Dynamic_top']}
+
+
+def drive(directory, buf):
+    """Audi drive select: for each mode [picture, x, y, kind], x and y in the group of the pictures"""
+    by_path = {f['path']: f for f in directory['files']}
+    name = {i + 1: f['path'] for i, f in enumerate(directory['files'])}
+
+    def layer(n):
+        f = by_path[DRIVE + n]
+        data = buf[f['off']:f['off'] + f['size']]
+        i, j = data.find(struct.pack('<III', 40, 0x801, 2)), data.find(struct.pack('<III', 20, 0x7cf, 2))
+        x, y = struct.unpack_from('<2f', data, i + 32)
+        tex = name[struct.unpack_from('<I', data, j + 16)[0]].split('/')[-1]
+        path = 'driveSelect/%s.png' % {'dynamic': 'Dynamic'}.get(tex, tex)
+        if i < 0 or IMAGES + path not in by_path:
+            raise SystemExit(n + ': not understood')
+        return [path, round(x, 2), round(y, 2), 'shadow' if 'hadow' in n else 'top' if '_top' in n else 'floor']
+    return {m: [layer(n) for n in layers] for m, layers in MODES.items()}

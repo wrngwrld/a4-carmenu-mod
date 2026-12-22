@@ -296,6 +296,26 @@
   "/Resource Files/Images/Overlays_AU492/Stauassist_AU492.png": [
    6212738,
    55272
+  ],
+  "/Resource Files/Images/driveSelect/Comfort.png": [
+   4127110,
+   44544
+  ],
+  "/Resource Files/Images/driveSelect/Dynamic.png": [
+   4171658,
+   25721
+  ],
+  "/Resource Files/Images/driveSelect/Dynamic2_492.png": [
+   4291875,
+   13106
+  ],
+  "/Resource Files/Images/driveSelect/Efficiency.png": [
+   4079408,
+   47698
+  ],
+  "/Resource Files/Images/driveSelect/car_shadow.png": [
+   4197383,
+   51521
   ]
  },
  "pictures": {
@@ -2244,5 +2264,55 @@
     }
    ]
   }
- ]
+ ],
+ "drive": {
+  "comfort": [
+   [
+    "driveSelect/Comfort.png",
+    95.0,
+    -24.0,
+    "floor"
+   ],
+   [
+    "driveSelect/car_shadow.png",
+    133.17,
+    -36.01,
+    "shadow"
+   ]
+  ],
+  "efficiency": [
+   [
+    "driveSelect/Efficiency.png",
+    120.0,
+    25.0,
+    "floor"
+   ],
+   [
+    "driveSelect/car_shadow.png",
+    133.17,
+    -36.01,
+    "shadow"
+   ]
+  ],
+  "dynamic": [
+   [
+    "driveSelect/Dynamic.png",
+    115.0,
+    17.0,
+    "floor"
+   ],
+   [
+    "driveSelect/car_shadow.png",
+    133.17,
+    -36.01,
+    "shadow"
+   ],
+   [
+    "driveSelect/Dynamic2_492.png",
+    419.0,
+    -90.0,
+    "top"
+   ]
+  ]
+ }
 }

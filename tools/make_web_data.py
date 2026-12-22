@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_au492_mod import LOWERED_NODES, IMAGES          # noqa: E402
 from build_images_mod import PICTURES                      # noqa: E402
-from car_pages import pages                                # noqa: E402
+from car_pages import drive, pages                                # noqa: E402
 
 CAR = 'CARMENU_AU492'
 # the A5 Sportback's car menu file of the same firmware, read for its wheels (web/js/wheels.js); entries from
@@ -40,8 +40,10 @@ NEEDED = ([f'/Materials/{s}/{m}' for s, ms in SHADERS.items() for m in ms] + LOW
 def main():
     directory = json.load(open('files/dir_AU492.json'))
     files = directory['files']
-    menu = pages(directory, open('files/%s.orig.kzb' % CAR, 'rb').read())
-    overlays = sorted({IMAGES + o[k] for p in menu for o in p['overlays'] for k in ('img', 'light') if k in o})
+    kzb = open('files/%s.orig.kzb' % CAR, 'rb').read()
+    menu, modes = pages(directory, kzb), drive(directory, kzb)
+    overlays = sorted({IMAGES + o[k] for p in menu for o in p['overlays'] for k in ('img', 'light') if k in o}
+                      | {IMAGES + o[0] for m in modes.values() for o in m})
     entries = {}
     for p in NEEDED + overlays:
         f = [x for x in files if x['path'] == p]
@@ -55,7 +57,7 @@ def main():
             sums[name[:-len('.orig.kzb')]] = h
     pictures = {name[:-4]: [[off, w, h, kind] for off, w, h, kind in p] for name, p in PICTURES.items()}
     out = {'firmware': 'MHI2Q_ER_AUG22_P5092_MU1329', 'originals': sums, 'carmenu': entries, 'pictures': pictures,
-           'donor': DONOR, 'pages': menu}
+           'donor': DONOR, 'pages': menu, 'drive': modes}
     json.dump(out, open('web/data/au492.json', 'w'), indent=1)
     print('web/data/au492.json:', len(entries), 'entries')
 
