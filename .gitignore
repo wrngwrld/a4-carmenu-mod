@@ -1,5 +1,6 @@
 # Audi firmware files: never commit (rebuild with ./make_files.sh)
 *.kzb
+*.canim
 *.img
 *.7z
 .DS_Store

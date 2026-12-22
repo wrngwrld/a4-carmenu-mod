@@ -6,7 +6,9 @@
   "MAINWIZARD_AU492": "68d312736968af37d683f37d8df040ec48a9ad389e3752c6422eb9f6b2d999af",
   "MEKKA_COMPASS_AU492": "94882add6a0fd8868cd9a9ed7a74d04c7ec1863fc02d7f79b66d81f7db01efdb",
   "OPS_AU492": "a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9",
-  "CARMENU_AU493": "345aae679ff08f628111e69cb6ec9bd90a8db1f5a9dd83ecedd2b33781b056a3"
+  "CARMENU_AU493": "345aae679ff08f628111e69cb6ec9bd90a8db1f5a9dd83ecedd2b33781b056a3",
+  "A4_avant_NavigationPlus": "e32fb21b6e5090d074f6868b05003c72c3d90cd57aa1a3e0f05c2be857db3e1c",
+  "A4_avant_quattro_NavigationPlus": "4f94bf4561dba8cdbb5105ddf4a1b0818dfcea75a7540804df870a9be44b407a"
  },
  "carmenu": {
   "/Materials/car_cubeMapShader/B9_Alu": [

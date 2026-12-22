@@ -17,6 +17,7 @@ export const DEFAULTS = {
   wheels: 'rotor',           // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493) | 'yspoke' | 'rotor', see wheels.js
   lowerCm: 9,              // 0..11
   windowTint: 0.82,        // glass opacity, stock 0.6
+  boot: 'off',             // boot animation: 'off' (left as it is) | 'a4' | 'quattro' (the lettering), see boot.js
 };
 
 // ------------------------------------------------------------------ colour helpers

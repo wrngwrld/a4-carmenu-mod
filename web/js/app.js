@@ -1,5 +1,6 @@
 // The page: load the originals, preview while choosing, build the SD card package.
 import { atlas, baseCar, CUBE_FACES, cubeFace, DEFAULTS, doorPicture, DOORS, lowerUnits, materials, NAMES, pageFor, pictures, recolour, wheelsForMenu } from './build.js';
+import { BOOT, BOOT_FILES, bootFrames, bootLook, readAnimation } from './boot.js';
 import { CarFile } from './kzb.js';
 import { customScript, makeZip, sha256 } from './pack.js';
 import { Preview } from './render.js';
@@ -37,6 +38,12 @@ function listFiles(extra = {}) {
   li.textContent = `${DONOR.name}.kzb (optional: ${DONOR.label} wheels)`;
   li.className = originals[DONOR.name] ? 'ok' : 'optional';
   $('fileList').append(li);
+  for (const n of BOOT_FILES) {
+    const li = document.createElement('li');
+    li.textContent = n + '.canim (optional: boot animation)';
+    li.className = originals[n] ? 'ok' : 'optional';
+    $('fileList').append(li);
+  }
   for (const [name, why] of Object.entries(extra)) {
     const li = document.createElement('li');
     li.className = 'bad';
@@ -55,7 +62,7 @@ async function addFiles(items) {
     saveFile(match[0], bytes).catch(() => {});
   }
   listFiles(bad);
-  if (car && originals[DONOR.name]) { syncControls(); return; }        // the A5 file added later
+  if (car) { update(); return; }        // the A5 file or the boot animations added later
   if (NAMES.every((n) => originals[n])) start();
 }
 
@@ -63,6 +70,10 @@ async function fromRepo() {
   const items = [];
   for (const n of [...NAMES, DONOR.name]) {
     const r = await fetch(`../files/${n}.orig.kzb`);
+    if (r.ok) items.push([n, new Uint8Array(await r.arrayBuffer())]);
+  }
+  for (const n of BOOT_FILES) {
+    const r = await fetch(`../files/${n}.canim`);
     if (r.ok) items.push([n, new Uint8Array(await r.arrayBuffer())]);
   }
   await addFiles(items);
@@ -163,6 +174,32 @@ function drawPictures(o) {
   }
 }
 
+// ------------------------------------------------------------------ the boot animation
+
+const haveBoot = () => BOOT_FILES.every((n) => originals[n]);
+let bootRun = 0;       // the running playback
+/** draws the boot animation; play: from the start, otherwise only its last picture */
+function showBoot(o, play = false) {
+  const on = haveBoot() && !!BOOT[opts.boot];
+  $('bootBox').hidden = !on;
+  cancelAnimationFrame(bootRun);
+  if (!on) return;
+  const anim = o ? bootLook(originals, o.boot, o) : readAnimation(originals[BOOT[opts.boot].name]);
+  const { order, duration, alpha } = bootFrames(anim), g = $('bootCanvas').getContext('2d');
+  for (const l of order) {
+    l.canvas = new OffscreenCanvas(l.img.w, l.img.h);
+    l.canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(l.img.data), l.img.w, l.img.h), 0, 0);
+  }
+  const draw = (t) => {
+    g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 480);
+    for (const l of order) { g.globalAlpha = alpha(l, t); g.drawImage(l.canvas, l.x - l.img.w / 2, l.y - l.img.h / 2); }
+  };
+  if (!play) { draw(duration); return; }
+  const t0 = performance.now();
+  const step = () => { const t = performance.now() - t0; draw(t); if (t < duration) bootRun = requestAnimationFrame(step); };
+  step();
+}
+
 let pending = 0, todo = new Set();       // what the next textures update has to redo: changes in quick succession add up
 function update(what = 'all') {
   saveOpts();
@@ -178,6 +215,8 @@ function update(what = 'all') {
     else if (textures) { showWheels(opts); preview.setLook({ atlasBW: atlasFor(opts), ...cubesFor(opts) }); }
     showPage(opts);
     drawPictures(opts);
+    if (gloss && !textures) return;       // the boot animation has no gloss
+    showBoot(opts);
   }, 120);
 }
 
@@ -245,6 +284,13 @@ function syncControls() {
     : haveDonor
     ? (opts.wheels === 'a5' ? "The A5's tyre and rim on your car, in the 3D model. Audi's main menu picture shows this rim too." : "Audi's design for this car, now in the main menu picture too (Audi shows the A5's rim there).")
     : `The A5 design needs ${DONOR.name}.kzb: backup mode copies it to a4carmenu_backup/ (backups from before ${DONOR.label} wheels existed don't have it; run backup again).`;
+  if (car && !haveBoot()) opts.boot = 'off';
+  markSeg('boot', opts.boot);
+  for (const b of $('boot').querySelectorAll('button')) b.disabled = b.dataset.v !== 'off' && !haveBoot();
+  $('bootHint').textContent = !haveBoot()
+    ? `Needs ${BOOT_FILES.join('.canim and ')}.canim: backup mode copies them to a4carmenu_backup/.`
+    : opts.boot === 'off' ? "The animation on your MMI stays as it is."
+    : "New, not tried in a car yet. The start-up animation with your paint, trim and ride height. Choose the lettering of your car.";
   $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `${opts.lowerCm} cm` : 'stock height';
   $('windowTint').value = opts.windowTint; $('tintOut').textContent = opts.windowTint <= 0.6 ? 'stock' : Math.round(opts.windowTint * 100) + ' %';
   // the sliders' bars, after their values are set
@@ -267,6 +313,8 @@ function controls() {
   }
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
   $('wheels').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.wheels = e.target.dataset.v; update(); } };
+  $('boot').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.boot = e.target.dataset.v; saveOpts(); syncControls(); showBoot(opts, true); } };
+  $('bootPlay').onclick = () => showBoot(opts, true);
   $('views').onclick = (e) => { if (e.target.dataset.v) { setView(e.target.dataset.v); preview.setView(e.target.dataset.v); } };
   for (const p of data.pages) $('page').append(new Option(p.label, p.id));
   $('mode').onchange = showDrive;
@@ -276,7 +324,7 @@ function controls() {
   const show = (stock) => {
     if (!car) return;
     clearTimeout(pending); todo.clear();          // both looks are set completely below
-    if (stock) { showWheels(null); preview.setLook(stockLook); showPage(null); drawPictures(null); } else { showWheels(opts); preview.setLook(lookFor(opts)); showPage(opts); drawPictures(opts); }
+    if (stock) { showWheels(null); preview.setLook(stockLook); showPage(null); drawPictures(null); showBoot(null); } else { showWheels(opts); preview.setLook(lookFor(opts)); showPage(opts); drawPictures(opts); showBoot(opts); }
   };
   cmp.onpointerdown = () => show(true);
   for (const ev of ['pointerup', 'pointerleave']) cmp.addEventListener(ev, () => show(false));
@@ -301,7 +349,7 @@ function controls() {
 function summary(o) {
   return [`paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
     `${OWN[o.wheels] ? OWN[o.wheels].replace('″', ' inch') : o.wheels.toUpperCase()} rims`,
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`].join(', ');
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${BOOT[o.boot].label}`] : [])].join(', ');
 }
 
 async function build() {
@@ -314,11 +362,11 @@ async function build() {
   const o = { ...opts };
   try {
     say('Building (about 10 to 20 seconds) …');
-    const built = await new Promise((ok, no) => {
+    const { built, boot } = await new Promise((ok, no) => {
       const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
       w.onmessage = (e) => {
         if (e.data.log) say('  ' + e.data.log);
-        else if (e.data.error) { w.terminate(); no(new Error(e.data.error)); } else { w.terminate(); ok(e.data.built); }
+        else if (e.data.error) { w.terminate(); no(new Error(e.data.error)); } else { w.terminate(); ok(e.data); }
       };
       w.onerror = (e) => { w.terminate(); no(new Error(e.message || 'worker failed')); };
       w.postMessage({ originals, data, opts: o });
@@ -329,10 +377,12 @@ async function build() {
       shas[n] = await sha256(built[n]);
       say(`${shas[n]}  ${n}.mod.kzb`);
     }
+    const bootSha = boot ? await sha256(boot) : '';
+    if (boot) say(`${bootSha}  boot.canim`);
     const get = async (p) => { const r = await fetch('../sd_package/mod/' + p); if (!r.ok) throw new Error('cannot read sd_package/mod/' + p); return r.text(); };
     const zip = makeZip({
-      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), shas, summary(o)),
-      sha256Py: await get('a4carmenu/sha256.py'), originals, built, optionsJson: JSON.stringify(o, null, 1),
+      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), shas, summary(o), bootSha),
+      sha256Py: await get('a4carmenu/sha256.py'), originals, built, boot, optionsJson: JSON.stringify(o, null, 1),
     });
     const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
     const a = $('download');
@@ -360,7 +410,7 @@ async function build() {
   syncControls();
   listFiles();
   fetch('../files/CARMENU_AU492.orig.kzb', { method: 'HEAD' }).then((r) => { $('fromRepo').hidden = !r.ok; }).catch(() => {});
-  const stored = await Promise.all([...NAMES, DONOR.name].map(async (n) => [n, await loadFile(n).catch(() => null)]));
+  const stored = await Promise.all([...NAMES, DONOR.name, ...BOOT_FILES].map(async (n) => [n, await loadFile(n).catch(() => null)]));
   const have = stored.filter(([, b]) => b);
   if (have.length) await addFiles(have);
   if (new URLSearchParams(location.search).has('repo')) await fromRepo();

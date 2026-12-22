@@ -56,6 +56,10 @@
 
     <h2 class="pics-title">Pictures on the other screens</h2>
     <div id="pics" class="pics"></div>
+    <figure id="bootBox" class="boot" hidden>
+      <canvas id="bootCanvas" width="1024" height="480" aria-label="Boot animation"></canvas>
+      <figcaption><span>Boot animation</span><button id="bootPlay" class="button quiet small">Play</button></figcaption>
+    </figure>
   </section>
 
   <aside class="panel disabled" id="studio" aria-label="Settings">
@@ -89,6 +93,12 @@
     <label class="field"><span class="label"><span>Window tint</span><output id="tintOut"></output></span>
       <input type="range" id="windowTint" min="0.6" max="0.95" step="0.01"></label>
 
+    <div class="field"><div class="label"><span>Boot animation</span></div>
+      <div class="seg" id="boot">
+        <button data-v="off">Leave as is</button><button data-v="a4">A4</button><button data-v="quattro">A4 quattro</button>
+      </div>
+      <p class="hint" id="bootHint"></p></div>
+
     <button id="reset" class="button quiet small">Reset to the defaults</button>
 
     <div class="package">
@@ -121,7 +131,7 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'build', 'kzb', 'menuwheels', 'pack', 'png', 'raster', 'render', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  const files = ['app', 'boot', 'build', 'kzb', 'menuwheels', 'pack', 'png', 'raster', 'render', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
   await Promise.all([...files, 'vendor/fflate.js', 'data/au492.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>

@@ -22,6 +22,9 @@ CAR = 'CARMENU_AU492'
 # its directory (Toprr's kzb_dir.py on CARMENU_AU493.kzb)
 DONOR = {'name': 'CARMENU_AU493', 'entries': {'/Mesh Data/AU493_Wheels': [1800584, 255284],
                                               '/Resource Files/Images/Car_Tex/AU493_Atlas_BW.png': [2591053, 1003668]}}
+# Audi's boot animations for this car (/eso/hmi/splashscreen/NAME.canim), optional (web/js/boot.js)
+BOOT = {'A4_avant_NavigationPlus': 'e32fb21b6e5090d074f6868b05003c72c3d90cd57aa1a3e0f05c2be857db3e1c',
+        'A4_avant_quattro_NavigationPlus': '4f94bf4561dba8cdbb5105ddf4a1b0818dfcea75a7540804df870a9be44b407a'}
 SHADERS = {'car_cubeMapShader': ['B9_Alu', 'B9_CarPaintMaterial', 'B9_Plastic', 'B9_Plastic_darker',
                                  'B9_RearLights', 'B9_rim', 'B9_Rubber'],
            'GlassShader': ['Glass_New', 'Scheinwerfer_Glass']}
@@ -56,7 +59,7 @@ def main():
         if name.endswith('.orig.kzb'):
             sums[name[:-len('.orig.kzb')]] = h
     pictures = {name[:-4]: [[off, w, h, kind] for off, w, h, kind in p] for name, p in PICTURES.items()}
-    out = {'firmware': 'MHI2Q_ER_AUG22_P5092_MU1329', 'originals': sums, 'carmenu': entries, 'pictures': pictures,
+    out = {'firmware': 'MHI2Q_ER_AUG22_P5092_MU1329', 'originals': {**sums, **BOOT}, 'carmenu': entries, 'pictures': pictures,
            'donor': DONOR, 'pages': menu, 'drive': modes}
     json.dump(out, open('web/data/au492.json', 'w'), indent=1)
     print('web/data/au492.json:', len(entries), 'entries')

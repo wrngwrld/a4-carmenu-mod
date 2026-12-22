@@ -33,6 +33,13 @@ NAMES="MEKKA_COMPASS_AU492 OPS_AU492 ARA_AU492 CARMENU_AU492 MAINWIZARD_AU492"
 # customizer takes the A5 wheels from it.
 DONOR=CARMENU_AU493
 DSHA=345aae679ff08f628111e69cb6ec9bd90a8db1f5a9dd83ecedd2b33781b056a3
+# Audi's boot animations for this car (backup mode copies them for the customizer), and the one the MMI plays:
+# only replaced if the package has one (boot.canim; BSHA is its SHA-256, filled in by the customizer).
+BOOTS="A4_avant_NavigationPlus:e32fb21b6e5090d074f6868b05003c72c3d90cd57aa1a3e0f05c2be857db3e1c A4_avant_quattro_NavigationPlus:4f94bf4561dba8cdbb5105ddf4a1b0818dfcea75a7540804df870a9be44b407a"
+BOOTDIR=${A4_BOOTDIR:-/mnt/app/eso/hmi/splashscreen}
+[ -d "$BOOTDIR" ] || BOOTDIR=/eso/hmi/splashscreen
+BOOTPLAY=${A4_BOOTPLAY:-/mnt/persist/var/splash.canim}
+BSHA=
 # info NAME: sets OSHA (original), MSHA (modified), OLD (earlier modified versions that may be installed)
 info() {
     OLD=
@@ -166,6 +173,17 @@ if [ "$MODE" = backup ]; then
             say "note: $DONOR.kzb could not be copied (only needed for the A5 wheels)"
         fi
     fi
+    for b in $BOOTS; do
+        n=${b%%:*}; h=${b#*:}
+        [ "$(sha "$BK/$n.canim")" != "$h" ] && [ "$(sha "$BOOTDIR/$n.canim")" = "$h" ] || continue
+        cp "$BOOTDIR/$n.canim" "$BK/$n.canim" 2>/dev/null; flush
+        if [ "$(sha "$BK/$n.canim")" = "$h" ]; then
+            say "boot animation saved: $BK/$n.canim"
+        else
+            rm -f "$BK/$n.canim" 2>/dev/null
+            say "note: $n.canim could not be copied (only needed for the boot animation)"
+        fi
+    done
     say "DONE: the five original files are in $BK (nothing on the unit was changed)."
     exit 0
 fi
@@ -216,6 +234,60 @@ for n in $NAMES; do
             exit 1 ;;
     esac
 done
+
+# 4. The boot animation, only if this package has one or this card installed one. A problem here never touches
+# the five files above. INSTALLED has "BOOT SHA256" for ours and "BOOT_BEFORE SHA256" (or none) for what was there.
+boot_ours() { [ -f "$INSTALLED" ] && grep "^BOOT $1\$" "$INSTALLED" >/dev/null 2>&1; }
+boot_saved() { echo "$BK/boot_before_${1%"${1#????????}"}.canim"; }
+# boot_write FILE SHA
+boot_write() {
+    TARGET=$BOOTPLAY
+    [ -f "$TARGET" ] || ( : > "$TARGET" ) 2>/dev/null || { ERR="cannot write $TARGET"; return 1; }
+    put "$1" "$2"
+}
+boot_back() {       # what was there before ours
+    was=
+    while read -r iname isha; do [ "$iname" = BOOT_BEFORE ] && was=$isha; done < "$INSTALLED"
+    case $was in
+        '') ERR="no record of the one before"; return 1 ;;
+        none) rm -f "$BOOTPLAY"; return $? ;;
+    esac
+    f=$(boot_saved "$was")
+    [ "$(sha "$f")" = "$was" ] || { ERR="$f is damaged or missing"; return 1; }
+    boot_write "$f" "$was"
+}
+boot_install() {
+    [ "$(sha "$PKG/boot.canim")" = "$BSHA" ] || { ERR="boot.canim on the card is damaged or missing"; return 1; }
+    [ -d "${BOOTPLAY%/*}" ] || { ERR="${BOOTPLAY%/*} not found"; return 1; }
+    now=none
+    if [ -f "$BOOTPLAY" ]; then
+        now=$(sha "$BOOTPLAY")
+        [ -n "$now" ] || { ERR="the present one cannot be read"; return 1; }
+    fi
+    [ "$now" = "$BSHA" ] && return 0
+    mkdir -p "$BK" 2>/dev/null
+    if ! boot_ours "$now"; then
+        if [ "$now" != none ]; then
+            f=$(boot_saved "$now")
+            [ "$(sha "$f")" = "$now" ] || { cp "$BOOTPLAY" "$f" 2>/dev/null; flush; }
+            [ "$(sha "$f")" = "$now" ] || { ERR="the present one could not be saved to the card"; return 1; }
+        fi
+        ( echo "BOOT_BEFORE $now" >> "$INSTALLED" ) 2>/dev/null || { ERR="the card cannot be written"; return 1; }
+    fi
+    ( echo "BOOT $BSHA" >> "$INSTALLED" ) 2>/dev/null || { ERR="the card cannot be written"; return 1; }
+    boot_write "$PKG/boot.canim" "$BSHA" && return 0
+    e=$ERR
+    [ "$now" != none ] && [ "$(sha "$BOOTPLAY")" = "$now" ] || boot_back
+    ERR=$e
+    return 1
+}
+if [ "$MODE" = install ] && [ -n "$BSHA" ]; then
+    mount -uw /mnt/persist 2>/dev/null || true
+    if boot_install; then say "boot animation: written and checked"; else say "boot animation: not changed ($ERR)"; fi
+elif [ "$MODE" = restore ] && [ -f "$BOOTPLAY" ] && boot_ours "$(sha "$BOOTPLAY")"; then
+    mount -uw /mnt/persist 2>/dev/null || true
+    if boot_back; then say "boot animation: the one from before is back"; else say "boot animation: not changed ($ERR)"; fi
+fi
 
 if [ "$MODE" = install ]; then
     say "DONE: modified car installed on all screens."

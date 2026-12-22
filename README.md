@@ -7,7 +7,7 @@ yours, for example gloss black, black optic, the A5's rims and lowered:
 ![Screenshots from the car: main menu and drive select](screens.jpg)
 
 It changes five files of the MMI's user interface: the 3D model (car menu, Audi drive select) and the pictures
-of the car on four other screens. Nothing else is changed: no coding, no adaptations, no other software.
+of the car on four other screens. If you choose it, it also replaces the boot animation. Nothing else is changed: no coding, no adaptations, no other software.
 
 | Screen | File on the MMI | What changes |
 |---|---|---|
@@ -16,6 +16,7 @@ of the car on four other screens. Nothing else is changed: no coding, no adaptat
 | Navigation compass | `MEKKA_COMPASS_AU492.kzb` | picture: paint |
 | Parking aid | `OPS_AU492.kzb` | 3 pictures from above: paint (the tiny cars in the parking icons stay silver) |
 | Trailer assist | `ARA_AU492.kzb` | picture: paint |
+| Boot animation (optional) | `/mnt/persist/var/splash.canim` | paint, trim, ride height, window tint |
 
 The virtual cockpit (the screen behind the steering wheel) is a separate unit with its own software and is
 **not** changed.
@@ -89,6 +90,8 @@ Neither contains Audi's files.
 5. Wait for `DONE: the five original files are in …/a4carmenu_backup`. Nothing on the MMI was changed.
    It also copies `CARMENU_AU493.kzb`, the A5 Sportback's car menu file that every MMI with this firmware
    has (`A5 wheels saved: …`): the customizer takes the A5 rim design from it. It is only read, never changed.
+   The two boot animations of the A4 Avant (`A4_avant_NavigationPlus.canim`, `A4_avant_quattro_NavigationPlus.canim`)
+   are copied as well, for the customizer's boot animation.
    If it says `FAILED`, read the line before it; it tells you what is wrong. The most likely: your
    firmware is a different version, so these files do not fit your car.
 6. Take the card out and put it in your computer. Keep `a4carmenu_backup/` safe (copy it to your computer
@@ -111,11 +114,11 @@ unzip `a4carmenu-rescue-card-….zip` and follow its `README.md` (also here:
    **http://localhost:8000/web/**. Both are the same page.
 2. The page runs entirely in your browser.
 3. **1 Audi's original files:** choose or drop the `.kzb` files from the card's `a4carmenu_backup/` (the five,
-   and `CARMENU_AU493.kzb` if you want the A5 rim design).
+   `CARMENU_AU493.kzb` if you want the A5 rim design, and both `.canim` files if you want the boot animation).
    Each one gets a ✓ when it is recognised (by its checksum; names do not matter). They stay on your
    computer: the page does not upload anything. The browser keeps them for the next visit.
 4. **2 Look:** paint (presets or any colour), gloss, black optic, rim design (A4, A5 or two 20 inch designs), how
-   much lower, window tint. The 3D preview shows the drive select and car menu views, or turn the car freely; hold
+   much lower, window tint, boot animation (left as it is unless you choose one). The 3D preview shows the drive select and car menu views, or turn the car freely; hold
    **Hold: stock** to compare with Audi's original. Below are the pictures of the other screens.
 5. **3 SD card package:** *Build package* (10 to 30 seconds), then *Download zip*.
 
@@ -141,7 +144,8 @@ needed in between.
 ## Undo
 
 - **Normal way:** set `mod/a4carmenu/MODE` on the card to `restore`, Run Custom Script, restart the MMI.
-  It uses the originals in the package or the card's `a4carmenu_backup/`.
+  It uses the originals in the package or the card's `a4carmenu_backup/`. A boot animation from the customizer is
+  replaced by the one that was there before (saved on the card as `a4carmenu_backup/boot_before_….canim`).
 - **The MMI does not start any more** (Audi logo over and over): the rescue card (step 3).
 - **Last resort:** a full firmware update of the MMI through its software update mode (SWDL) restores
   everything; other mods would have to be installed again.
@@ -155,6 +159,9 @@ needed in between.
   modelled for this project. They need no extra file. The rim is about 6 % larger and the tyre's side wall flatter;
   the tyre's outside and the car's height stay. They are in the 3D model and in the main menu picture.
   **Not tried in a car yet.**
+- **Boot animation:** Audi's animation with your paint, black optic, ride height and window tint, with the lettering *A4* or
+  *A4 quattro*. If the MMI shows no animation at the moment, it may show this one. The rescue card does not touch it.
+  Changing the start-up screen's coding can bring back Audi's. **Not tried in a car yet.**
 - The pictures (main menu, compass, parking aid, trailer assist) have their light baked in: the gloss does not change
   them. The paint only goes on the painted panels (`NOT_PAINT` in `web/js/build.js`).
 - Every paint is made the same way: it is in the body texture, so that the headlights and reflections, which share
@@ -205,7 +212,7 @@ modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5
 | `screenshot_card/` | a second M.I.B. script that takes screenshots of the MMI while you go through the menus (its own README) |
 | `tests/` | host tests of the script, the rescue card and the customizer |
 
-`.kzb` files are never committed (`.gitignore`).
+`.kzb` and `.canim` files are never committed (`.gitignore`).
 
 **Releases:** write `release_notes/v1.1.md` (first line: a one-line summary for the title; then the notes,
 like `release_notes/v1.0.md`; the install section is added by `tools/release_notes.sh`), commit it, then
@@ -284,6 +291,11 @@ was found by fitting the model's outline and rims to it, so the chosen wheels ar
 Audi's tyres and shadows around them stay. With the A5 design nothing is drawn: the picture has those rims already.
 The ready-made look keeps them too.
 
+**Boot animation (`web/js/boot.js`).** A `.canim` file is a zlib-packed list of drawing commands with six RGBA pictures; the
+format was worked out by HightowerxXXx (https://github.com/HightowerxXXx/MHI2Q_Startanimation, MIT). The car's
+picture is recoloured and lowered, the lamps and their light move along. The floor behind the car comes from the
+quattro's animation, where the same car stands further left; that is why both files are needed.
+
 **The car menu's pages (`tools/car_pages.py`).** Every page has an animation clip in `/Animation Clips` that
 refers to one-key entries in `/Animation Data`: position and rotation (Z·Y·X) of `CarmenueObjects`, position and
 strength of the two lights (they move with the car) and the two reflection points. The shaders'
@@ -320,7 +332,8 @@ tests/test_rescue_block.sh           # the rescue card block against a fake /net
 node tests/test_web_build.mjs        # customizer build (defaults) against the Python build
 tests/test_screens.sh /bin/ksh       # the screenshot script with a stand-in for the MMI's tool
 tests/test_web_package.sh /bin/ksh   # a customizer package (red, 6 cm) with the real script
+tests/test_boot.sh /bin/ksh          # a customizer package with a boot animation; needs both .canim files in files/
 tests/test_release.sh dash ksh       # no Audi files needed: syntax, release zips, backup on unknown files
 ```
 
-All need the `.kzb` files (build them first); the last two need Node.
+All but the last need the `.kzb` files (build them first); the customizer's tests need Node.
