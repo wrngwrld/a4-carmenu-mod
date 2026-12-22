@@ -124,6 +124,12 @@ for (const n of NAMES) {
   check('white: grey texture', im.channels === 1);
   check('white: body brighter than stock', up > 0.08 * im.data.length, up);
 }
+// index.html asks for the current version of every script before it starts them
+{
+  const { readdirSync } = await import('node:fs'), html = readFileSync(root + 'web/index.html', 'utf8');
+  const missing = readdirSync(root + 'web/js').filter((f) => f.endsWith('.js') && !html.includes(`'${f.slice(0, -3)}'`));
+  check('index.html refreshes all scripts', !missing.length, missing.join());
+}
 // the car's own door on two pages of the car menu
 {
   const car = new CarFile(orig.CARMENU_AU492, data.carmenu), now = new CarFile(built.CARMENU_AU492, data.carmenu);
