@@ -7,14 +7,14 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 NAMES="MAINWIZARD_AU492 CARMENU_AU492 MEKKA_COMPASS_AU492 OPS_AU492 ARA_AU492"
 K=$T/mmx/mnt/app/eso/hmi/lsd/kzbs/HMISystemEvoHigh
 mkdir -p "$K" "$T/card" "$T/mmx/fs"; cp -R "$ROOT/rescue_card/a4carmenu" "$T/card/"
-blk=$(sed -n '/^# A4 Avant car menu rescue/,/^ls -l \/net\/mmx/p' "$ROOT/rescue_card/Launcher/stuff.sh" | sed "s#/net/mmx#$T/mmx#g")
+blk=$(sed -n '/^# A4 Avant car menu rescue/,/^ls -l \/net\/mmx\$A4D/p' "$ROOT/rescue_card/Launcher/stuff.sh" | sed "s#/net/mmx#$T/mmx#g")
 pass=0; failn=0
 check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else failn=$((failn+1)); echo "FAIL: $1 (got $2, want $3)"; fi; }
 # run CARD: the launcher passes CARD as ${2}; `on -f mmx /bin/sh -c CMD` runs CMD inside the fake MMX
 run() {
     cat > "$T/run.sh" <<SH
-mount() { :; }
-on() { c=\$(echo "\$5" | sed "s#mount -uw /mnt/app;##; s#/mnt/app/eso#$T/mmx/mnt/app/eso#g; s#/fs/sd#$T/mmx/fs/sd#g"); /bin/sh -c "\$c"; }
+mount() { return 1; }          # remounting may fail, the copy is tried all the same
+on() { c=\$(echo "\$5" | sed "s#mount -uw /mnt/app;##; s#/mnt/app/eso#$T/mmx/mnt/app/eso#g; s#/mnt/persist#$T/mmx/mnt/persist#g; s#/fs/sd#$T/mmx/fs/sd#g"); /bin/sh -c "\$c"; }
 TEE=tee LOG=$T/log
 set -- launcher "$1"
 $blk
@@ -37,5 +37,23 @@ blk=$blk0; mv "$T/mmx/fs/sda0" "$T/card"
 printf x >> "$T/card/a4carmenu/CARMENU_AU492.orig.kzb"; break_all; run "$T/card" >/dev/null
 check "wrong-size source skipped" "$(cat "$K/CARMENU_AU492.kzb")" broken
 cmp -s "$K/MAINWIZARD_AU492.kzb" "$ROOT/files/MAINWIZARD_AU492.orig.kzb"; check "others still restored" $? 0
+mv "$T/card" "$T/mmx/fs/sda0"
+# the boot animation: another one becomes Audi's black one, Audi's own stay; directly and on the MMX itself
+A=$T/mmx/mnt/app/eso/hmi/splashscreen; V=$T/mmx/mnt/persist/var; B=$V/splash.canim; mkdir -p "$A" "$V"
+dd if=/dev/zero of="$A/animated_black_800_480.canim" bs=40 count=1 2>/dev/null
+printf 'an animation of Audi' > "$A/A4_avant_NavigationPlus.canim"
+for way in directly 'on the MMX'; do
+    [ "$way" = directly ] || blk=$(echo "$blk" | sed 's/^( P=.*$/:/')
+    printf 'one from the customizer' > "$B"; run /nowhere >/dev/null
+    cmp -s "$B" "$A/animated_black_800_480.canim"; check "own boot animation, $way" $? 0
+    : > "$B"; run /nowhere >/dev/null
+    cmp -s "$B" "$A/animated_black_800_480.canim"; check "empty boot animation, $way" $? 0
+    cp "$A/A4_avant_NavigationPlus.canim" "$B"; run /nowhere >/dev/null
+    cmp -s "$B" "$A/A4_avant_NavigationPlus.canim"; check "Audi's stays, $way" $? 0
+    rm -f "$B"; run /nowhere >/dev/null
+    check "none stays none, $way" "$(ls "$V" | wc -l | tr -d ' ')" 0
+done
+printf 'one from the customizer' > "$B"; rm -f "$A/animated_black_800_480.canim"; run /nowhere >/dev/null
+check "no black one: left alone" "$(cat "$B")" 'one from the customizer'
 echo "rescue block: $pass passed, $failn failed"
 [ $failn = 0 ]

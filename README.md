@@ -160,7 +160,8 @@ needed in between.
   the tyre's outside and the car's height stay. They are in the 3D model and in the main menu picture.
   **Not tried in a car yet.**
 - **Boot animation:** Audi's animation with your paint, black optic, ride height and window tint, with the lettering *A4* or
-  *A4 quattro*. If the MMI shows no animation at the moment, it may show this one. The rescue card does not touch it.
+  *A4 quattro*. If the MMI shows no animation at the moment, it may show this one. The rescue card replaces it
+  with Audi's black one.
   Changing the start-up screen's coding can bring back Audi's. **Not tried in a car yet.**
 - The pictures (main menu, compass, parking aid, trailer assist) have their light baked in: the gloss does not change
   them. The paint only goes on the painted panels (`NOT_PAINT` in `web/js/build.js`).

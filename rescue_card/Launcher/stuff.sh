@@ -30,7 +30,17 @@ for f in $A4LIST; do
     done
 done
 on -f mmx /bin/sh -c "mount -uw /mnt/app; for f in $A4LIST; do N=\${f%%:*}; Z=\${f##*:}; K=$A4D/\$N.kzb; for c in /fs/sda0 /fs/sdb0; do S=\$c/a4carmenu/\$N.orig.kzb; [ -f \$S ] || continue; set -- \$(ls -l \$S); [ \"\$5\" = \$Z ] || continue; cp \$S \$K.a4new && mv -f \$K.a4new \$K && break; done; done; sync" 2>/dev/null
+# The boot animation: if it is not one of Audi's (by size), Audi's own black one from the firmware takes its place.
+A4B='A=$P/mnt/app/eso/hmi/splashscreen; [ -d $A ] || A=$P/eso/hmi/splashscreen; B=$P/mnt/persist/var/splash.canim; K=$A/animated_black_800_480.canim
+z() { set -- $(ls -l "$1" 2>/dev/null); echo "${5:-none}"; }
+if [ -f $B ] && [ "$(z $K)" = 40 ]; then
+    n=$(z $B); for a in $A/*.canim; do [ "$(z $a)" = "$n" ] && n=audi && break; done
+    [ $n = audi ] || { mount -uw $P/mnt/persist; cp $K $B.a4new && mv -f $B.a4new $B; }
+fi'
+( P=/net/mmx; eval "$A4B" ) 2>/dev/null
+on -f mmx /bin/sh -c "P=; $A4B; sync" 2>/dev/null
 sync 2>/dev/null
+ls -l /net/mmx/mnt/persist/var/splash.canim 2>&1 | $TEE -i -a $LOG
 ls -l /net/mmx$A4D/*_AU492.kzb* 2>&1 | $TEE -i -a $LOG
 
 echo -ne "\n--- Load PNG to display during finalscript --\n" | $TEE -i -a $LOG

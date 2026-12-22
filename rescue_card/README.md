@@ -4,7 +4,8 @@ Use this only if the MMI no longer starts (logo over and over, Green Engineering
 It puts Audi's original car files (`MAINWIZARD`, `CARMENU`, `MEKKA_COMPASS`, `OPS`, `ARA`, all `_AU492.kzb`) back through the MMI's software-update mode, which runs
 even when the normal MMI does not. The same method is used by the rescue card of another M.I.B.-based mod,
 where it was confirmed on a car; this card itself has not had to be used yet.
-It touches nothing else (other mods stay installed).
+A boot animation that is not one of Audi's is replaced by Audi's black one, which the MMI has in its firmware (no file
+needed on the card). This also replaces boot animations from other mods. It touches nothing else (other mods stay installed).
 
 ## Prepare (now, before installing anything)
 
