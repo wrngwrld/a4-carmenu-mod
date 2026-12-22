@@ -7,7 +7,7 @@ SH=${1:-/bin/sh}
 NAMES="MEKKA_COMPASS_AU492 OPS_AU492 ARA_AU492 CARMENU_AU492 MAINWIZARD_AU492"
 T=$(mktemp -d); trap 'chmod -R u+w "$T"; rm -rf "$T"' EXIT
 mkdir -p "$T/card" "$T/unit" "$T/web"
-node "$ROOT/tests/make_web_package.mjs" "$T/web" '{"paint":"#7d0c12","rims":"black","lowerCm":6}' > "$T/web.sums" || exit 1
+node "$ROOT/tests/make_web_package.mjs" "$T/web" '{"paint":"#7d0c12","lowerCm":6}' > "$T/web.sums" || exit 1
 export A4_TDIR=$T/unit A4_MP=$(command -v python3)
 pass=0; failn=0
 check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else failn=$((failn+1)); echo "FAIL: $1 (got $2, want $3)"; fi; }

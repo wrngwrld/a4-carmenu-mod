@@ -1,6 +1,6 @@
 # Audi A4 Avant (B9): your own car on the MMI screens
 
-Changes how the car looks on the MMI screens: paint colour, black optic trim, rim finish, ride height,
+Changes how the car looks on the MMI screens: paint colour, black optic trim, rim design, ride height,
 window tint. Audi's car model in the MMI is a silver, standard-height A4 Avant. With this, it can look like
 yours, for example gloss black, black optic, the A5's rims and lowered:
 
@@ -114,7 +114,7 @@ unzip `a4carmenu-rescue-card-….zip` and follow its `README.md` (also here:
    and `CARMENU_AU493.kzb` if you want the A5 rim design).
    Each one gets a ✓ when it is recognised (by its checksum; names do not matter). They stay on your
    computer: the page does not upload anything. The browser keeps them for the next visit.
-4. **2 Look:** paint (presets or any colour), gloss, black optic, rim finish, rim design (A4, A5 or two 20 inch designs), how
+4. **2 Look:** paint (presets or any colour), gloss, black optic, rim design (A4, A5 or two 20 inch designs), how
    much lower, window tint, rear lights. The 3D preview shows the drive select and car menu views, or turn the car freely; hold
    **Hold: stock** to compare with Audi's original. Below are the pictures of the other screens.
 5. **3 SD card package:** *Build package* (10 to 30 seconds), then *Download zip*.
@@ -149,7 +149,7 @@ needed in between.
 ## Limits
 
 - **Rim designs:** Audi's A4 rim or the A5's (tyre and rim taken from the A5 Sportback's file of the same
-  firmware). The main menu picture shows the A5 rim in every case: Audi made it that way. The Q models'
+  firmware). Audi's main menu picture shows the A5 rim on the A4 as well; the customizer puts the chosen design there. The Q models'
   rims do not fit the wheel mesh.
 - **20 inch designs:** a five Y-spoke wheel (polished on black) and a five-spoke rotor (matt grey, polished ends),
   modelled for this project. They need no extra file. The rim is about 6 % larger and the tyre's side wall flatter;
@@ -182,12 +182,12 @@ needed in between.
 ## The ready-made look
 
 The repository also has a fixed look, made by the Python scripts in `tools/`: gloss black, black optic,
-gunmetal rims with polished faces, about 9 cm lower, darker windows, brighter rear lights. The customizer's
-defaults give the same look, except that its main menu wheels follow the rim choice.
+Audi's silver rims, about 9 cm lower, darker windows, brighter rear lights. The customizer's
+defaults give the same look, except that its main menu picture shows the A4's rims.
 
 | | |
 |---|---|
-| ![Stock against a black look](preview.png) | Stock (left) and black with 75 % gloss, black optic, gunmetal rims and 9 cm lower (right): the main menu picture and Audi drive select, both from the customizer's preview. |
+| ![Stock against a black look](preview.png) | Stock (left) and black with 75 % gloss, black optic and 9 cm lower (right): the main menu picture and Audi drive select, both from the customizer's preview. |
 
 To install it without the customizer you need the firmware archive (see *For developers*): it builds the
 modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5 with `sd_package/mod/`.
@@ -249,7 +249,7 @@ has to know about the change.
   grille frame: full chrome reflection in stock), `B9_rim`, plastics, rear lights, glass opacity.
 - **Texture** `AU492_Atlas_BW.png`: the headlights are painted in the same texture as the body and share
   its material, so the material stays bright and the body is made dark (or the paint's brightness) in the
-  texture; grille frame and roof rails black; rims darker except the brightest (polished) faces. The rims
+  texture; grille frame and roof rails black. The rims
   are in the tyre mesh (`AU492_Tires`), the rest in `AU492_Exterior`.
 - **Reflection images** (`Cubemap/*`, `Cubemap_Window/*`): the paint's are Audi's own, blurred below 55 % gloss, with
   harder edges above it; the
@@ -280,8 +280,9 @@ texture is a plain front view of the wheel, so any design can be painted there. 
 place, moves the tyre's inner rings outwards and keeps the hub cap's texels from the car's own file.
 
 **Wheels in the main menu picture (`web/js/menuwheels.js`).** The picture is a render of the same 3D model. Its camera
-was found by fitting the model's outline and rims to it, so the 20 inch wheels are drawn into it at their exact place;
-Audi's tyres and shadows around them stay.
+was found by fitting the model's outline and rims to it, so the chosen wheels are drawn into it at their exact place;
+Audi's tyres and shadows around them stay. With the A5 design nothing is drawn: the picture has those rims already.
+The ready-made look keeps them too.
 
 **The car menu's pages (`tools/car_pages.py`).** Every page has an animation clip in `/Animation Clips` that
 refers to one-key entries in `/Animation Data`: position and rotation (Z·Y·X) of `CarmenueObjects`, position and
@@ -318,7 +319,7 @@ tests/test_custom_sh.sh /bin/ksh     # the M.I.B. script against a fake card and
 tests/test_rescue_block.sh           # the rescue card block against a fake /net/mmx
 node tests/test_web_build.mjs        # customizer build (defaults) against the Python build
 tests/test_screens.sh /bin/ksh       # the screenshot script with a stand-in for the MMI's tool
-tests/test_web_package.sh /bin/ksh   # a customizer package (red, black rims, 6 cm) with the real script
+tests/test_web_package.sh /bin/ksh   # a customizer package (red, 6 cm) with the real script
 tests/test_release.sh dash ksh       # no Audi files needed: syntax, release zips, backup on unknown files
 ```
 

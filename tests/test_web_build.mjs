@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { buildAll, DEFAULTS, doorPng, DOORS, NAMES, pageFor, pictures, recolour, wheelsForMenu } from '../web/js/build.js';
+import { buildAll, buildPictures, DEFAULTS, doorPng, DOORS, NAMES, pageFor, pictures, recolour, wheelsForMenu } from '../web/js/build.js';
 import { CarFile } from '../web/js/kzb.js';
 import { decodePng } from '../web/js/png.js';
 import { DONOR, halfRoundTrip, OWN, ownWheels, swapWheels } from '../web/js/wheels.js';
@@ -22,8 +22,10 @@ const check = (what, ok, info = '') => { if (ok) pass++; else { fail++; console.
 const t0 = Date.now();
 const built = buildAll(orig, data, DEFAULTS);
 console.log(`built in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-// the main menu wheels follow the rim choice in the customizer; the ready-made look keeps them silver
-built.MAINWIZARD_AU492 = buildAll(orig, data, { ...DEFAULTS, rims: 'stock' }).MAINWIZARD_AU492;
+// the ready-made look keeps Audi's rim design in the main menu picture (the A5's), the customizer draws the A4's
+const plain = buildPictures(orig.MAINWIZARD_AU492, data.pictures.MAINWIZARD_AU492, DEFAULTS);
+check('main menu: A4 rims drawn', buildAll(orig, data, DEFAULTS).MAINWIZARD_AU492.some((v, i) => v !== plain[i]));
+built.MAINWIZARD_AU492 = plain;
 
 for (const n of NAMES) {
   const a = built[n], b = py[n];
@@ -63,7 +65,6 @@ for (const n of NAMES) {
 }
 // the pictures: only the painted panels take the colour (points: [picture, x, y, painted?]), and every paint fits
 {
-  const { buildPictures, recolour } = await import('../web/js/build.js');
   const spots = [['MAINWIZARD_AU492', 0, 240, 75, 1], ['MAINWIZARD_AU492', 0, 100, 35, 0], ['MAINWIZARD_AU492', 0, 175, 45, 0], ['MAINWIZARD_AU492', 0, 285, 125, 0],
     ['MEKKA_COMPASS_AU492', 0, 70, 68, 1], ['MEKKA_COMPASS_AU492', 0, 45, 32, 0], ['OPS_AU492', 0, 55, 80, 1], ['OPS_AU492', 0, 55, 140, 0],
     ['OPS_AU492', 1, 180, 62, 1], ['OPS_AU492', 1, 100, 62, 0], ['OPS_AU492', 2, 52, 150, 1], ['OPS_AU492', 2, 52, 80, 0], ['ARA_AU492', 0, 512, 60, 1], ['ARA_AU492', 0, 512, 300, 0]];
@@ -222,15 +223,16 @@ if (donorBytes) {
     n++; if (sw.atlas.data[y * 2048 + x] === at5[y * 2048 + x]) same++;
   }
   check('A5 texels copied', n > 50 && same === n, `${same}/${n}`);
-  for (const o of [{ ...DEFAULTS, wheels: 'a5' }, { ...DEFAULTS, wheels: 'a5', rims: 'black', paint: '#a9adb2' }]) {
+  for (const o of [{ ...DEFAULTS, wheels: 'a5' }, { ...DEFAULTS, wheels: 'a5', paint: '#a9adb2' }]) {
     const b = buildAll(orig, data, o);
-    check(`A5 build ${o.rims} size`, b.CARMENU_AU492.length === orig.CARMENU_AU492.length);
+    check(`A5 build ${o.paint} size`, b.CARMENU_AU492.length === orig.CARMENU_AU492.length);
     const car = new CarFile(b.CARMENU_AU492, data.carmenu);
-    check(`A5 build ${o.rims} mesh`, car.mesh('AU492_Tires').count === a4.count);
-    check(`A5 build ${o.rims} atlas decodes`, car.image('Car_Tex/AU492_Atlas_BW.png').img.width === 2048);
+    check(`A5 build ${o.paint} mesh`, car.mesh('AU492_Tires').count === a4.count);
+    check(`A5 build ${o.paint} atlas decodes`, car.image('Car_Tex/AU492_Atlas_BW.png').img.width === 2048);
   }
   let threw = '';
   try { buildAll({ ...orig, [DONOR.name]: undefined }, data, { ...DEFAULTS, wheels: 'a5' }); } catch (e) { threw = e.message; }
+  check('A5 wheels: main menu picture keeps its rims', wheelsForMenu(null, data.carmenu, { wheels: 'a5' }) === null);
   check('A5 without the file: clear error', /CARMENU_AU493/.test(threw), threw);
 }
 // the own 20 inch wheels (data/wheels.json)
@@ -265,7 +267,7 @@ for (const key of Object.keys(OWN)) {
   check(`${key} texture: only the rim`, outside === 0 && inside > 50000, `${inside} ${outside}`);
   // main menu picture: only the two wheels change
   const pic = pictures(orig.MAINWIZARD_AU492, data.pictures.MAINWIZARD_AU492)[0];
-  const lookM = { ...DEFAULTS, wheels: key, rims: 'stock', lowerCm: 0 }, menu = wheelsForMenu(own, data.carmenu, lookM);
+  const lookM = { ...DEFAULTS, wheels: key, lowerCm: 0 }, menu = wheelsForMenu(own, data.carmenu, lookM);
   const before = recolour(pic.img, pic.kind, lookM), after = recolour(pic.img, pic.kind, lookM, menu);
   let inW = 0, outW = 0;
   for (let i = 0; i < 331 * 173; i++) {
@@ -274,10 +276,10 @@ for (const key of Object.keys(OWN)) {
     if ((x > 148 && x < 186 && y > 112 && y < 171) || (x > 9 && x < 40 && y > 78 && y < 130)) inW++; else outW++;
   }
   check(`${key} main menu: only the wheels change`, inW > 1200 && outW === 0, `${inW} ${outW}`);
-  for (const rims of ['stock', 'gunmetal', 'black']) {
-    const b = buildAll(orig, data, { ...DEFAULTS, wheels: key, rims, paint: rims === 'black' ? '#e9e9e6' : '#000000' });
+  for (const paint of ['#000000', '#e9e9e6']) {
+    const b = buildAll(orig, data, { ...DEFAULTS, wheels: key, paint });
     const car = new CarFile(b.CARMENU_AU492, data.carmenu);
-    check(`${key} build ${rims}`, b.CARMENU_AU492.length === orig.CARMENU_AU492.length && car.image('Car_Tex/AU492_Atlas_BW.png').img.width === 2048
+    check(`${key} build ${paint}`, b.CARMENU_AU492.length === orig.CARMENU_AU492.length && car.image('Car_Tex/AU492_Atlas_BW.png').img.width === 2048
       && car.mesh('AU492_Tires').positions.every((v, i) => v === m.positions[i])
       && b.MAINWIZARD_AU492.length === orig.MAINWIZARD_AU492.length && b.MAINWIZARD_AU492.some((v, i) => v !== orig.MAINWIZARD_AU492[i]));
   }

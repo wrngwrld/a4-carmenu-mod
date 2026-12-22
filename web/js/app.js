@@ -16,7 +16,11 @@ let base = null, baseKey = '';     // the car menu file the look starts from (wi
 
 function saveOpts() { localStorage.setItem('a4carmenu.opts', JSON.stringify(opts)); }
 function loadOpts() {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('a4carmenu.opts') || '{}') }; } catch { return { ...DEFAULTS }; }
+  try {
+    const o = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('a4carmenu.opts') || '{}') };
+    delete o.rims;                       // the rim colours of v1.0 and v1.1
+    return o;
+  } catch { return { ...DEFAULTS }; }
 }
 
 // ------------------------------------------------------------------ files
@@ -235,7 +239,6 @@ function syncControls() {
   }
   $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
   $('blackOptic').checked = opts.blackOptic;
-  markSeg('rims', opts.rims);
   const haveDonor = !!originals[DONOR.name];
   if (car && !haveDonor && opts.wheels === 'a5') opts.wheels = 'a4';       // not before the files are loaded
   markSeg('wheels', opts.wheels);
@@ -243,7 +246,7 @@ function syncControls() {
   $('wheelsHint').textContent = OWN[opts.wheels]
     ? "New, not tried in a car yet. Modelled for this project: larger rim, flatter tyre, in the 3D model and the main menu picture."
     : haveDonor
-    ? (opts.wheels === 'a5' ? "The A5's tyre and rim on your car, in the 3D model. Audi's main menu picture shows this rim anyway." : "Audi's design for this car, in the 3D model. Audi's main menu picture shows the A5's rim.")
+    ? (opts.wheels === 'a5' ? "The A5's tyre and rim on your car, in the 3D model. Audi's main menu picture shows this rim too." : "Audi's design for this car, now in the main menu picture too (Audi shows the A5's rim there).")
     : `The A5 design needs ${DONOR.name}.kzb: backup mode copies it to a4carmenu_backup/ (backups from before ${DONOR.label} wheels existed don't have it; run backup again).`;
   $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `${opts.lowerCm} cm` : 'stock height';
   $('windowTint').value = opts.windowTint; $('tintOut').textContent = opts.windowTint <= 0.6 ? 'stock' : Math.round(opts.windowTint * 100) + ' %';
@@ -263,7 +266,6 @@ function controls() {
     $(id).oninput = (e) => { opts[key] = +e.target.value; update(what); };
   }
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
-  $('rims').onclick = (e) => { if (e.target.dataset.v) { opts.rims = e.target.dataset.v; update(); } };
   $('wheels').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.wheels = e.target.dataset.v; update(); } };
   $('views').onclick = (e) => { if (e.target.dataset.v) { setView(e.target.dataset.v); preview.setView(e.target.dataset.v); } };
   for (const p of data.pages) $('page').append(new Option(p.label, p.id));
@@ -298,7 +300,7 @@ function controls() {
 
 function summary(o) {
   return [`paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
-    `${OWN[o.wheels] ? OWN[o.wheels].replace('″', ' inch') + ' ' : o.wheels === 'a5' ? 'A5 ' : ''}${o.rims} rims`,
+    `${OWN[o.wheels] ? OWN[o.wheels].replace('″', ' inch') : o.wheels.toUpperCase()} rims`,
     `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, `rear lights ${o.rearLights}`].join(', ');
 }
 

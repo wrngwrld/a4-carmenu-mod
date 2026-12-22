@@ -1,6 +1,6 @@
-// The wheels in the main menu picture. That picture is Audi's render of the same 3D model, with the A5's rim design.
+// The wheels in the main menu picture. That picture is Audi's render of the same 3D model, but with the A5's rims.
 // Its camera was found by fitting the model's outline and rims to the picture (within half a pixel). With it, the
-// project's own wheels are drawn into the picture at their exact place; Audi's tyre and shadows around them stay.
+// chosen wheels (the A4's too) are drawn into the picture at their exact place; Audi's tyre and shadows around them stay.
 import { polyMask } from './raster.js';
 
 const M = [[-0.5928, -0.02307, 0.80502, -0.21373], [0.12562, 0.98471, 0.12072, -0.87881], [0.79549, -0.17269, 0.58083, 24.29421]];
@@ -16,8 +16,10 @@ const project = (x, y, z) => {
 const dot = (n, l) => Math.max(0, (n[0] * l[0] + n[1] * l[1] + n[2] * l[2]) / (Math.hypot(...n) * Math.hypot(...l) || 1));
 
 /** {mask, value} for a w x h main menu picture: where the wheels are drawn (0..1) and their brightness (0..1).
- *  mesh: AU492_Tires with the wheels in it, atlas: the body texture's pixels (2048 x 2048, grey), rim: its material */
-export function menuWheels(mesh, atlas, rim, w, h) {
+ *  mesh: AU492_Tires with the wheels in it, atlas: the body texture's pixels (2048 x 2048, grey), rim: its material;
+ *  lit: the rim's texture has light painted in already (Audi's), so it gets less here */
+export function menuWheels(mesh, atlas, rim, w, h, lit = false) {
+  const [ambient, key, side] = lit ? [0.68, 0.3, 0.2] : [0.65, 0.85, 0.6];
   const W = w * SS, H = h * SS, depth = new Float32Array(W * H).fill(Infinity), fine = new Float32Array(W * H);
   const n = mesh.positions.length / 3, at = new Float32Array(3 * n);
   for (let i = 0; i < n; i++) {
@@ -48,7 +50,7 @@ export function menuWheels(mesh, atlas, rim, w, h) {
           const tex = atlas[ty * 2048 + tx] / 255;
           const nrm = [mix(mesh.normals, 3, 0), mix(mesh.normals, 3, 1), mix(mesh.normals, 3, 2)];
           const deep = Math.min(1, Math.max(0, (LIP + mix(mesh.positions, 3, 2) - 0.03) / 0.12));      // darker inside the rim
-          fine[i] = mat === rim ? Math.min(1, 1.1 * tex ** 1.1 * (1 - 0.5 * deep) * (0.65 + 0.85 * dot(nrm, KEY) ** 2 + 0.6 * dot(nrm, SIDE) ** 6)) : tex * 0.75;
+          fine[i] = mat === rim ? Math.min(1, 1.1 * tex ** 1.1 * (1 - 0.5 * deep) * (ambient + key * dot(nrm, KEY) ** 2 + side * dot(nrm, SIDE) ** 6)) : tex * 0.75;
         }
       }
     }

@@ -14,7 +14,6 @@ export const DEFAULTS = {
   paint: '#000000',        // body colour
   gloss: 0.4,              // the paint's reflections (3D): strength, and below 0.55 softness
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
-  rims: 'gunmetal',        // 'stock' | 'gunmetal' | 'black'
   wheels: 'a4',            // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493) | 'yspoke' | 'rotor', see wheels.js
   lowerCm: 9,              // 0..11
   windowTint: 0.82,        // glass opacity, stock 0.6
@@ -74,12 +73,6 @@ export function materialEdits(opts) {
     e.push([MAT.ALU, P.DIFFUSE, [0.05, 0.05, 0.055]], [MAT.ALU, P.AMBIENT, [0.04, 0.04, 0.045]],
       [MAT.ALU, P.SPECULAR, [0.45, 0.45, 0.45]], [MAT.ALU, P.SPEC_EXP, [40]], [MAT.ALU, P.CUBEMAP, [0.22, 0.22, 0.23]]);
   }
-  if (opts.rims === 'gunmetal') {
-    e.push([MAT.RIM, P.DIFFUSE, [0.85, 0.85, 0.87]], [MAT.RIM, P.AMBIENT, [0.3, 0.3, 0.31]], [MAT.RIM, P.CUBEMAP, [0.18, 0.18, 0.19]]);
-  } else if (opts.rims === 'black') {
-    e.push([MAT.RIM, P.DIFFUSE, [0.5, 0.5, 0.5]], [MAT.RIM, P.AMBIENT, [0.12, 0.12, 0.12]], [MAT.RIM, P.CUBEMAP, [0.14, 0.14, 0.15]],
-      [MAT.RIM, P.SPECULAR, [0.5, 0.5, 0.5]], [MAT.RIM, P.SPEC_EXP, [40]]);
-  }
   return e;
 }
 
@@ -123,7 +116,7 @@ function atlasMasks(car) {
     }
     return fillTriangles(m, S, S, tris);
   };
-  const ext = car.mesh('AU492_Exterior'), tires = car.mesh('AU492_Tires');
+  const ext = car.mesh('AU492_Exterior');
   const all = new Set(ext.subs.map((s) => s.mat));
   all.delete(MAT.PAINT); all.delete(MAT.REAR);          // rear lights: other texture
   const others = uvMask(ext, all);
@@ -131,13 +124,11 @@ function atlasMasks(car) {
   const keep = boxMask(S, S, KEEP);
   const alu = uvMask(ext, new Set([MAT.ALU]));
   const frameBox = boxMask(S, S, [GRILLE_FRAME]), rails = boxMask(S, S, [ROOF_RAILS]);
-  const rim = maxFilter(uvMask(tires, new Set([MAT.RIM])), S, S, 5);
-  // 0 untouched, 1 body, 2 grille frame / roof rails, 3 rim
+  // 0 untouched, 1 body, 2 grille frame / roof rails
   const region = new Uint8Array(S * S);
   for (let i = 0; i < S * S; i++) {
     if (paint[i] && !others[i] && !keep[i]) region[i] = 1;
     else if ((alu[i] && frameBox[i]) || rails[i]) region[i] = 2;
-    else if (rim[i]) region[i] = 3;
   }
   masksCache.set(car, region);
   return region;
@@ -155,10 +146,6 @@ export function atlas(car, img, opts, step = 1) {
     let r = v;
     const g = region[i];
     if (g === 2 && opts.blackOptic) r = v * 0.12;
-    else if (g === 3 && opts.rims !== 'stock') {
-      const t = smooth(clamp01((v - 0.62) / 0.3));
-      r = opts.rims === 'gunmetal' ? v * (0.24 + 0.76 * t) : v * (0.08 + 0.3 * t);
-    }
     grey[i] = Math.min(255, Math.max(0, Math.round(r * 255)));
   }
   // Audi's texture is about 0.3 on the body and carries the shading of the panels
@@ -458,18 +445,12 @@ function paintPixels(rgb, w, h, kind, opts) {
   return out;
 }
 
-function rimPixel(rgb, i, rims) {
-  if (rims === 'stock') return [rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]];
-  const v = Math.max(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]);
-  const t = smooth(clamp01((v - 0.62) / 0.3));
-  const f = rims === 'gunmetal' ? 0.24 + 0.76 * t : 0.1 + 0.3 * t;
-  return [rgb[3 * i] * f, rgb[3 * i + 1] * f, rgb[3 * i + 2] * f * 1.02];
-}
-
-/** the project's own wheels for the main menu picture (see menuwheels.js), null for Audi's; base: from baseCar */
+/** the chosen wheels for the main menu picture (see menuwheels.js); null for the A5's: Audi's picture shows those,
+ *  although the A4 has others in the 3D model. base: from baseCar */
 export function wheelsForMenu(base, entries, opts) {
-  if (!OWN[opts.wheels]) return null;
-  return menuWheels(new CarFile(base.bytes, entries).mesh('AU492_Tires'), base.atlas.data, MAT.RIM, 331, 173);
+  if (opts.wheels === 'a5') return null;
+  const car = new CarFile(base.bytes, entries), atlas = base.atlas || car.image('Car_Tex/AU492_Atlas_BW.png').img;
+  return menuWheels(car.mesh('AU492_Tires'), atlas.data, MAT.RIM, 331, 173, !OWN[opts.wheels]);
 }
 
 /** recoloured pixels (Uint8Array, same channels as the picture: RGB or RGBA) of one decoded picture;
@@ -525,8 +506,7 @@ export function recolour(img, kind, opts, own = null) {
       const wa = alpha[i] * wheels[i];
       const front = ba[i] * (1 - well[i] * wa);                // the wheel covers the arch's inside, the fender covers the wheel
       const oa = front + wa * (1 - front);
-      const wr = rimPixel(rims, i, opts.rims);
-      for (let c = 0; c < 3; c++) res[4 * i + c] = (body[3 * i + c] * front + wr[c] * wa * (1 - front)) / Math.max(oa, 1e-4);
+      for (let c = 0; c < 3; c++) res[4 * i + c] = (body[3 * i + c] * front + rims[3 * i + c] * wa * (1 - front)) / Math.max(oa, 1e-4);
       res[4 * i + 3] = oa;
     }
   }
@@ -571,7 +551,7 @@ export function buildPictures(orig, list, opts, log = () => {}, own = null) {
 /** all five files; originals: {NAME: Uint8Array}, data: data/au492.json */
 export function buildAll(originals, data, opts, log = () => {}) {
   const out = {};
-  const own = OWN[opts.wheels] ? wheelsForMenu(baseCar(originals.CARMENU_AU492, data.carmenu, opts, null, data.wheels), data.carmenu, opts) : null;
+  const own = opts.wheels === 'a5' ? null : wheelsForMenu(baseCar(originals.CARMENU_AU492, data.carmenu, opts, null, data.wheels), data.carmenu, opts);
   for (const name of NAMES) {
     log(name);
     out[name] = name === 'CARMENU_AU492'
