@@ -12,12 +12,11 @@ export const NAMES = ['MEKKA_COMPASS_AU492', 'OPS_AU492', 'ARA_AU492', 'CARMENU_
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
-  gloss: 0.4,              // the paint's reflections (3D): strength, and below 0.55 softness
+  gloss: 0.75,             // the paint's reflections (3D): strength, and below 0.55 softness
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
   wheels: 'a4',            // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493) | 'yspoke' | 'rotor', see wheels.js
   lowerCm: 9,              // 0..11
   windowTint: 0.82,        // glass opacity, stock 0.6
-  rearLights: 1.4,         // rear light brightness (3D), stock 1.0
 };
 
 // ------------------------------------------------------------------ colour helpers
@@ -66,7 +65,6 @@ export function materialEdits(opts) {
     ...(p.sharp ? [[MAT.PAINT, P.SPECULAR, [p.lamps, p.lamps, p.lamps]]] : []),
     [MAT.PLASTIC, P.DIFFUSE, [0.06, 0.06, 0.065]], [MAT.PLASTIC, P.CUBEMAP, [0.35, 0.35, 0.35]],
     [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], [MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]],
-    [MAT.REAR, P.DIFFUSE, [opts.rearLights, opts.rearLights, opts.rearLights]], [MAT.REAR, P.AMBIENT, [0.6, 0.6, 0.6]],
     [MAT.GLASS, P.GLASS_OPACITY, [opts.windowTint]],
   ];
   if (opts.blackOptic) {

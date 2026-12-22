@@ -29,18 +29,21 @@ GLASS_OPACITY = 0x729     # GlassShader BlendIntensity
 # node transform: 0x6B2 = [?, sx, sy, sz, rx, ry, rz, tx, ty, tz]; 0x6BB = translation y field
 SRT, TRANS_Y = 0x6B2, 0x6BB
 
-GLOSS = 0.4            # DEFAULTS.gloss
+GLOSS = 0.75           # DEFAULTS.gloss
+SHARP = min(1, max(0, (GLOSS - 0.55) / 0.35))           # above 0.55: hard edges in the reflection images
+REFLECT = 1 + 0.12 * SHARP if SHARP else GLOSS / 0.55
 MATERIALS = {
     # material: {property: rgb or float}
     # paint + headlights: neutral, reflections by the gloss
     'B9_CarPaintMaterial': {AMBIENT: (0.48, 0.48, 0.48), DIFFUSE: (0.75, 0.75, 0.77),
-                            CUBEMAP: tuple(v * (GLOSS / 0.55) for v in (0.6, 0.6, 0.62))},
+                            CUBEMAP: tuple(v * REFLECT for v in (0.6, 0.6, 0.62)),
+                            # without the lamps' spots, which are always soft
+                            **({SPECULAR: (1 - 0.92 * SHARP,) * 3} if SHARP else {})},
     # rings, badges, grille frame, window trim, roof rails: gloss black (black optic); stock: full reflection
     'B9_Alu': {DIFFUSE: (0.05, 0.05, 0.055), AMBIENT: (0.04, 0.04, 0.045),
                SPECULAR: (0.45, 0.45, 0.45), SPEC_EXP: 40.0, CUBEMAP: (0.22, 0.22, 0.23)},
     'B9_Plastic': {DIFFUSE: (0.06, 0.06, 0.065), CUBEMAP: (0.35, 0.35, 0.35)},
     'B9_Plastic_darker': {DIFFUSE: (0.03, 0.03, 0.034), CUBEMAP: (0.35, 0.35, 0.35)},
-    'B9_RearLights': {DIFFUSE: (1.4, 1.4, 1.4), AMBIENT: (0.6, 0.6, 0.6)},
     'GlassShader/Glass_New': {GLASS_OPACITY: 0.82},      # stock 0.6: the interior shone through
 }
 IMAGES = '/Resource Files/Images/'
@@ -152,8 +155,15 @@ def atlas(v, mesh):
     return np.where(paint, body, np.where(frame, v * 0.12, v))
 
 
-def soft(v):
-    """studio light: Audi's, blurred because of the low gloss"""
+def studio(v, top):
+    """studio light: Audi's, blurred below 55 % gloss, with harder edges above it (top: the image from above)"""
+    if SHARP:
+        x = v / v.max()
+        t = np.clip((x - 0.45) / 0.18, 0, 1) if top else np.clip((x - 0.4) / 0.12, 0, 1)
+        hard = t * t * (3 - 2 * t) * (1 if top else 0.35 + 0.65 * x)
+        return v.max() * (x + (hard - x) * SHARP)
+    if GLOSS == 0.55:
+        return v
     sigma = (0.55 - GLOSS) * 90
     r = int(np.ceil(sigma * 3))
     k = np.exp(-np.arange(-r, r + 1) ** 2 / (2 * sigma * sigma))
@@ -204,7 +214,8 @@ def main():
 
     mesh = orig[slice(*entry('/Mesh Data/AU492_Exterior'))]
     for name, fn in (('Car_Tex/AU492_Atlas_BW.png', lambda v: atlas(v, mesh)),
-                     ('Cubemap/minus_z.png', soft), ('Cubemap/plus_y.png', soft),
+                     ('Cubemap/minus_z.png', lambda v: studio(v, False)),
+                     ('Cubemap/plus_y.png', lambda v: studio(v, True)),
                      ('Cubemap_Window/grau.png', lambda v: v * 0),          # was a flat grey haze on all glass
                      ('Cubemap_Window/plus_y.png', lambda v: v * 0.45)):
         f = by_path[IMAGES + name][0]

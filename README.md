@@ -11,7 +11,7 @@ of the car on four other screens. Nothing else is changed: no coding, no adaptat
 
 | Screen | File on the MMI | What changes |
 |---|---|---|
-| Car menu, Audi drive select | `CARMENU_AU492.kzb` | 3D model: paint, trim, rims, ride height, glass, rear lights |
+| Car menu, Audi drive select | `CARMENU_AU492.kzb` | 3D model: paint, trim, rims, ride height, glass |
 | Main menu | `MAINWIZARD_AU492.kzb` | picture: paint, rings, rims, ride height |
 | Navigation compass | `MEKKA_COMPASS_AU492.kzb` | picture: paint |
 | Parking aid | `OPS_AU492.kzb` | 3 pictures from above: paint (the tiny cars in the parking icons stay silver) |
@@ -115,7 +115,7 @@ unzip `a4carmenu-rescue-card-….zip` and follow its `README.md` (also here:
    Each one gets a ✓ when it is recognised (by its checksum; names do not matter). They stay on your
    computer: the page does not upload anything. The browser keeps them for the next visit.
 4. **2 Look:** paint (presets or any colour), gloss, black optic, rim design (A4, A5 or two 20 inch designs), how
-   much lower, window tint, rear lights. The 3D preview shows the drive select and car menu views, or turn the car freely; hold
+   much lower, window tint. The 3D preview shows the drive select and car menu views, or turn the car freely; hold
    **Hold: stock** to compare with Audi's original. Below are the pictures of the other screens.
 5. **3 SD card package:** *Build package* (10 to 30 seconds), then *Download zip*.
 
@@ -182,7 +182,7 @@ needed in between.
 ## The ready-made look
 
 The repository also has a fixed look, made by the Python scripts in `tools/`: gloss black, black optic,
-Audi's silver rims, about 9 cm lower, darker windows, brighter rear lights. The customizer's
+Audi's silver rims, about 9 cm lower, darker windows. The customizer's
 defaults give the same look, except that its main menu picture shows the A4's rims.
 
 | | |
@@ -246,7 +246,7 @@ Everything is changed in place: every file keeps its size and its directory, so 
 has to know about the change.
 
 - **Materials** (floats in the material records): paint, `B9_Alu` (rings, badges, window trim, roof rails,
-  grille frame: full chrome reflection in stock), `B9_rim`, plastics, rear lights, glass opacity.
+  grille frame: full chrome reflection in stock), plastics, glass opacity.
 - **Texture** `AU492_Atlas_BW.png`: the headlights are painted in the same texture as the body and share
   its material, so the material stays bright and the body is made dark (or the paint's brightness) in the
   texture; grille frame and roof rails black. The rims
@@ -303,7 +303,7 @@ zip with `sd_package/mod/custom.sh` and the new checksums (the ready-made files 
 
 ### Preview image
 
-`preview.png` is made of screenshots of the customizer: *Hold for stock* and the default look with 75 % gloss. An older way to draw the
+`preview.png` is made of screenshots of the customizer: *Hold for stock* and the default look. An older way to draw the
 ready-made files without a browser:
 
 ```sh

@@ -18,7 +18,7 @@ function saveOpts() { localStorage.setItem('a4carmenu.opts', JSON.stringify(opts
 function loadOpts() {
   try {
     const o = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('a4carmenu.opts') || '{}') };
-    delete o.rims;                       // the rim colours of v1.0 and v1.1
+    delete o.rims; delete o.rearLights;  // options of v1.0 and v1.1
     return o;
   } catch { return { ...DEFAULTS }; }
 }
@@ -234,9 +234,6 @@ function syncControls() {
   const preset = SWATCHES.find(([, hex]) => hex === opts.paint);
   $('paintHex').textContent = preset ? preset[0] : opts.paint.toUpperCase();
   for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.v ? b.dataset.v === opts.paint : !preset);
-  for (const r of document.querySelectorAll('input[type=range]')) {
-    r.style.setProperty('--p', `${(100 * (r.value - r.min)) / (r.max - r.min)}%`);
-  }
   $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
   $('blackOptic').checked = opts.blackOptic;
   const haveDonor = !!originals[DONOR.name];
@@ -250,7 +247,10 @@ function syncControls() {
     : `The A5 design needs ${DONOR.name}.kzb: backup mode copies it to a4carmenu_backup/ (backups from before ${DONOR.label} wheels existed don't have it; run backup again).`;
   $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `${opts.lowerCm} cm` : 'stock height';
   $('windowTint').value = opts.windowTint; $('tintOut').textContent = opts.windowTint <= 0.6 ? 'stock' : Math.round(opts.windowTint * 100) + ' %';
-  $('rearLights').value = opts.rearLights; $('rearOut').textContent = opts.rearLights === 1 ? 'stock' : `${Math.round(opts.rearLights * 100)} %`;
+  // the sliders' bars, after their values are set
+  for (const r of document.querySelectorAll('input[type=range]')) {
+    r.style.setProperty('--p', `${(100 * (r.value - r.min)) / (r.max - r.min)}%`);
+  }
 }
 
 function controls() {
@@ -262,7 +262,7 @@ function controls() {
     $('swatches').insertBefore(b, $('swatches').querySelector('.custom'));
   }
   $('paint').oninput = (e) => { opts.paint = e.target.value; update(); };
-  for (const [id, key, what] of [['gloss', 'gloss', 'gloss'], ['lowerCm', 'lowerCm', 'pictures'], ['windowTint', 'windowTint', 'materials'], ['rearLights', 'rearLights', 'materials']]) {
+  for (const [id, key, what] of [['gloss', 'gloss', 'gloss'], ['lowerCm', 'lowerCm', 'pictures'], ['windowTint', 'windowTint', 'materials']]) {
     $(id).oninput = (e) => { opts[key] = +e.target.value; update(what); };
   }
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
@@ -301,7 +301,7 @@ function controls() {
 function summary(o) {
   return [`paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
     `${OWN[o.wheels] ? OWN[o.wheels].replace('″', ' inch') : o.wheels.toUpperCase()} rims`,
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, `rear lights ${o.rearLights}`].join(', ');
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`].join(', ');
 }
 
 async function build() {
