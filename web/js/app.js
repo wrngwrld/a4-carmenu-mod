@@ -154,16 +154,19 @@ function drawPictures(o) {
   }
 }
 
-let pending = 0;
+let pending = 0, todo = new Set();       // what the next textures update has to redo: changes in quick succession add up
 function update(what = 'all') {
   saveOpts();
   syncControls();
   // materials and ride height are instant, textures and pictures a moment later
   preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts) });
+  todo.add(what);
   clearTimeout(pending);
   pending = setTimeout(() => {
-    if (what === 'gloss') preview.setLook(cubesFor(opts));
-    else if (what !== 'materials') { showWheels(opts); preview.setLook({ atlasBW: atlasFor(opts), ...cubesFor(opts) }); }
+    const textures = [...todo].some((w) => w !== 'gloss' && w !== 'materials'), gloss = todo.has('gloss');
+    todo.clear();
+    if (gloss && !textures) preview.setLook(cubesFor(opts));
+    else if (textures) { showWheels(opts); preview.setLook({ atlasBW: atlasFor(opts), ...cubesFor(opts) }); }
     showPage(opts);
     drawPictures(opts);
   }, 120);
@@ -261,6 +264,7 @@ function controls() {
   const cmp = $('compare');
   const show = (stock) => {
     if (!car) return;
+    clearTimeout(pending); todo.clear();          // both looks are set completely below
     if (stock) { showWheels(null); preview.setLook(stockLook); showPage(null); drawPictures(null); } else { showWheels(opts); preview.setLook(lookFor(opts)); showPage(opts); drawPictures(opts); }
   };
   cmp.onpointerdown = () => show(true);
