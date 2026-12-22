@@ -6,8 +6,8 @@ records, found by (property id, record length) inside a named directory entry, a
 of the same format and byte length.
 
 The headlights (with their LED strips) are painted in the same texture and use the same material as the
-paint, the rings share theirs with the grille frame. So the materials stay bright and the *texture* is
-made black where the body is; gloss comes from sharper reflection images (Cubemap/*).
+paint, so the material stays neutral and the paint is in the *texture*. The same as web/js/build.js does
+with its DEFAULTS (tests/test_web_build.mjs compares them).
 
 usage: build_au492_mod.py DIR_JSON IN.kzb OUT.kzb          (needs numpy and Pillow)
 """
@@ -29,10 +29,12 @@ GLASS_OPACITY = 0x729     # GlassShader BlendIntensity
 # node transform: 0x6B2 = [?, sx, sy, sz, rx, ry, rz, tx, ty, tz]; 0x6BB = translation y field
 SRT, TRANS_Y = 0x6B2, 0x6BB
 
+GLOSS = 0.4            # DEFAULTS.gloss
 MATERIALS = {
     # material: {property: rgb or float}
-    # paint + headlights: about Audi's light, more ambient so that the LED strips glow; black is in the texture
-    'B9_CarPaintMaterial': {AMBIENT: (0.9, 0.9, 0.92), DIFFUSE: (0.75, 0.75, 0.77), CUBEMAP: (0.55, 0.55, 0.57)},
+    # paint + headlights: neutral, reflections by the gloss
+    'B9_CarPaintMaterial': {AMBIENT: (0.48, 0.48, 0.48), DIFFUSE: (0.75, 0.75, 0.77),
+                            CUBEMAP: tuple(v * (GLOSS / 0.55) for v in (0.6, 0.6, 0.62))},
     # rings, badges, grille frame, window trim, roof rails: gloss black (black optic); stock: full reflection
     'B9_Alu': {DIFFUSE: (0.05, 0.05, 0.055), AMBIENT: (0.04, 0.04, 0.045),
                SPECULAR: (0.45, 0.45, 0.45), SPEC_EXP: 40.0, CUBEMAP: (0.22, 0.22, 0.23)},
@@ -45,7 +47,7 @@ MATERIALS = {
 }
 IMAGES = '/Resource Files/Images/'
 MAT_PAINT, MAT_ALU, MAT_REAR, MAT_RIM = 336, 335, 339, 340                            # material numbers in the meshes
-BODY = 0.04                                              # brightness of the body in the texture
+PAINT = 0.03                                             # black: a trace of the panels' shading stays
 # parts of the paint texture that stay as they are (x, y in 1/1500 of the atlas): headlight, headlight seen
 # from above, mirror lamps
 KEEP = [(795, 1025, 1288, 1230), (1362, 1186, 1500, 1234), (1208, 1246, 1310, 1308)]
@@ -151,18 +153,21 @@ def atlas(v, mesh, tires):
     rim = np.asarray(uv_mask(tuv, tsubs, {MAT_RIM}, size).filter(ImageFilter.MaxFilter(5))) > 0
     t = np.clip((v - 0.62) / 0.3, 0, 1)
     gunmetal = v * (0.24 + 0.76 * t * t * (3 - 2 * t))         # dark, only the bright spoke faces stay
-    return np.where(paint, v * BODY, np.where(frame, v * 0.12, np.where(rim, gunmetal, v)))
+    k = (v / 0.34) ** 1.15                                     # Audi's body is about 0.3 bright
+    body = PAINT * (0.9 * np.minimum(k, 1) + 0.16 * np.clip(k - 1, 0, 1))
+    return np.where(paint, body, np.where(frame, v * 0.12, np.where(rim, gunmetal, v)))
 
 
-def softbox(v):
-    """studio light: same place, but steep edges instead of a wide grey falloff"""
-    t = np.clip((v / v.max() - 0.35) / 0.5, 0, 1)
-    return t * t * (3 - 2 * t) * 0.95 + 0.10 * v
-
-
-def light_strip(v):
-    """light at the sides: only its lower edge bright, so lines are crisp and big surfaces stay black"""
-    return 0.95 * (v / v.max()) ** 3.2
+def soft(v):
+    """studio light: Audi's, blurred because of the low gloss"""
+    sigma = (0.55 - GLOSS) * 90
+    r = int(np.ceil(sigma * 3))
+    k = np.exp(-np.arange(-r, r + 1) ** 2 / (2 * sigma * sigma))
+    k /= k.sum()
+    for axis in (1, 0):
+        pad = [(r, r) if a == axis else (0, 0) for a in (0, 1)]
+        v = np.apply_along_axis(lambda row: np.convolve(row, k, 'valid'), axis, np.pad(v, pad, 'edge'))
+    return v
 
 
 def main():
@@ -206,7 +211,7 @@ def main():
     mesh = orig[slice(*entry('/Mesh Data/AU492_Exterior'))]
     tires = orig[slice(*entry('/Mesh Data/AU492_Tires'))]
     for name, fn in (('Car_Tex/AU492_Atlas_BW.png', lambda v: atlas(v, mesh, tires)),
-                     ('Cubemap/minus_z.png', light_strip), ('Cubemap/plus_y.png', lambda v: softbox(v) * 0.45),
+                     ('Cubemap/minus_z.png', soft), ('Cubemap/plus_y.png', soft),
                      ('Cubemap_Window/grau.png', lambda v: v * 0),          # was a flat grey haze on all glass
                      ('Cubemap_Window/plus_y.png', lambda v: v * 0.45)):
         f = by_path[IMAGES + name][0]

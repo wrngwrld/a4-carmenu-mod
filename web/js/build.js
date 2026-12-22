@@ -11,7 +11,7 @@ export const NAMES = ['MEKKA_COMPASS_AU492', 'OPS_AU492', 'ARA_AU492', 'CARMENU_
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
-  gloss: 0.55,             // strength of the paint's reflections (3D)
+  gloss: 0.4,              // the paint's reflections (3D): strength, and below 0.55 softness
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
   rims: 'gunmetal',        // 'stock' | 'gunmetal' | 'black'
   wheels: 'a4',            // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493, see wheels.js)
@@ -27,20 +27,22 @@ export function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
 }
 
-/** the paint in the 3D model: body texture and material. The headlights share the paint's material, so it stays
- *  neutral and the paint is in the texture: `paint` is the colour of the body's texels (null: Audi's texture,
- *  scaled by `body`, for black and nearly black). `rgb`: the texture has to be a colour one. */
+/** the paint in the 3D model, the same way for every colour: body texture and material. The headlights share the
+ *  paint's material, so it stays neutral and the paint is in the texture: `paint` is the colour of the body's
+ *  texels. `rgb`: the texture has to be a colour one (neutral paints keep a grey one). */
 export function paintModel(opts) {
   const c = hexToRgb(opts.paint);
   const max = Math.max(...c), min = Math.min(...c), sat = max > 1e-3 ? (max - min) / max : 0;
   const g = opts.gloss / 0.55;
-  if (max > 0.1) {
-    const rgb = sat > 0.07;
-    return { paint: rgb ? c : [max, max, max], rgb, white: max * max * max * (1 - sat),
-      ambient: [0.9, 0.9, 0.92], diffuse: [0.75, 0.75, 0.77], cube: [0.36 * g, 0.36 * g, 0.38 * g] };
-  }
-  return { paint: null, rgb: false, body: 0.04 + 0.96 * Math.pow(max, 1.25),
-    ambient: [0.9, 0.9, 0.92], diffuse: [0.75, 0.75, 0.77], cube: [0.55 * g, 0.55 * g, 0.57 * g] };
+  const rgb = sat > 0.07 && max - min > 0.015;
+  const white = Math.pow(max, 6) * (1 - sat), a = 0.48 + 0.36 * white;
+  return {
+    paint: (rgb ? c : [max, max, max]).map((v) => 0.03 + 0.97 * v), rgb, white,     // black: a trace of the panels' shading
+    // little base light and Audi's own reflection images: depth, dark at the bottom and bright on top.
+    // White needs more base light, or it reads as silver.
+    ambient: [a, a, a], diffuse: [0.75, 0.75, 0.77], cube: [0.6 * g, 0.6 * g, 0.62 * g],
+    blur: Math.max(0, 0.55 - opts.gloss) * 90,                    // less gloss: weaker and softer reflections
+  };
 }
 
 // ------------------------------------------------------------------ 3D model (CARMENU)
@@ -141,27 +143,25 @@ function atlasMasks(car) {
  *  step (colour only): coarser levels to make it pack smaller, 24 = by 4 on the body, by 2 elsewhere */
 export function atlas(car, img, opts, step = 1) {
   const region = atlasMasks(car);
-  const { body, paint, rgb, white } = paintModel(opts);
+  const { paint, rgb, white } = paintModel(opts);
   const src = img.data, n = src.length;
   const grey = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const v = src[i] / 255;
     let r = v;
     const g = region[i];
-    if (g === 1) r = paint ? v : v * body;
-    else if (g === 2 && opts.blackOptic) r = v * 0.12;
+    if (g === 2 && opts.blackOptic) r = v * 0.12;
     else if (g === 3 && opts.rims !== 'stock') {
       const t = smooth(clamp01((v - 0.62) / 0.3));
       r = opts.rims === 'gunmetal' ? v * (0.24 + 0.76 * t) : v * (0.08 + 0.3 * t);
     }
     grey[i] = Math.min(255, Math.max(0, Math.round(r * 255)));
   }
-  if (!paint) return grey;
   // Audi's texture is about 0.3 on the body and carries the shading of the panels
   const bodyStep = step % 10 || 1, restStep = Math.floor(step / 10) || 1;
   const table = Array.from({ length: 256 }, (_, v) => {
     const q = Math.floor(v / bodyStep) * bodyStep / 255, k = Math.pow(q / 0.34, 1.15);
-    const top = 0.62 + 0.05 * white;                  // white: brighter, so that it does not read as silver
+    const top = 0.9 - 0.16 * white;                  // white: brighter, so that it does not read as silver
     return paint.map((c) => Math.round(255 * Math.min(1, c * (top * Math.min(k, 1) + 0.16 * Math.min(1, Math.max(0, k - 1))))));
   });
   if (!rgb) {
@@ -176,26 +176,24 @@ export function atlas(car, img, opts, step = 1) {
   return out;
 }
 
-// reflection images: steep-edged studio lights (fixed, part of the gloss look)
-export const CUBE_EDITS = {
-  'Cubemap/minus_z.png': (v, max) => 0.95 * Math.pow(v / max, 3.2),             // side light: crisp lower edge
-  'Cubemap/plus_y.png': (v, max) => {                                          // top light: softbox
-    const t = clamp01((v / max - 0.35) / 0.5);
-    return (smooth(t) * 0.95 + 0.1 * v) * 0.45;
-  },
-  'Cubemap_Window/grau.png': () => 0,                                          // flat grey haze on all glass
-  'Cubemap_Window/plus_y.png': (v) => v * 0.45,
-};
+/** The studio lights the car reflects. The paint's (Cubemap/*) are Audi's own, blurred when the gloss is low; the
+ *  windows' lose their flat grey haze and half of the light above. */
+export const CUBE_FACES = ['Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png'];
 
-/** grey channel of a (grey or grey+alpha) image, edited; returns the full new pixel data */
-export function cubeFace(img, name) {
-  const fn = CUBE_EDITS[name];
-  const ch = img.channels, n = img.width * img.height;
-  let max = 0;
-  for (let i = 0; i < n; i++) max = Math.max(max, img.data[i * ch] / 255);
-  const out = Uint8Array.from(img.data);
-  for (let i = 0; i < n; i++) out[i * ch] = Math.round(clamp01(fn(img.data[i * ch] / 255, max || 1)) * 255);
-  if (name === 'Cubemap_Window/grau.png') out.fill(0);          // all zero packs smallest; alpha is not used
+/** pixel data of a reflection image (grey or grey+alpha) for these options */
+export function cubeFace(img, name, opts) {
+  const { width: w, height: h, channels: ch } = img, n = w * h, out = Uint8Array.from(img.data);
+  if (name === 'Cubemap_Window/grau.png') return out.fill(0);          // all zero packs smallest; alpha is not used
+  if (name === 'Cubemap_Window/plus_y.png') {
+    for (let i = 0; i < n; i++) out[ch * i] = Math.round(0.45 * img.data[ch * i]);
+    return out;
+  }
+  const { blur } = paintModel(opts);
+  if (!blur) return out;
+  const v = new Float32Array(n);
+  for (let i = 0; i < n; i++) v[i] = img.data[ch * i];
+  const s = gaussianBlur(v, w, h, blur);
+  for (let i = 0; i < n; i++) out[ch * i] = Math.round(s[i]);
   return out;
 }
 
@@ -331,7 +329,10 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, 
     out.set(png, at.off);
     log(`Car_Tex/AU492_Atlas_BW.png: ${at.length} bytes, in colour${step > 1 ? ', step ' + step : ''}`);
   } else put('Car_Tex/AU492_Atlas_BW.png', atlas(src, base.atlas || at.img, opts));
-  for (const name of Object.keys(CUBE_EDITS)) put(name, cubeFace(src.image(name).img, name));
+  for (const name of CUBE_FACES) {
+    const im = src.image(name), data = cubeFace(im.img, name, opts);
+    if (data.some((v, i) => v !== im.img.data[i])) put(name, data);
+  }
   for (const name of Object.keys(DOORS)) {
     const im = src.image(name), { png, step } = doorPng(im, name, opts);
     out.set(png, im.off);

@@ -151,9 +151,10 @@ needed in between.
 - **Rim designs:** Audi's A4 rim or the A5's (tyre and rim taken from the A5 Sportback's file of the same
   firmware). The A5 design is in the 3D model only: the main menu picture keeps the A4 rim. The Q models'
   rims do not fit the wheel mesh.
-- The paint is in the body texture, so that the headlights and reflections stay white. Coloured paints need a colour
-  version of Audi's grey texture for that. **This has not been tried in an A4 yet**; the author of a similar mod for
-  the Q5 (same firmware) puts the paint into the texture as well. Black, silver and white keep a grey one.
+- Every paint is made the same way: it is in the body texture, so that the headlights and reflections, which share
+  its material, stay white. Coloured paints need a colour version of Audi's grey texture for that. **This has not
+  been tried in an A4 yet**; the author of a similar mod for the Q5 (same firmware) puts the paint into the texture
+  as well. Black, silver and white keep a grey one.
 - The pictures must keep their exact size in bytes (the MMI's file index is not rewritten). Busy colours
   can need slightly coarser colour steps in the small parking aid and trailer assist pictures; the build
   log says when.
@@ -241,8 +242,8 @@ has to know about the change.
   its material, so the material stays bright and the body is made dark (or the paint's brightness) in the
   texture; grille frame and roof rails black; rims darker except the brightest (polished) faces. The rims
   are in the tyre mesh (`AU492_Tires`), the rest in `AU492_Exterior`.
-- **Reflection images** (`Cubemap/*`, `Cubemap_Window/*`): studio lights with steep edges for gloss; the flat
-  grey haze on all glass removed.
+- **Reflection images** (`Cubemap/*`, `Cubemap_Window/*`): the paint's are Audi's own, blurred below 55 % gloss; the
+  flat grey haze on all glass removed.
 - **Ride height**: translation y of the Exterior, Glas and Interior nodes (left- and right-hand drive).
 - **Pictures**: recoloured; the main menu body also moved down. Every PNG is replaced by one with the same
   header and exactly the same byte length, padded with a private PNG chunk (`paDd`) that readers skip.

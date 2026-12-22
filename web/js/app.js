@@ -1,5 +1,5 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { atlas, baseCar, cubeFace, DEFAULTS, doorPicture, DOORS, lowerUnits, materials, NAMES, pageFor, pictures, recolour } from './build.js';
+import { atlas, baseCar, CUBE_FACES, cubeFace, DEFAULTS, doorPicture, DOORS, lowerUnits, materials, NAMES, pageFor, pictures, recolour } from './build.js';
 import { CarFile } from './kzb.js';
 import { customScript, makeZip, sha256 } from './pack.js';
 import { Preview } from './render.js';
@@ -72,22 +72,24 @@ const grey = (img) => {   // grey channel of a grey or grey+alpha image
   return out;
 };
 
-function lookFor(o) {
+function cubesFor(o) {
   const cubeNames = ['Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap/minus_y.png'];
   const winNames = ['Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png'];
   const face = (name) => {
     const img = car.image(name).img;
-    if (!o || !cubeFaceEdited(name)) return grey(img);
-    return grey({ ...img, data: cubeFace(img, name) });
+    if (!o || !CUBE_FACES.includes(name)) return grey(img);
+    return grey({ ...img, data: cubeFace(img, name, o) });
   };
+  return { cube: cubeNames.map(face), cubeWindow: winNames.map(face) };
+}
+function lookFor(o) {
   return {
     materials: materials(car, o),
     atlasBW: o ? atlasFor(o) : car.image('Car_Tex/AU492_Atlas_BW.png').img.data,
-    cube: cubeNames.map(face), cubeWindow: winNames.map(face),
+    ...cubesFor(o),
     dy: o ? -lowerUnits(o) : car.rideHeight(),
   };
 }
-const cubeFaceEdited = (name) => name !== 'Cubemap/minus_y.png';
 
 /** the start file for these options (A4 or A5 wheels), made once per choice */
 function baseFor(o) {
@@ -160,7 +162,8 @@ function update(what = 'all') {
   preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts) });
   clearTimeout(pending);
   pending = setTimeout(() => {
-    if (what !== 'materials') { showWheels(opts); preview.setLook({ atlasBW: atlasFor(opts) }); }
+    if (what === 'gloss') preview.setLook(cubesFor(opts));
+    else if (what !== 'materials') { showWheels(opts); preview.setLook({ atlasBW: atlasFor(opts), ...cubesFor(opts) }); }
     showPage(opts);
     drawPictures(opts);
   }, 120);
@@ -245,7 +248,7 @@ function controls() {
     $('swatches').insertBefore(b, $('swatches').querySelector('.custom'));
   }
   $('paint').oninput = (e) => { opts.paint = e.target.value; update(); };
-  for (const [id, key, what] of [['gloss', 'gloss', 'materials'], ['lowerCm', 'lowerCm', 'pictures'], ['windowTint', 'windowTint', 'materials'], ['rearLights', 'rearLights', 'materials']]) {
+  for (const [id, key, what] of [['gloss', 'gloss', 'gloss'], ['lowerCm', 'lowerCm', 'pictures'], ['windowTint', 'windowTint', 'materials'], ['rearLights', 'rearLights', 'materials']]) {
     $(id).oninput = (e) => { opts[key] = +e.target.value; update(what); };
   }
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };

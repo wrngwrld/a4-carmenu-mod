@@ -77,6 +77,19 @@ for (const n of NAMES) {
   check('colour: headlights as in stock', lamp === 0, lamp);
   check('colour: material stays neutral', Math.abs(car.material(336).cube[0] - car.material(336).cube[2]) < 0.05);
 }
+// gloss: Audi's reflection images from the default on, blurred below it; they must fit at every setting
+{
+  const { cubeFace } = await import('../web/js/build.js'), { encodePngExact } = await import('../web/js/png.js');
+  const car = new CarFile(orig.CARMENU_AU492, data.carmenu);
+  for (const name of ['Cubemap/minus_z.png', 'Cubemap/plus_y.png']) {
+    const im = car.image(name), at = (gloss) => cubeFace(im.img, name, { ...DEFAULTS, paint: '#1f4f9a', gloss });
+    check(name + ' stock at default gloss', at(0.55).every((v, i) => v === im.img.data[i]));
+    for (const g of [0.2, 0.3, 0.4, 0.5, 0.54]) {
+      const d = at(g), ok = [1, 2, 3, 4, 6, 8, 11, 16].some((s) => encodePngExact({ ...im.img, data: d.map((v, i) => (v !== im.img.data[i] ? Math.floor(v / s) * s : v)) }, im.png, im.length));
+      check(`${name} fits at gloss ${g}`, ok);
+    }
+  }
+}
 // white: brighter than Audi's silver, still a grey texture; the headlights stay
 {
   const car = new CarFile(buildAll(orig, data, { ...DEFAULTS, paint: '#ffffff' }).CARMENU_AU492, data.carmenu), im = car.image('Car_Tex/AU492_Atlas_BW.png').img;
