@@ -27,8 +27,6 @@ Tried in a car: A4 Avant, iPhone, from the PIN to the restart. It is as careful 
 same one: nothing is written unless every file has arrived whole and the MMI's own files are safely copied. Without the PIN
 nobody gets in. [How to set it up](#the-easy-way-from-your-phone) · [How it works inside](wifi_card/README.md)
 
-*It comes with v1.3. To try it before that, make the card from this repository: `tools/make_wifi_card.sh OUTDIR`.*
-
 ## What changes
 
 It changes five files of the MMI's user interface: the 3D model (car menu, Audi drive select) and the pictures
@@ -128,10 +126,6 @@ unzip them:
 - `a4carmenu-rescue-card-….zip`: the rescue card (step 3).
 
 Neither contains Audi's files.
-
-**A4 sedan:** v1.2 does not know it yet. Until v1.3 is released, download this repository instead (green *Code* button,
-*Download ZIP*) and use its folders `sd_package/mod` and `rescue_card`. In `sd_package/mod/a4carmenu/MODE`, write
-`backup` for step 2.
 
 ### 2. Copy the original files from your car (backup mode)
 
