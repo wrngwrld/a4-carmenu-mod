@@ -83,7 +83,11 @@ async function addFiles(items) {
   if (!complete(model) && other) model = other;
   listFiles(bad);
   showMissing(bad);
-  if (car && car.model === model) { update(); return; }        // the A5 file or the boot animations added later
+  if (car && car.model === model) {        // the A5 file or the boot animations added later: the look itself stays as it is
+    syncControls();
+    showBoot(opts);
+    return;
+  }
   showModel();
 }
 
@@ -100,12 +104,25 @@ function showModel() {
   syncControls();
 }
 
+/** in the car: the A5's file only when its rims are chosen (it is large) */
+async function a5FromCar() {
+  const say = (s) => { $('wheelsHint').textContent = s; };
+  say('Loading the A5 rims from the MMI …');
+  try {
+    const bytes = await original(DONOR.name + '.kzb');
+    if (!bytes) { say(`${DONOR.name}.kzb is not on the card.`); return; }
+    await addFiles([[DONOR.name, bytes]]);
+    opts.wheels = 'a5';
+    update();
+  } catch (e) { say(`Loading stopped: ${e.message}`); }
+}
+
 let loading = null;
-/** in the car: this model's files from the SD card, then what the boot animation and the A5's wheels need */
+/** in the car: this model's files from the SD card, then what the boot animation needs */
 async function loadFromCar() {
   if (loading === model) return;
   const m = loading = model, say = (s) => { $('carState').textContent = s; };
-  const need = [...m.files.map((n) => [n, '.kzb']), ...m.bootFiles.map((n) => [n, '.canim']), [DONOR.name, '.kzb']].filter(([n]) => !originals[n]);
+  const need = [...m.files.map((n) => [n, '.kzb']), ...m.bootFiles.map((n) => [n, '.canim'])].filter(([n]) => !originals[n]);
   try {
     for (const [n, end] of need) {
       if (model !== m) return;                 // another car was chosen meanwhile
@@ -337,7 +354,7 @@ function syncControls() {
   const haveDonor = !!originals[DONOR.name];
   if (car && !haveDonor && opts.wheels === 'a5') opts.wheels = 'a4';       // not before the files are loaded
   markSeg('wheels', opts.wheels);
-  $('wheels').querySelector('[data-v=a5]').disabled = !haveDonor;
+  $('wheels').querySelector('[data-v=a5]').disabled = !haveDonor && !IN_CAR;
   $('wheelsHint').textContent = OWN[opts.wheels]
     ? `Modelled for this project: larger rim, flatter tyre, in the 3D model and the main menu picture.${opts.wheels === 'rotor' ? '' : ' Not tried in a car yet.'}`
     : haveDonor
@@ -371,7 +388,7 @@ function controls() {
     $(id).oninput = (e) => { opts[key] = +e.target.value; update(what); };
   }
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
-  $('wheels').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.wheels = e.target.dataset.v; update(); } };
+  $('wheels').onclick = (e) => { if (IN_CAR && e.target.dataset.v === 'a5' && !originals[DONOR.name]) a5FromCar(); else if (e.target.dataset.v && !e.target.disabled) { opts.wheels = e.target.dataset.v; update(); } };
   $('boot').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.boot = e.target.dataset.v; saveOpts(); syncControls(); showBoot(opts, true); } };
   $('bootPlay').onclick = () => showBoot(opts, true);
   $('views').onclick = (e) => { if (e.target.dataset.v) { setView(e.target.dataset.v); preview.setView(e.target.dataset.v); } };
