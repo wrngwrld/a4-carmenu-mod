@@ -60,7 +60,7 @@ The virtual cockpit (the screen behind the steering wheel) is a separate unit wi
   exactly the expected one. That check is the guarantee that it only runs where it was made for.
   **Different car or firmware?** Run only the backup step (step 2). It changes nothing; it lists the
   checksums of the files in `a4carmenu_log.txt` on the card. Post them in a
-  [new issue](https://github.com/wrngwrld/a4-carmenu-mod/issues/new?template=my-car.yml) to find out
+  [new issue](https://github.com/wrngwrld/mmi-car-customizer/issues/new?template=my-car.yml) to find out
   whether your car can be supported.
 - **Audi's files are not in this repository.** They are Audi's copyright. You use the ones from your own
   car (the installer can copy them to the SD card for you, see step 2) or from the firmware archive.
@@ -72,7 +72,7 @@ The virtual cockpit (the screen behind the steering wheel) is a separate unit wi
 
 1. The installer (`sd_package/mod/`, in each release as `a4carmenu-sd-card-….zip`) is a script for M.I.B.'s *Run Custom Script*. It can copy the MMI's original files to
    the SD card (`backup`), install modified files (`install`), and put the originals back (`restore`).
-2. `web/` is the **customizer** (online at https://wrngwrld.github.io/a4-carmenu-mod/): a web page that runs in your browser. You load the original files,
+2. `web/` is the **customizer** (online at https://wrngwrld.github.io/mmi-car-customizer/): a web page that runs in your browser. You load the original files,
    choose the look while watching a preview of the MMI's real 3D model and pictures, and it makes a zip
    for the SD card.
 3. `wifi_card/` joins the two: installer and customizer on one SD card that stays in the car, used from your phone.
@@ -95,7 +95,7 @@ What the installer does to stay safe:
 You need: your M.I.B. SD card, a phone, and the car with the engine running or a battery charger connected. A computer only
 once, to prepare the two SD cards.
 
-1. From [**Releases**](https://github.com/wrngwrld/a4-carmenu-mod/releases/latest) (v1.3 or later) download
+1. From [**Releases**](https://github.com/wrngwrld/mmi-car-customizer/releases/latest) (v1.3 or later) download
    `a4carmenu-wifi-card-….zip`, unzip it and copy the **contents** of its `mod` folder into the `mod` folder on the M.I.B. card
    (replace files when asked).
 2. In the car: switch on the MMI's Wi-Fi hotspot and connect your phone to it. Card in, Green Engineering Menu → **m.i.b.** →
@@ -122,7 +122,7 @@ must not switch off during a run); about 30 minutes.
 
 ### 1. Download the latest release
 
-From [**Releases**](https://github.com/wrngwrld/a4-carmenu-mod/releases/latest) download these two zips and
+From [**Releases**](https://github.com/wrngwrld/mmi-car-customizer/releases/latest) download these two zips and
 unzip them:
 - `a4carmenu-sd-card-….zip`: the installer for your M.I.B. card.
 - `a4carmenu-rescue-card-….zip`: the rescue card (step 3).
@@ -165,7 +165,7 @@ unzip `a4carmenu-rescue-card-….zip` and follow its `README.md` (also here:
 
 ![The customizer: 3D preview of the car on the left, settings on the right](customizer.jpg)
 
-1. Open **https://wrngwrld.github.io/a4-carmenu-mod/** in your browser.
+1. Open **https://wrngwrld.github.io/mmi-car-customizer/** in your browser.
 
    Or run it from a copy of this repository: open a terminal in its folder, start a small local web
    server with `python3 -m http.server 8000` (Windows: `py -m http.server 8000`), leave it running and open

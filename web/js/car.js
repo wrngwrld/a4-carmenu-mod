@@ -48,7 +48,7 @@ function put(path, bytes, progress) {            // XMLHttpRequest: fetch does n
   });
 }
 
-const REPO = 'wrngwrld/a4-carmenu-mod';
+const REPO = 'wrngwrld/mmi-car-customizer';
 const numbers = (v) => (/^v(\d+)\.(\d+)/.exec(v) || [0, 0, 0]).slice(1, 3).map(Number);
 
 /** {online, card, latest}: is there a newer release than the one on the card? latest: its version, or null */

@@ -17,12 +17,12 @@ printf 'backup\n' > "$W/sd/mod/a4carmenu/MODE"
 printf '%s\n' "$V" > "$W/sd/mod/a4carmenu/VERSION"
 cat > "$W/sd/README.txt" <<T
 A4 (B9) MMI car files, $V
-https://github.com/wrngwrld/a4-carmenu-mod
+https://github.com/wrngwrld/mmi-car-customizer
 
 Copy the contents of the folder "mod" into the folder "mod" on your M.I.B. SD card.
 MODE already says "backup": running it copies the original files (A4 Avant and A4 sedan) to
 a4carmenu_backup/ on the card and changes nothing on the MMI.
-Then load those files in the customizer: https://wrngwrld.github.io/a4-carmenu-mod/
+Then load those files in the customizer: https://wrngwrld.github.io/mmi-car-customizer/
 The full guide is in the README on GitHub (link above).
 T
 
@@ -30,7 +30,7 @@ mkdir -p "$W/wifi"
 "$ROOT/tools/make_wifi_card.sh" "$W/wifi" "$V" > /dev/null
 cat > "$W/wifi/README.txt" <<T
 A4 (B9) MMI car files, $V: the customizer on your phone, over the car's Wi-Fi
-https://github.com/wrngwrld/a4-carmenu-mod
+https://github.com/wrngwrld/mmi-car-customizer
 
 Copy the contents of the folder "mod" into the folder "mod" on your M.I.B. SD card.
 In the car: Wi-Fi hotspot on, phone connected to it, Run Custom Script, then open the

@@ -460,7 +460,7 @@ async function lookForUpdate() {
   $('online').textContent = `Version on the card: ${card}. ` + (!online ? 'GitHub was not reached to look for updates (no internet on this phone?).' : latest ? '' : 'It is up to date.');
   if (!latest) return;
   $('updateText').textContent = `${latest} is there, this card has ${card}. Your phone downloads it and puts it on the SD card in the car. Your look on the MMI stays as it is.`;
-  $('updateNotes').href = `https://github.com/wrngwrld/a4-carmenu-mod/releases/tag/${latest}`;
+  $('updateNotes').href = `https://github.com/wrngwrld/mmi-car-customizer/releases/tag/${latest}`;
   $('update').hidden = false;
   $('updateGo').onclick = async () => {
     $('updateGo').disabled = true;

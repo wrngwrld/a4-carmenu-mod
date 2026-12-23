@@ -33,13 +33,13 @@ The [guide](https://github.com/$REPO#the-easy-way-from-your-phone) has the detai
 
 1. Download [a4carmenu-sd-card-$TAG.zip]($DL/a4carmenu-sd-card-$TAG.zip) and copy the contents of its \`mod\` folder into the \`mod\` folder on your M.I.B. SD card. \`MODE\` says \`backup\`: running it copies your car's original files and changes nothing.
 2. Make the rescue card from [a4carmenu-rescue-card-$TAG.zip]($DL/a4carmenu-rescue-card-$TAG.zip) (see its README).
-3. Choose your look in the [customizer](https://wrngwrld.github.io/a4-carmenu-mod/), build the package and install it.
+3. Choose your look in the [customizer](https://wrngwrld.github.io/mmi-car-customizer/), build the package and install it.
 
 The [step-by-step guide](https://github.com/$REPO#step-by-step) explains every step.
 
 **Already installed**
 
-Use the Wi-Fi card, or build a new package in the [customizer](https://wrngwrld.github.io/a4-carmenu-mod/) and install it over the one you have. Your backup stays.
+Use the Wi-Fi card, or build a new package in the [customizer](https://wrngwrld.github.io/mmi-car-customizer/) and install it over the one you have. Your backup stays.
 
 Only for the A4 B9 (Avant or sedan) with firmware \`MHI2Q_ER_AUG22_P5092_MU1329\`. Unofficial, at your own risk.
 T
