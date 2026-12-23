@@ -6,12 +6,23 @@ import { sha256 } from './pack.js';
 /** opened from the MMI? */
 export const IN_CAR = typeof location !== 'undefined' && new URLSearchParams(location.search).has('car');
 
-/** one of the originals from the card (Uint8Array), or null if it is not there. name: with its ending */
-export async function original(name) {
+/** one of the originals from the card (Uint8Array), or null if it is not there. name: with its ending; progress(0..1) */
+export async function original(name, progress = () => {}) {
   const r = await fetch('/original/' + name);
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(r.status === 403 ? 'the MMI asks for the PIN again: reload this page' : `${name}: error ${r.status}`);
-  return new Uint8Array(await r.arrayBuffer());
+  const all = +r.headers.get('Content-Length'), out = new Uint8Array(all), from = r.body.getReader();
+  let n = 0;
+  for (;;) {
+    const { done, value } = await from.read();
+    if (done) break;
+    if (n + value.length > all) throw new Error(name + ': more than expected');
+    out.set(value, n);
+    n += value.length;
+    progress(n / all);
+  }
+  if (n !== all) throw new Error(name + ' did not arrive whole');
+  return out;
 }
 
 /** sends the look and starts the installer. files: [[name, bytes, sha256]]; progress(sent, all) in bytes */

@@ -251,8 +251,20 @@ export function baseCar(orig, model, opts, donor, own) {
   return swapWheels(orig, model, donor);
 }
 
-/** the car menu file, modified (a new Uint8Array) */
-export function buildCarmenu(orig, model, opts, log = () => {}, donor = null, own = null) {
+/** what building consists of, for the progress bar: [[what, time it takes (measured, roughly in seconds on a computer)]] */
+export function buildSteps(model, opts) {
+  const slow = Math.max(...hexToRgb(opts.paint)) > 0.1, own = OWN[opts.wheels] || opts.wheels === 'a4';
+  return [
+    ...(own ? [['wheels', 0.1]] : []),
+    ...model.files.map((n) => n.slice(0, -model.id.length - 1)).flatMap((f) => (f === 'CARMENU'
+      ? [['body', slow ? 4.2 : 1.6], ['pages', 1.6]] : [[f, f === 'ARA' ? (slow ? 3.3 : 0.8) : f === 'OPS' ? 0.2 : 0.1]])),
+    ...(opts.boot === 'off' ? [] : [['boot', 0.7]]),
+  ];
+}
+
+/** the car menu file, modified (a new Uint8Array); step: told when the next of buildSteps begins */
+export function buildCarmenu(orig, model, opts, log = () => {}, donor = null, own = null, step = () => {}) {
+  step('body');
   const base = baseCar(orig, model, opts, donor, own);
   if (base.atlas) log(`${OWN[opts.wheels] || 'A5'} wheels in the 3D model`);
   const out = Uint8Array.from(base.bytes);
@@ -305,6 +317,7 @@ export function buildCarmenu(orig, model, opts, log = () => {}, donor = null, ow
     const im = src.image(name), data = cubeFace(im.img, name, opts);
     if (data.some((v, i) => v !== im.img.data[i])) put(name, data);
   }
+  step('pages');
   for (const [name, outlines] of Object.entries(model.doors)) {
     const im = src.image(name), { png, step } = doorPng(im, name, outlines, opts);
     out.set(png, im.off);
@@ -474,13 +487,15 @@ export function buildPictures(orig, model, file, opts, log = () => {}, own = nul
 }
 
 /** all five files; originals: {NAME: Uint8Array}, wheels: data/wheels.json */
-export function buildAll(originals, model, wheels, opts, log = () => {}) {
+export function buildAll(originals, model, wheels, opts, log = () => {}, step = () => {}) {
+  if (opts.wheels !== 'a5') step('wheels');
   const out = {}, carmenu = originals['CARMENU_' + model.id];
   const own = opts.wheels === 'a5' ? null : wheelsForMenu(baseCar(carmenu, model, opts, null, wheels), model, opts);
   for (const name of model.files) {
     log(name);
     const file = name.slice(0, -model.id.length - 1);
-    out[name] = file === 'CARMENU' ? buildCarmenu(carmenu, model, opts, log, originals[DONOR.name], wheels)
+    if (file !== 'CARMENU') step(file);
+    out[name] = file === 'CARMENU' ? buildCarmenu(carmenu, model, opts, log, originals[DONOR.name], wheels, step)
       : buildPictures(originals[name], model, file, opts, log, own);
   }
   return out;

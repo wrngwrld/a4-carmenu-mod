@@ -107,7 +107,7 @@ once, to prepare the two SD cards.
 5. Open the address on your phone, with the `http://` and the number at the end, and enter the PIN. If the phone complains that
    this Wi-Fi has no internet: stay connected.
 6. Choose your car and your look, tap **Install on the MMI** and leave the page open until it says *Your look is on its way*.
-   Building takes the phone a few minutes, coloured paints longest.
+   Building takes the phone about half a minute, longer if it is hot or busy; the bar shows how far it is.
 7. Watch the MMI: `written and checked` for every file, 20 seconds of saving, `DONE`, restart. If it says `FAILED`, do not
    restart; read the message (see *If something goes wrong*).
 
@@ -179,7 +179,7 @@ unzip `a4carmenu-rescue-card-….zip` and follow its `README.md` (also here:
 4. **2 Look:** paint (presets or any colour), gloss, black optic, rim design (A4, A5 or two 20 inch designs), how
    much lower, window tint, boot animation (left as it is unless you choose one). The 3D preview shows the drive select and car menu views, or turn the car freely; hold
    **Hold: stock** to compare with Audi's original. Below are the pictures of the other screens.
-5. **3 SD card package:** *Build package* (10 to 30 seconds), then *Download zip*.
+5. **3 SD card package:** *Build package* (a few seconds on a computer, about half a minute on a phone), then *Download zip*.
 
 ### 5. Install
 

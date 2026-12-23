@@ -43,6 +43,7 @@
             <span class="drop-hint">or drop them here</span>
             <button id="fromRepo" class="button quiet" hidden>Load from this repo</button>
           </div>
+          <div id="loadBar" class="bar" hidden></div>
           <ul id="fileList" class="files" aria-live="polite"></ul>
           <p class="fine from-pc">Only for firmware <span class="fw">MHI2Q_ER_AUG22_P5092_MU1329</span> in an A4 B9 (Avant or sedan).
             Each file is recognised by its checksum; names do not matter.</p>
@@ -118,6 +119,8 @@
       <h2><span class="step">3</span> <span class="from-pc">Make the SD card package</span><span class="in-car-only">Install it</span></h2>
       <p class="hint in-car-only" id="carState" aria-live="polite"></p>
       <button id="build" class="button metal wide">Build package</button>
+      <div id="buildBar" class="bar" hidden></div>
+      <p class="hint" id="buildHint">Takes a few seconds on a computer, about half a minute on a phone.</p>
       <div id="sent" class="sent" hidden>
         <h3 id="sentTitle"></h3>
         <p>The MMI checks every file and installs it; you can follow it on its screen. Then it restarts by itself.
@@ -152,7 +155,7 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'car', 'kzb', 'menuwheels', 'models', 'pack', 'pages', 'png', 'raster', 'render', 'sha256', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  const files = ['app', 'boot', 'build', 'car', 'kzb', 'menuwheels', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'sha256', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
   if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/wheels.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>

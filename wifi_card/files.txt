@@ -18,6 +18,7 @@ web/js/models.js a4carmenu/web/js/models.js
 web/js/pack.js a4carmenu/web/js/pack.js
 web/js/pages.js a4carmenu/web/js/pages.js
 web/js/png.js a4carmenu/web/js/png.js
+web/js/progress.js a4carmenu/web/js/progress.js
 web/js/raster.js a4carmenu/web/js/raster.js
 web/js/render.js a4carmenu/web/js/render.js
 web/js/sha256.js a4carmenu/web/js/sha256.js

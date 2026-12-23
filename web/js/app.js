@@ -1,11 +1,12 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { atlas, baseCar, CUBE_FACES, cubeFace, DEFAULTS, doorPicture, lowerUnits, materials, pageFor, pictures, recolour, wheelsForMenu } from './build.js';
+import { atlas, baseCar, buildSteps, CUBE_FACES, cubeFace, DEFAULTS, doorPicture, lowerUnits, materials, pageFor, pictures, recolour, wheelsForMenu } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { findUpdate, IN_CAR, install, original, restore, update as updateCard } from './car.js';
 import { CarFile } from './kzb.js';
 import { MODELS } from './models.js';
 import { customScript, makeZip, sha256 } from './pack.js';
 import { carPages, driveModes, PAGES } from './pages.js';
+import { Progress } from './progress.js';
 import { Preview } from './render.js';
 import { clearFiles, loadFile, saveFile } from './store.js';
 import { DONOR, OWN } from './wheels.js';
@@ -13,6 +14,8 @@ import { DONOR, OWN } from './wheels.js';
 const $ = (id) => document.getElementById(id);
 const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#e9e9e6'],
   ['Dark blue', '#14223f'], ['Blue', '#1f4f9a'], ['Red', '#8a0f12'], ['Green', '#1f3a2c']];
+const STEP_NAMES = { wheels: 'Wheels', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist', body: 'Body of the 3D car',
+  pages: 'Pages of the car menu', MAINWIZARD: 'Main menu', boot: 'Boot animation' };
 const PICTURE_NAMES = { MAINWIZARD: 'Main menu', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist' };
 // every file the page knows, by its checksum: the cars' own, their boot animations and the A5's for its wheels
 const KNOWN = new Map([...Object.values(MODELS).flatMap((m) => [...Object.entries(m.sums), ...Object.entries(m.bootSums)]), [DONOR.name, DONOR.sha]].map(([n, s]) => [s, n]));
@@ -123,11 +126,15 @@ async function loadFromCar() {
   if (loading === model) return;
   const m = loading = model, say = (s) => { $('carState').textContent = s; };
   const need = [...m.files.map((n) => [n, '.kzb']), ...m.bootFiles.map((n) => [n, '.canim'])].filter(([n]) => !originals[n]);
+  // sizes in MB: how much of the bar each file is
+  const bar = new Progress($('loadBar'), m.files.map((n) => [n, { CARMENU: 6, MAINWIZARD: 1.5, ARA: 1, OPS: 0.7 }[n.slice(0, -m.id.length - 1)] || 0.2]), (n) => `Loading ${n}.kzb from the MMI`);
   try {
     for (const [n, end] of need) {
       if (model !== m) return;                 // another car was chosen meanwhile
       say(`Loading from the MMI: ${n}${end}`);
-      const bytes = await original(n + end);
+      const own = m.files.includes(n);
+      if (own) bar.step(n);
+      const bytes = await original(n + end, (x) => { if (own) bar.at(x); });
       if (bytes) await addFiles([[n, bytes]]);
       else if (m.files.includes(n)) throw new Error(`${n}${end} is not on the card`);
     }
@@ -135,6 +142,7 @@ async function loadFromCar() {
   } catch (e) {
     say(`Loading stopped: ${e.message}`);
   } finally {
+    bar.stop();
     if (loading === m) loading = null;
   }
 }
@@ -446,7 +454,7 @@ function summary(o) {
 function sentToMmi(title) {
   $('sentTitle').textContent = title;
   $('sent').hidden = false;
-  $('build').hidden = true; $('restore').hidden = true;
+  $('build').hidden = true; $('restore').hidden = true; $('buildHint').hidden = true;
   $('sent').scrollIntoView({ block: 'center' });
 }
 async function putBack() {
@@ -478,20 +486,22 @@ async function lookForUpdate() {
 async function build() {
   if (IN_CAR && !confirm(`Install this look for the ${model.label}? Leave the ignition on until the MMI has restarted.`)) return;
   const log = $('log');
-  $('logBox').hidden = false; $('logBox').open = true; log.textContent = '';
+  $('logBox').hidden = false; $('logBox').open = false; log.textContent = '';
   $('build').textContent = 'Building…';
   $('done').hidden = true;
   $('build').disabled = true;
   const say = (s) => { log.textContent += s + '\n'; log.scrollTop = log.scrollHeight; };
-  const o = { ...opts };
+  const o = { ...opts }, steps = buildSteps(model, o), work = steps.reduce((n, [, t]) => n + t, 0);
+  const bar = new Progress($('buildBar'), [...steps, ...(IN_CAR ? [['send', 0.6 * work]] : [])], (s) => (s === 'send' ? 'Sending to the MMI' : `Building: ${STEP_NAMES[s]}`));
   // only this car's files go into the package
   const mine = Object.fromEntries([...model.files, ...model.bootFiles, DONOR.name].filter((n) => originals[n]).map((n) => [n, originals[n]]));
   try {
-    say('Building (about 10 to 20 seconds) …');
+    say('Building …');
     const { built, boot } = await new Promise((ok, no) => {
       const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
       w.onmessage = (e) => {
-        if (e.data.log) say('  ' + e.data.log);
+        if (e.data.step) bar.step(e.data.step);
+        else if (e.data.log) say('  ' + e.data.log);
         else if (e.data.error) { w.terminate(); no(new Error(e.data.error)); } else { w.terminate(); ok(e.data); }
       };
       w.onerror = (e) => { w.terminate(); no(new Error(e.message || 'worker failed')); };
@@ -508,7 +518,8 @@ async function build() {
     if (IN_CAR) {
       const files = [...model.files.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : [])];
       say('Sending to the MMI …');
-      await install(model.id, files, (n, all) => { $('build').textContent = `Sending ${Math.round((100 * n) / all)} %`; });
+      bar.step('send');
+      await install(model.id, files, (n, all) => bar.at(n / all));
       sentToMmi('Your look is on its way');
       say('Sent.');
       return;
@@ -528,7 +539,9 @@ async function build() {
     say('Done.');
   } catch (e) {
     say('FAILED: ' + e.message);
+    $('logBox').open = true;
   } finally {
+    bar.stop();
     $('build').disabled = false;
     $('build').textContent = IN_CAR ? 'Install on the MMI' : 'Build package again';
   }
