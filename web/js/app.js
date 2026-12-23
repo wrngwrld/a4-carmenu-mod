@@ -10,6 +10,7 @@ import { carPages, driveModes, PAGES } from './pages.js';
 import { Progress } from './progress.js';
 import { Preview } from './render.js';
 import { clearFiles, loadFile, saveFile } from './store.js';
+import { BUMPERS } from './bumpers.js';
 import { DONOR, OWN } from './wheels.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,7 +31,7 @@ const hashes = {};                 // checksums asked for: number -> what waits 
 let asked = 0, hashed = 0, builder = null;
 worker.onmessage = ({ data: m }) => {
   if (m.hashed) { hashes[m.hashed](m.sha); delete hashes[m.hashed]; }
-  else if (m.ready) { if (m.ready === asked) wheelsReady(m); }
+  else if (m.ready) { if (m.ready === asked) shapeReady(m); }
   else if (m.error && m.of === 'preview') { $('busy').hidden = true; $('caption').textContent = 'No preview: ' + m.error; }
   else builder?.(m);
 };
@@ -44,6 +45,7 @@ function saveOpts() { localStorage.setItem('a4carmenu.opts', JSON.stringify(opts
 function loadOpts() {
   try {
     const o = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('a4carmenu.opts') || '{}') };
+    if (!BUMPERS[o.bumpers]) o.bumpers = DEFAULTS.bumpers;
     delete o.rims; delete o.rearLights;  // options of v1.0 and v1.1
     return o;
   } catch { return { ...DEFAULTS }; }
@@ -191,26 +193,29 @@ const grey = (img) => {   // grey channel of a grey or grey+alpha image
 let cubes = {};                    // the reflection images by gloss: only it changes them
 const cubesFor = (o) => cubes[o ? o.gloss : 'stock'] ||= reflections(car, o);
 
-let tires = null, shownWheels = '';        // the chosen wheels' mesh, and which the graphics card has
-/** asks the worker for the chosen wheels, if the preview does not have them yet */
-function askWheels() {
-  if (shownWheels === opts.wheels) return;
+let shape = {}, shown = '';        // the meshes with the chosen wheels and bumpers, and which the graphics card has
+const shapeOf = (o) => `${o.wheels} ${o.bumpers}`;
+/** asks the worker for the chosen wheels and bumpers, if the preview does not have them yet */
+function askShape() {
+  if (shown === shapeOf(opts)) return;
   $('busy').hidden = false;
-  worker.postMessage({ prepare: { id: ++asked, car: model.id, opts: { wheels: opts.wheels } } });
+  worker.postMessage({ prepare: { id: ++asked, car: model.id, opts: { wheels: opts.wheels, bumpers: opts.bumpers } } });
 }
-function wheelsReady({ wheels, mesh, body, region }) {
+function shapeReady({ shape: of, tires, exterior, body, region }) {
   $('busy').hidden = true;
   if (!preview.setBody) return;
-  tires = mesh; shownWheels = wheels;
-  preview.setMesh('Tires', mesh);
+  shape = { Tires: tires, Exterior: exterior }; shown = shapeOf(of);
+  if (!comparing) setShape(shape);
   preview.setBody('look', body, region);
   repaint();
 }
 
+const setShape = (meshes) => { for (const [name, m] of Object.entries(meshes)) preview.setMesh(name, m); };
+
 let comparing = false, picturesLater = 0;
 /** the 3D car in this look at once, the pictures a moment later */
 function repaint() {
-  if (!car || !shownWheels || comparing) return;
+  if (!car || !shown || comparing) return;
   preview.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1);
   preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts), ...cubesFor(opts) });
   clearTimeout(picturesLater);
@@ -278,7 +283,7 @@ function showBoot(o, play = false) {
   $('bootBox').hidden = !on;
   cancelAnimationFrame(bootRun);
   if (!on) return;
-  if (o && !shownWheels) return;         // not ready yet
+  if (o && !shown) return;         // not ready yet
   const anim = o ? bootLook(originals, model, o.boot, preview.photographer(car, model, o.blackOptic)) : readAnimation(originals[model.boot[opts.boot]]);
   const { order, duration, alpha } = bootFrames(anim), g = $('bootCanvas').getContext('2d');
   for (const l of order) {
@@ -300,7 +305,7 @@ function update() {
   saveOpts();
   syncControls();
   if (!car) return;
-  askWheels();
+  askShape();
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(repaint);
 }
@@ -310,7 +315,7 @@ function start() {
   $('forget').hidden = false;
   car = new CarFile(carmenu(), model);
   pages = carPages(car); drive = driveModes(car);
-  shownWheels = ''; cubes = {}; hasStock = false; overlayCache = {};
+  shown = ''; cubes = {}; hasStock = false; overlayCache = {};
   if (!preview) try {
     preview = new Preview($('gl'));
   } catch (e) {
@@ -372,6 +377,7 @@ function syncControls() {
     ? (opts.wheels === 'a5' ? "The A5's tyre and rim on your car, in the 3D model. Audi's main menu picture shows this rim too." : "Audi's design for this car, now in the main menu picture too (Audi shows the A5's rim there).")
     : `The A5 design needs ${DONOR.name}.kzb: backup mode copies it to a4carmenu_backup/ (backups from before ${DONOR.label} wheels existed don't have it; run backup again).`;
   if (car && !haveBoot()) opts.boot = 'off';
+  markSeg('bumpers', opts.bumpers);
   markSeg('boot', opts.boot);
   for (const b of $('boot').querySelectorAll('button')) b.disabled = b.dataset.v !== 'off' && !haveBoot();
   $('bootHint').textContent = !haveBoot()
@@ -400,6 +406,7 @@ function controls() {
   }
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
   $('wheels').onclick = (e) => { if (IN_CAR && e.target.dataset.v === 'a5' && !originals[DONOR.name]) a5FromCar(); else if (e.target.dataset.v && !e.target.disabled) { opts.wheels = e.target.dataset.v; update(); } };
+  $('bumpers').onclick = (e) => { if (e.target.dataset.v) { opts.bumpers = e.target.dataset.v; update(); } };
   $('boot').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.boot = e.target.dataset.v; saveOpts(); syncControls(); showBoot(opts, true); } };
   $('bootPlay').onclick = () => showBoot(opts, true);
   $('views').onclick = (e) => { if (e.target.dataset.v) { setView(e.target.dataset.v); preview.setView(e.target.dataset.v); } };
@@ -412,15 +419,15 @@ function controls() {
   $('reset').onclick = () => { opts = { ...DEFAULTS }; update(); };
   const cmp = $('compare');
   const swap = (on) => {
-    if (!car || on === comparing || !shownWheels) return;
+    if (!car || on === comparing || !shown) return;
     comparing = on;
     if (on) {
       if (!hasStock) { preview.setBody('stock', car.image('ATLAS').img.data, null); hasStock = true; }
-      preview.setMesh('Tires', car.mesh('Tires'));
+      setShape({ Tires: car.mesh('Tires'), Exterior: car.mesh('Exterior') });
       preview.paint('stock', paintTable(opts), 1);
       preview.setLook({ materials: materials(car, null), ...cubesFor(null), dy: car.rideHeight() });
       showPage(null); drawPictures(null); showBoot(null);
-    } else { preview.setMesh('Tires', tires); repaint(); }
+    } else { setShape(shape); repaint(); }
   };
   cmp.onpointerdown = () => swap(true);
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) cmp.addEventListener(ev, () => swap(false));
@@ -455,7 +462,7 @@ function controls() {
 
 function summary(o) {
   return [model.label, `paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
-    `${OWN[o.wheels] ? OWN[o.wheels].replace('″', ' inch') : o.wheels.toUpperCase()} rims`,
+    `${OWN[o.wheels] ? OWN[o.wheels].replace('″', ' inch') : o.wheels.toUpperCase()} rims`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
     `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${BOOT[o.boot].label}`] : [])].join(', ');
 }
 
@@ -556,7 +563,8 @@ async function build() {
 
 (async () => {
   model = MODELS[localStorage.getItem('a4carmenu.car')] || MODELS.AU492;
-  worker.postMessage({ wheels: await (await fetch('data/wheels.json')).json() });
+  const [own, sline] = await Promise.all(['wheels', 'sline'].map(async (n) => (await fetch(`data/${n}.json`)).json()));
+  worker.postMessage({ wheels: { ...own, sline } });
   opts = loadOpts();
   controls();
   syncControls();

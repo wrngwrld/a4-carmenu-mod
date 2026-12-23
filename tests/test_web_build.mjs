@@ -14,7 +14,7 @@ import { DONOR, halfRoundTrip, OWN, ownWheels, swapWheels } from '../web/js/whee
 
 const root = new URL('..', import.meta.url).pathname;
 const model = MODELS.AU492, NAMES = model.files, DOORS = model.doors;
-const wheels = JSON.parse(readFileSync(root + 'web/data/wheels.json', 'utf8'));
+const wheels = { ...JSON.parse(readFileSync(root + 'web/data/wheels.json', 'utf8')), sline: JSON.parse(readFileSync(root + 'web/data/sline.json', 'utf8')) };
 const orig = {}, py = {};
 for (const n of NAMES) {
   orig[n] = new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`));
@@ -347,6 +347,35 @@ for (const m of Object.values(MODELS)) {
     check('sedan: boot lid painted', red(1950, 1650) > 50, red(1950, 1650));
     check('sedan: headlight not painted', red(1950, 1470) === 0, red(1950, 1470));
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
+}
+
+// the S line bumpers (web/js/bumpers.js, data/sline.json)
+for (const m of Object.values(MODELS)) {
+  let files;
+  try { files = Object.fromEntries(m.files.map((n) => [n, new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`))])); } catch { console.log('skip S line: no files of the ' + m.label); continue; }
+  const name = 'CARMENU_' + m.id, was = new CarFile(files[name], m), E = was.mesh('Exterior'), what = `${m.label} S line`;
+  const L = was.meshLayout('Exterior');
+  for (const o of [{}, { paint: '#1f4f9a', blackOptic: false }]) {
+    const full = { ...DEFAULTS, ...o, bumpers: 'sline' }, b = await buildAll(files, m, wheels, full), plain = await buildAll(files, m, wheels, { ...full, bumpers: 'a4' });
+    check(`${what}: sizes`, m.files.every((n) => b[n].length === files[n].length));
+    const car = new CarFile(b[name], m), N = car.mesh('Exterior');
+    check(`${what}: mesh counts`, N.count === E.count && N.subs.every((x, i) => x.mat === E.subs[i].mat && x.indices.length === E.subs[i].indices.length));
+    check(`${what}: points in range`, N.subs.every((x) => x.indices.every((i) => i < N.count)) && N.positions.every(Number.isFinite) && N.uvs.every(Number.isFinite));
+    const box = (g, a, f) => { let v = f === Math.max ? -Infinity : Infinity; for (const x of g.subs) for (const i of x.indices) v = f(v, g.positions[3 * i + a]); return v; };
+    check(`${what}: outer size`, [0, 1, 2].every((a) => [Math.min, Math.max].every((f) => Math.abs(box(N, a, f) - box(E, a, f)) < 0.05)), [0, 1, 2].map((a) => [box(N, a, Math.min), box(N, a, Math.max)]).join(' | '));
+    const off = (g) => g.subs.reduce((n, x) => n + [...new Set(x.indices)].filter((i) => Math.abs(Math.hypot(...g.normals.subarray(3 * i, 3 * i + 3)) - 1) > 0.06).length, 0);
+    check(`${what}: normals`, off(N) <= off(E), `${off(N)}, Audi's ${off(E)}`);
+    let sym = 0; const pts = new Set(); const k = (x, y, z) => [x, y, z].map((v) => v.toFixed(2)).join();
+    for (const x of N.subs) for (const i of new Set(x.indices)) pts.add(k(N.positions[3 * i], N.positions[3 * i + 1], Math.abs(N.positions[3 * i + 2])) + (N.positions[3 * i + 2] > 0));
+    for (const q of pts) if (q.endsWith('true') && !pts.has(q.slice(0, -4) + 'false')) sym++;
+    check(`${what}: both sides alike`, sym < pts.size * 0.1, `${sym} of ${pts.size}`);
+    // in the car menu file only the mesh and the pictures differ from the same look with Audi's bumpers
+    const at = car.image('ATLAS'), end = L.subs.at(-1).off + L.subs.at(-1).cnt * 2;
+    let else_ = 0;
+    for (let i = 0; i < b[name].length; i++) if (b[name][i] !== plain[name][i] && !(i >= L.base && i < end) && !(i >= at.off && i < at.off + at.length)) else_++;
+    check(`${what}: nothing else changed`, else_ === 0, else_);
+    check(`${what}: seen on the compass`, b['MEKKA_COMPASS_' + m.id].some((v, i) => v !== plain['MEKKA_COMPASS_' + m.id][i]));
+  }
 }
 
 console.log(`web build: ${pass} passed, ${fail} failed`);

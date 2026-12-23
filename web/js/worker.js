@@ -9,13 +9,12 @@ import { DONOR } from './wheels.js';
 
 const originals = {};
 let wheels;
-const regions = {};                 // by car
+const regions = {};                 // by car and bumpers
 
-/** the wheels' mesh, the body texture with them, and what its texels are */
+/** the meshes with the chosen wheels and bumpers, the body texture with them, and what its texels are */
 function prepare({ id, car, opts }) {
-  const carmenu = originals['CARMENU_' + car], base = baseCar(carmenu, MODELS[car], opts, originals[DONOR.name], wheels);
-  regions[car] ||= atlasMasks(base.car);
-  self.postMessage({ ready: id, wheels: opts.wheels, mesh: base.car.mesh('Tires'), body: (base.atlas || base.car.image('ATLAS').img).data, region: regions[car] });
+  const carmenu = originals['CARMENU_' + car], base = baseCar(carmenu, MODELS[car], opts, originals[DONOR.name], wheels), region = regions[car + opts.bumpers] ||= atlasMasks(base.car);
+  self.postMessage({ ready: id, shape: opts, tires: base.car.mesh('Tires'), exterior: base.car.mesh('Exterior'), body: (base.atlas || base.car.image('ATLAS').img).data, region });
 }
 
 async function build({ car, opts }) {

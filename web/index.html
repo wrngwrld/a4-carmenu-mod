@@ -105,6 +105,12 @@
       </div>
       <p class="hint" id="wheelsHint"></p></div>
 
+    <div class="field"><div class="label"><span>Bumpers</span></div>
+      <div class="seg two" id="bumpers">
+        <button data-v="a4">Standard</button><button data-v="sline">S line</button>
+      </div>
+      <p class="hint">S line: front and rear bumper of model year 2019, modelled for this project. The grille stays Audi's.</p></div>
+
     <label class="field"><span class="label"><span>Lowered</span><output id="lowerOut"></output></span>
       <input type="range" id="lowerCm" min="0" max="11" step="1"></label>
 
@@ -159,8 +165,8 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'car', 'carpics', 'draw', 'kzb', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'sha256', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
-  if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/wheels.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
+  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'draw', 'kzb', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'sha256', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/wheels.json', 'data/sline.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>
 </body>

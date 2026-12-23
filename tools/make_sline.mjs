@@ -1,0 +1,100 @@
+// The S line bumpers for the A4's 3D model (web/data/sline.json), modelled here from outlines measured on photos:
+//   node tools/make_sline.mjs files
+// files: folder with CARMENU_AU492.orig.kzb and CARMENU_AU491.orig.kzb. A mesh's size in the file is fixed, so the new
+// parts take the place of the old bumpers' triangles and of ones that are saved where the body is nearly flat.
+// What is written has no Audi data in it: which triangles change, the new parts' own points, and for points on the old
+// surface (where it is cut) only between which three points of the file they lie. web/js/bumpers.js puts it in.
+import { deflateSync } from 'node:zlib';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { atlasMasks } from '../web/js/build.js';
+import { CarFile } from '../web/js/kzb.js';
+import { MODELS } from '../web/js/models.js';
+import { toHalf } from '../web/js/wheels.js';
+import { build, LIFT, opening, shadow, SPOT, TRIMS } from './sline/front.mjs';
+import { buildRear, rearPicture, SPOTR, TRIMSR } from './sline/rear.mjs';
+import { thin } from './sline/thin.mjs';
+
+const dir = process.argv[2] || 'files', PAINT = 336;
+const pack = (a) => deflateSync(Buffer.from(a.buffer, a.byteOffset, a.byteLength), { level: 9 }).toString('base64');
+const sizes = (m) => Object.fromEntries(m.subs.map((s) => [s.mat, s.indices.length / 3]));
+
+const out = { lift: LIFT };
+for (const id of ['AU492', 'AU491']) {
+  const car = new CarFile(new Uint8Array(readFileSync(`${dir}/CARMENU_${id}.orig.kzb`)), MODELS[id]);
+  const E = car.mesh('Exterior'), img = car.image('ATLAS').img, region = atlasMasks(car), room = sizes(E);
+  const make = (m) => buildRear(build(m, img.data, region, id), E, id);
+  const over = sizes(make(E))[PAINT] - room[PAINT];
+  const t = thin(E, over + 4, { locked: ([x, y]) => (x < -2.55 && y < 0.86) || (x > 2.85 && y < 0.8) });
+  const r = make({ ...E, subs: E.subs.map((s) => (s.mat === PAINT ? { ...s, indices: t.indices } : s)) });
+  const now = sizes(r);
+  for (const k in room) if (now[k] > room[k]) throw new Error(`${id}: material ${k} has ${now[k]} triangles, room for ${room[k]}`);
+
+  // triangles that are the same as before keep their place, the others go where one was given up
+  const full = (m, i) => [m.positions[3 * i], m.positions[3 * i + 1], m.positions[3 * i + 2], m.normals[3 * i], m.normals[3 * i + 1], m.normals[3 * i + 2], m.uvs[2 * i], m.uvs[2 * i + 1]];
+  const key = (v) => v.map(toHalf).join();
+  const kOld = Array.from({ length: E.count }, (_, i) => key(full(E, i))), used = new Set(), tris = {}, fresh = [];
+  for (const s of E.subs) {
+    const places = new Map(), free = new Set();
+    for (let p = 0; p < s.indices.length; p += 3) {
+      const k = [0, 1, 2].map((j) => kOld[s.indices[p + j]]).join('|');
+      if (!places.has(k)) places.set(k, []);
+      places.get(k).push(p / 3); free.add(p / 3);
+    }
+    const ix = r.subs.find((x) => x.mat === s.mat).indices, open = [];
+    for (let p = 0; p < ix.length; p += 3) {
+      const was = places.get([0, 1, 2].map((j) => key(full(r, ix[p + j]))).join('|'))?.pop();
+      if (was === undefined) open.push([ix[p], ix[p + 1], ix[p + 2]]);
+      else { free.delete(was); for (let j = 0; j < 3; j++) used.add(s.indices[3 * was + j]); }
+    }
+    fresh.push([s, [...free], open]);
+  }
+  const at = new Map();                                        // a point -> its number in the file
+  for (const i of used) at.set(kOld[i], i);
+  const spare = Array.from({ length: E.count }, (_, i) => i).filter((i) => !used.has(i)), added = [];
+  for (const [s, free, open] of fresh) {
+    const list = [], [first] = used;
+    free.forEach((place, n) => {
+      const ids = n < open.length ? open[n].map((i) => {
+        const v = full(r, i), k = key(v);
+        if (!at.has(k)) { if (!spare.length) throw new Error(id + ': too many points'); at.set(k, spare.pop()); added.push([at.get(k), v]); }
+        return at.get(k);
+      }) : [first, first, first];   // left over: empty
+      list.push(place, ...ids);
+    });
+    if (list.length) tris[s.mat] = pack(Uint16Array.from(list));
+  }
+
+  // points on the old surface: as weights of a triangle's corners
+  const own = [], cut = [], olds = [];
+  for (const s of E.subs) for (let p = 0; p < s.indices.length; p += 3) olds.push([s.indices[p], s.indices[p + 1], s.indices[p + 2]]);
+  const box = olds.map((I) => { const P = I.map((i) => full(E, i)); return [0, 1, 2].map((a) => [Math.min(...P.map((v) => v[a])) - 1e-4, Math.max(...P.map((v) => v[a])) + 1e-4]); });
+  const stock = new Map(kOld.map((k, i) => [k, i]));
+  for (const [slot, v] of added) {
+    const same = stock.get(key(v));
+    if (same !== undefined) { cut.push(slot, same, same, same, 65535, 0); continue; }
+    let found = null;
+    for (let q = 0; q < olds.length && !found; q++) {
+      if (box[q].some(([a, b], k) => v[k] < a || v[k] > b)) continue;
+      const [a, b, c] = olds[q].map((i) => full(E, i)), e1 = b.map((x, k) => x - a[k]), e2 = c.map((x, k) => x - a[k]), d = v.map((x, k) => x - a[k]);
+      const dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2], d11 = dot(e1, e1), d12 = dot(e1, e2), d22 = dot(e2, e2), den = d11 * d22 - d12 * d12;
+      if (den < 1e-14) continue;
+      const w1 = (d22 * dot(d, e1) - d12 * dot(d, e2)) / den, w2 = (d11 * dot(d, e2) - d12 * dot(d, e1)) / den, w0 = 1 - w1 - w2;
+      if (Math.min(w0, w1, w2) < -1e-3) continue;
+      if (v.every((x, k) => Math.abs(w0 * a[k] + w1 * b[k] + w2 * c[k] - x) < 3e-4)) found = [slot, ...olds[q], ...[w0, w1].map((w) => Math.round(65535 * Math.min(1, Math.max(0, w))))];
+    }
+    if (found) cut.push(...found); else own.push(slot, ...v.map(toHalf));
+  }
+  const px = ([x, y, w, h], parts) => parts.map(([a, b, c, d]) => [Math.ceil(x + a * w), Math.ceil(y + b * h), Math.floor(x + c * w), Math.floor(y + d * h)]);
+  const pics = [[SPOT[id], opening], [SPOTR[id], rearPicture]].map(([box, draw]) => {
+    const [x, y, w, h] = box;
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (region[j * 2048 + i]) throw new Error(id + ': the pictures\' place is in use');
+    return { box, grey: pack(draw(w, h)) };
+  });
+  const runs = shadow(E, img.data, region);
+  out[id] = { tris, own: pack(Uint16Array.from(own)), cut: pack(Uint16Array.from(cut)), shadow: pack(Uint16Array.from(runs)), pics, trims: [...px(SPOT[id], TRIMS), ...px(SPOTR[id], TRIMSR)] };
+  console.log(id, 'triangles', JSON.stringify(now), 'of', JSON.stringify(room), 'own points', own.length / 9, 'on the old surface', cut.length / 6, 'spare', spare.length,
+    'merged', t.gone, 'worst', t.curve.at(-1)?.[1], 'shadow runs', runs.length / 3);
+}
+const file = new URL('../web/data/sline.json', import.meta.url);
+writeFileSync(file, JSON.stringify(out) + '\n');
+console.log('sline.json', JSON.stringify(out).length, 'bytes');

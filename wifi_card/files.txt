@@ -5,12 +5,14 @@ sd_package/mod/a4carmenu/sha256.py a4carmenu/sha256.py
 wifi_card/server.py a4carmenu/server.py
 wifi_card/update.sh a4carmenu/update.sh
 web/data/wheels.json a4carmenu/web/data/wheels.json
+web/data/sline.json a4carmenu/web/data/sline.json
 web/fonts/archivo.woff2 a4carmenu/web/fonts/archivo.woff2
 web/fonts/OFL.txt a4carmenu/web/fonts/OFL.txt
 web/index.html a4carmenu/web/index.html
 web/js/app.js a4carmenu/web/js/app.js
 web/js/boot.js a4carmenu/web/js/boot.js
 web/js/build.js a4carmenu/web/js/build.js
+web/js/bumpers.js a4carmenu/web/js/bumpers.js
 web/js/car.js a4carmenu/web/js/car.js
 web/js/draw.js a4carmenu/web/js/draw.js
 web/js/kzb.js a4carmenu/web/js/kzb.js
