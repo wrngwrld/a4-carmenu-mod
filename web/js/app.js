@@ -378,6 +378,8 @@ function syncControls() {
     : `The A5 design needs ${DONOR.name}.kzb: backup mode copies it to a4carmenu_backup/ (backups from before ${DONOR.label} wheels existed don't have it; run backup again).`;
   if (car && !haveBoot()) opts.boot = 'off';
   markSeg('bumpers', opts.bumpers);
+  $('bumpersHint').textContent = { a4: "Audi's, as in the MMI's 3D model.", sline: "Front and rear of model year 2019, modelled for this project. The grille stays Audi's.",
+    rs4: 'Honeycomb grille, large intakes, oval tailpipes and wider wheel arches, modelled for this project.' }[opts.bumpers];
   markSeg('boot', opts.boot);
   for (const b of $('boot').querySelectorAll('button')) b.disabled = b.dataset.v !== 'off' && !haveBoot();
   $('bootHint').textContent = !haveBoot()
@@ -563,8 +565,8 @@ async function build() {
 
 (async () => {
   model = MODELS[localStorage.getItem('a4carmenu.car')] || MODELS.AU492;
-  const [own, sline] = await Promise.all(['wheels', 'sline'].map(async (n) => (await fetch(`data/${n}.json`)).json()));
-  worker.postMessage({ wheels: { ...own, sline } });
+  const [own, sline, rs4] = await Promise.all(['wheels', 'sline', 'rs4'].map(async (n) => (await fetch(`data/${n}.json`)).json()));
+  worker.postMessage({ wheels: { ...own, sline, rs4 } });
   opts = loadOpts();
   controls();
   syncControls();

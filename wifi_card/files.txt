@@ -6,6 +6,7 @@ wifi_card/server.py a4carmenu/server.py
 wifi_card/update.sh a4carmenu/update.sh
 web/data/wheels.json a4carmenu/web/data/wheels.json
 web/data/sline.json a4carmenu/web/data/sline.json
+web/data/rs4.json a4carmenu/web/data/rs4.json
 web/fonts/archivo.woff2 a4carmenu/web/fonts/archivo.woff2
 web/fonts/OFL.txt a4carmenu/web/fonts/OFL.txt
 web/index.html a4carmenu/web/index.html

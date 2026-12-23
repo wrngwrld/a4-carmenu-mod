@@ -1,5 +1,6 @@
-// The S line bumpers for the A4's 3D model (web/data/sline.json), modelled here from outlines measured on photos:
-//   node tools/make_sline.mjs files
+// The other bumpers for the A4's 3D model, modelled here from outlines measured on photos: S line (web/data/sline.json)
+// and RS4 (web/data/rs4.json, with a wider body).
+//   node tools/make_bumpers.mjs files
 // files: folder with CARMENU_AU492.orig.kzb and CARMENU_AU491.orig.kzb. A mesh's size in the file is fixed, so the new
 // parts take the place of the old bumpers' triangles and of ones that are saved where the body is nearly flat.
 // What is written has no Audi data in it: which triangles change, the new parts' own points, and for points on the old
@@ -10,21 +11,35 @@ import { atlasMasks } from '../web/js/build.js';
 import { CarFile } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { toHalf } from '../web/js/wheels.js';
-import { build, LIFT, opening, shadow, SPOT, TRIMS } from './sline/front.mjs';
-import { buildRear, rearPicture, SPOTR, TRIMSR } from './sline/rear.mjs';
-import { thin } from './sline/thin.mjs';
+import * as rs4 from './bumpers/rs4.mjs';
+import { build, LIFT, opening, shadow, SPOT, TRIMS } from './bumpers/sline_front.mjs';
+import { buildRear, rearPicture, SPOTR, TRIMSR } from './bumpers/sline_rear.mjs';
+import { thin } from './bumpers/thin.mjs';
 
 const dir = process.argv[2] || 'files', PAINT = 336;
 const pack = (a) => deflateSync(Buffer.from(a.buffer, a.byteOffset, a.byteLength), { level: 9 }).toString('base64');
 const sizes = (m) => Object.fromEntries(m.subs.map((s) => [s.mat, s.indices.length / 3]));
 
-const out = { lift: LIFT };
+const px = ([x, y, w, h], parts) => parts.map(([a, b, c, d]) => [Math.ceil(x + a * w), Math.ceil(y + b * h), Math.floor(x + c * w), Math.floor(y + d * h)]);
+/** per kind: the mesh, how bright the old openings' shadow becomes, pictures in the body texture [place, what draws them], and
+ *  which parts of them are trim or paint */
+const KINDS = {
+  sline: { lift: LIFT, make: (m, E, img, region, id) => buildRear(build(m, img, region, id), E, id),
+    pics: (id) => [[SPOT[id], opening], [SPOTR[id], rearPicture]], trims: (id) => [...px(SPOT[id], TRIMS), ...px(SPOTR[id], TRIMSR)], paint: () => [] },
+  rs4: { lift: LIFT, wide: true, make: (m, E, img, region, id) => rs4.build(m, img, region, id, E),
+    pics: (id) => [...['g', 'i', 'r'].map((k) => [rs4.PLACE[id][k], (w, h) => rs4.picture(k, w, h)]), [rs4.RAMP[id], rs4.ramp]],
+    trims: () => [], paint: (id) => px(rs4.RAMP[id], [[0, 0, 1, 1]]) },
+};
+for (const [kind, K] of Object.entries(KINDS)) {
+const out = { lift: K.lift, ...(K.wide ? { wide: true } : {}) };
 for (const id of ['AU492', 'AU491']) {
   const car = new CarFile(new Uint8Array(readFileSync(`${dir}/CARMENU_${id}.orig.kzb`)), MODELS[id]);
   const E = car.mesh('Exterior'), img = car.image('ATLAS').img, region = atlasMasks(car), room = sizes(E);
-  const make = (m) => buildRear(build(m, img.data, region, id), E, id);
+  const runs = shadow(E, img.data, region, K.lift), lit = Uint8Array.from(img.data);
+  if (K.wide) for (let i = 0; i < runs.length; i += 3) for (let o = runs[i] * 2048 + runs[i + 1]; o < runs[i] * 2048 + runs[i + 2]; o++) lit[o] = Math.max(lit[o], K.lift);
+  const make = (m) => K.make(m, E, lit, region, id);
   const over = sizes(make(E))[PAINT] - room[PAINT];
-  const t = thin(E, over + 4, { locked: ([x, y]) => (x < -2.55 && y < 0.86) || (x > 2.85 && y < 0.8) });
+  const t = thin(E, Math.max(0, over + 4), { locked: ([x, y]) => (x < -2.55 && y < (K.wide ? 1.1 : 0.86)) || (x > 2.85 && y < 0.8) });
   const r = make({ ...E, subs: E.subs.map((s) => (s.mat === PAINT ? { ...s, indices: t.indices } : s)) });
   const now = sizes(r);
   for (const k in room) if (now[k] > room[k]) throw new Error(`${id}: material ${k} has ${now[k]} triangles, room for ${room[k]}`);
@@ -84,17 +99,16 @@ for (const id of ['AU492', 'AU491']) {
     }
     if (found) cut.push(...found); else own.push(slot, ...v.map(toHalf));
   }
-  const px = ([x, y, w, h], parts) => parts.map(([a, b, c, d]) => [Math.ceil(x + a * w), Math.ceil(y + b * h), Math.floor(x + c * w), Math.floor(y + d * h)]);
-  const pics = [[SPOT[id], opening], [SPOTR[id], rearPicture]].map(([box, draw]) => {
+  const pics = K.pics(id).map(([box, draw]) => {
     const [x, y, w, h] = box;
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (region[j * 2048 + i]) throw new Error(id + ': the pictures\' place is in use');
     return { box, grey: pack(draw(w, h)) };
   });
-  const runs = shadow(E, img.data, region);
-  out[id] = { tris, own: pack(Uint16Array.from(own)), cut: pack(Uint16Array.from(cut)), shadow: pack(Uint16Array.from(runs)), pics, trims: [...px(SPOT[id], TRIMS), ...px(SPOTR[id], TRIMSR)] };
-  console.log(id, 'triangles', JSON.stringify(now), 'of', JSON.stringify(room), 'own points', own.length / 9, 'on the old surface', cut.length / 6, 'spare', spare.length,
+  out[id] = { tris, own: pack(Uint16Array.from(own)), cut: pack(Uint16Array.from(cut)), shadow: pack(Uint16Array.from(runs)), pics, trims: K.trims(id), ...(K.paint(id).length ? { paint: K.paint(id) } : {}) };
+  console.log(kind, id, 'triangles', JSON.stringify(now), 'of', JSON.stringify(room), 'own points', own.length / 9, 'on the old surface', cut.length / 6, 'spare', spare.length,
     'merged', t.gone, 'worst', t.curve.at(-1)?.[1], 'shadow runs', runs.length / 3);
 }
-const file = new URL('../web/data/sline.json', import.meta.url);
+const file = new URL(`../web/data/${kind}.json`, import.meta.url);
 writeFileSync(file, JSON.stringify(out) + '\n');
-console.log('sline.json', JSON.stringify(out).length, 'bytes');
+console.log(kind + '.json', JSON.stringify(out).length, 'bytes');
+}

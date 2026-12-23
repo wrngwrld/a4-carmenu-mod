@@ -340,13 +340,18 @@ texture (no Audi data) into `web/data/wheels.json`: 1130 and 870 triangles per w
 texture is a plain front view of the wheel, so any design can be painted there. `ownWheels` puts mesh and texture in
 place, moves the tyre's inner rings outwards and keeps the hub cap's texels from the car's own file.
 
-**S line bumpers (`web/js/bumpers.js`).** Front and rear bumper of model year 2019, modelled by `tools/make_sline.mjs` from
+**S line bumpers (`web/js/bumpers.js`).** Front and rear bumper of model year 2019, modelled by `tools/make_bumpers.mjs` from
 outlines measured on photos; Audi's grille stays. The mesh in the file has a fixed number of triangles per material, and
 Audi's has no hidden ones to spare: the new parts take the old bumpers' place, matt ones go to the plastic (which has
 room), and about 950 more come from merging triangles where the body is nearly flat (normals within 1 degree, texture
 within 1 texel). `web/data/sline.json` has no Audi data: which triangles change, the new parts' own points, and for cuts
 in Audi's surface only between which three of the file's points they lie. The intakes' honeycomb and the diffuser are
 painted into places of the body texture that nothing uses.
+
+**RS4.** Made the same way from photos of the 2018 car: honeycomb grille and intakes (painted), frame, blade and rear trim in
+the grille frame's material, so that they follow the black optic, diffuser, oval tailpipes, no A4 badge. Around the
+wheels the body is up to 5 hundredths of a unit (about 3 cm) wider on each side; that is a formula (`widen`), as is the
+wheels' move outwards.
 
 **The pictures of the car (`web/js/carpics.js`, `web/js/draw.js`).** Audi's pictures on the other screens are renders of the
 same 3D model. Their cameras (`views` in `models.js`) were found by fitting the model's outline to them, so the car in its

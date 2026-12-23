@@ -92,6 +92,6 @@ export function build(m,atlas,region,id){const X=hull(m);m={...m,subs:m.subs.map
  return{info:{gone,goneB,made,...count,nv,paintTotal:size(336),plasticTotal:size(337)},positions:Float32Array.from(pos),normals:Float32Array.from(nor),uvs:Float32Array.from(uvs),count:pos.length/3,subs:m.subs.map(s=>({mat:s.mat,indices:Uint32Array.from(s.indices)}))}}
 
 /** the old opening's painted shadow on the paint around it is evened out: the texels, as runs [y, from, to] */
-export function shadow(m,grey,region){const S=2048,t=[],s=m.subs.find(x=>x.mat===336).indices,runs=[];
+export function shadow(m,grey,region,lift=LIFT){const S=2048,t=[],s=m.subs.find(x=>x.mat===336).indices,runs=[];
  for(let k=0;k<s.length;k+=3){const I=[s[k],s[k+1],s[k+2]];if(!I.every(i=>m.positions[3*i]<-2.62&&Math.abs(m.positions[3*i+2])>.5&&m.positions[3*i+1]>.40&&m.positions[3*i+1]<.80))continue;const mu=Math.floor(Math.min(...I.map(i=>m.uvs[2*i]))),mv=Math.floor(Math.min(...I.map(i=>m.uvs[2*i+1])));for(const i of I)t.push((m.uvs[2*i]-mu)*S,(1-(m.uvs[2*i+1]-mv))*S)}
- const mask=maxFilter(fillTriangles(new Uint8Array(S*S),S,S,t),S,S,3);for(let y=0;y<S;y++)for(let x=0,from=-1;x<=S;x++){const o=y*S+x,on=x<S&&mask[o]&&region[o]===1&&grey[o]<LIFT;if(on&&from<0)from=x;if(!on&&from>=0){runs.push(y,from,x);from=-1}}return runs}
+ const mask=maxFilter(fillTriangles(new Uint8Array(S*S),S,S,t),S,S,3);for(let y=0;y<S;y++)for(let x=0,from=-1;x<=S;x++){const o=y*S+x,on=x<S&&mask[o]&&region[o]===1&&grey[o]<lift;if(on&&from<0)from=x;if(!on&&from>=0){runs.push(y,from,x);from=-1}}return runs}
