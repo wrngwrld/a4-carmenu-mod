@@ -9,7 +9,7 @@ mkdir -p "$T/card" "$T/unit" "$T/splash" "$T/persist" "$T/one" "$T/two"
 node "$ROOT/tests/make_web_package.mjs" "$T/one" '{"boot":"a4"}' >/dev/null || exit 1
 node "$ROOT/tests/make_web_package.mjs" "$T/two" '{"boot":"quattro","paint":"#1f4f9a"}' >/dev/null || exit 1
 B=$T/persist/splash.canim
-export A4_TDIR=$T/unit A4_MP=$(command -v python3) A4_BOOTDIR=$T/splash A4_BOOTPLAY=$B
+export A4_TDIR=$T/unit A4_WAIT=0 A4_MP=$(command -v python3) A4_BOOTDIR=$T/splash A4_BOOTPLAY=$B
 pass=0; failn=0
 check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else failn=$((failn+1)); echo "FAIL: $1 (got $2, want $3)"; fi; }
 use() { rm -rf "$T/card/mod"; cp -R "$1/mod" "$T/card/mod"; }
@@ -50,7 +50,7 @@ cp "$T/black" "$B"; printf x >> "$T/card/mod/a4carmenu/boot.canim"
 check "damaged rc" "$(run install)" 0
 check "damaged: says so" "$(said 'boot animation: not changed (boot.canim')" yes
 check "damaged: unchanged" "$(same "$B" "$T/black")" yes
-check "damaged: car installed" "$(said 'DONE: modified car')" yes
+check "damaged: car installed" "$(said 'DONE: modified A4 Avant')" yes
 use "$T/one"; chmod a-w "$T/persist"
 check "read-only rc" "$(run install)" 0
 check "read-only: says so" "$(said 'boot animation: not changed')" yes

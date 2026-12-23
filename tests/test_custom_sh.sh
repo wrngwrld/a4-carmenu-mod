@@ -9,7 +9,7 @@ T=$(mktemp -d); trap 'chmod -R u+w "$T"; rm -rf "$T"' EXIT
 cp -R "$ROOT/sd_package" "$T/card"
 PKG=$T/card/mod/a4carmenu; BK=$T/card/a4carmenu_backup; LOG=$T/card/a4carmenu_log.txt
 U=$T/unit; mkdir "$U"
-export A4_TDIR=$U A4_MP=$(command -v python3)
+export A4_TDIR=$U A4_MP=$(command -v python3) A4_WAIT=0
 pass=0; failn=0
 check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else failn=$((failn+1)); echo "FAIL: $1 (got $2, want $3)"; fi; }
 run() { echo "$1" > "$PKG/MODE"; "$SHELL_UNDER_TEST" "$T/card/mod/command.sh" >"$T/out" 2>&1; echo $?; }
@@ -31,8 +31,8 @@ check "install again rc" "$(run install)" 0
 check "install again skips" "$(grep -c 'already up to date' "$T/out")" 5
 check "restore rc" "$(run restore)" 0
 check "restored" "$(all orig)" yes
-check "log install" "$(logged 'DONE: modified car installed on all screens.')" yes
-check "log restore" "$(logged 'DONE: original car in place on all screens.')" yes
+check "log install" "$(logged 'DONE: modified A4 Avant installed on all screens.')" yes
+check "log restore" "$(logged 'DONE: original A4 Avant in place on all screens.')" yes
 
 # the car as it is now: only CARMENU modified (1st version, if a copy is in files/), the rest original
 V1=$F/CARMENU_AU492.mod.v1.kzb; [ -f "$V1" ] || V1=$F/CARMENU_AU492.mod.kzb
@@ -92,7 +92,7 @@ stock; rm -rf "$BK"; mkdir "$T/away"; mv "$PKG"/*.kzb "$T/away/"
 check "backup rc" "$(run backup)" 0
 for n in $NAMES; do cmp -s "$BK/$n.kzb" "$F/$n.orig.kzb"; check "backup copy $n" $? 0; done
 check "backup: unit untouched" "$(all orig)" yes
-check "log backup" "$(logged 'DONE: the five original files are in')" yes
+check "log backup" "$(logged 'DONE: the original files of the A4 Avant are in')" yes
 if [ -f "$F/CARMENU_AU493.orig.kzb" ]; then
     cmp -s "$BK/CARMENU_AU493.kzb" "$F/CARMENU_AU493.orig.kzb"; check "backup copies the A5 file" $? 0
     check "A5 file stays on the unit" "$(cmp -s "$U/CARMENU_AU493.kzb" "$F/CARMENU_AU493.orig.kzb" && echo yes)" yes
@@ -111,6 +111,19 @@ mv "$T/away"/*.kzb "$PKG/"; rm -rf "$BK"
 stock
 check "bad MODE rc" "$(run nonsense)" 1
 check "untouched (MODE)" "$(all orig)" yes
+
+# the restart: after install and restore, never after backup or a failure
+printf '#!/bin/sh\necho x >> "%s"\n' "$T/restarts" > "$T/restart"; chmod +x "$T/restart"; export A4_RESTART=$T/restart
+restarts() { [ -f "$T/restarts" ] && wc -l < "$T/restarts" | tr -d ' ' || echo 0; }
+stock; check "restart: install rc" "$(run install)" 0; check "restart after install" "$(restarts)" 1
+check "restart: restore rc" "$(run restore)" 0; check "restart after restore" "$(restarts)" 2
+check "restart: backup rc" "$(run backup)" 0; check "no restart after backup" "$(restarts)" 2
+rm -f "$U/OPS_AU492.kzb"; echo other > "$U/OPS_AU492.kzb"
+check "restart: failure rc" "$(run install)" 1; check "no restart after a failure" "$(restarts)" 2
+rm -f "$U/OPS_AU492.kzb"; stock; export A4_RESTART=false
+check "restart fails: rc" "$(run install)" 0; check "restart fails: said" "$(logged 'It could not be restarted from here')" yes
+unset A4_RESTART; stock
+check "saving is announced" "$(logged 'Saving: please wait')" yes
 
 # no sync on the unit
 export A4_SYNC=$T/no-such-sync

@@ -1,14 +1,14 @@
 // The modification itself, as functions of the options. Port of tools/build_au492_mod.py (3D model) and
-// tools/build_images_mod.py (pictures); with DEFAULTS and the A4's wheels it gives the ready-made look.
+// tools/build_images_mod.py (pictures); with DEFAULTS and the A4's wheels it gives the ready-made look (A4 Avant).
+// `model` is the car, from models.js.
 // Everything is an in-place edit: file sizes and directories stay the same.
 import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
-import { colourHeader, decodePng, encodePngExact, pngLength } from './png.js';
+import { colourHeader, encodePngExact } from './png.js';
 import { inScene } from './render.js';
 import { menuWheels } from './menuwheels.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
+import { carPages } from './pages.js';
 import { DONOR, OWN, ownWheels, swapWheels } from './wheels.js';
-
-export const NAMES = ['MEKKA_COMPASS_AU492', 'OPS_AU492', 'ARA_AU492', 'CARMENU_AU492', 'MAINWIZARD_AU492'];
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
@@ -50,14 +50,8 @@ export function paintModel(opts) {
 // ------------------------------------------------------------------ 3D model (CARMENU)
 
 const LOWER_PER_CM = 0.136 / 9;          // mesh units per cm (0.136 = about 9 cm)
-const KEEP = [[795, 1025, 1288, 1230], [1362, 1186, 1500, 1234], [1208, 1246, 1310, 1308]];  // headlights, mirror lamps
 const GRILLE_FRAME = [495, 995, 812, 1280];
 const ROOF_RAILS = [1208, 1246, 1310, 1290];
-export const LOWERED_NODES = [
-  '/Prefabs/AU492/b9/Au492/Exterior', '/Prefabs/AU492/b9/Au492/Glas', '/Prefabs/AU492/b9/Au492/Interior',
-  '/Prefabs/AU492_RHD/b9/Au492/Exterior', '/Prefabs/AU492_RHD/b9/Au492/Glas', '/Prefabs/AU492_RHD/b9/Au492/Interior',
-];
-
 /** material values to write: [material id, property, values] */
 export function materialEdits(opts) {
   const p = paintModel(opts);
@@ -115,12 +109,12 @@ function atlasMasks(car) {
     }
     return fillTriangles(m, S, S, tris);
   };
-  const ext = car.mesh('AU492_Exterior');
+  const ext = car.mesh('Exterior');
   const all = new Set(ext.subs.map((s) => s.mat));
   all.delete(MAT.PAINT); all.delete(MAT.REAR);          // rear lights: other texture
   const others = uvMask(ext, all);
   const paint = maxFilter(uvMask(ext, new Set([MAT.PAINT])), S, S, 7);
-  const keep = boxMask(S, S, KEEP);
+  const keep = boxMask(S, S, car.model.keep);
   const alu = uvMask(ext, new Set([MAT.ALU]));
   const frameBox = boxMask(S, S, [GRILLE_FRAME]), rails = boxMask(S, S, [ROOF_RAILS]);
   // 0 untouched, 1 body, 2 grille frame / roof rails
@@ -197,35 +191,10 @@ export function cubeFace(img, name, opts) {
   return out;
 }
 
-// Pictures of the car menu's pages that contain bits of Audi's silver car (left-hand drive): [what to do, outline].
-//   cut    take it out: the 3D car behind the picture shows
-//   light  take only the light out, the shading stays
-//   trim   cut, dark: chrome trim, for the black optic only: taken out, or made black
-//   paint  the paint's colour (where the picture covers the 3D car, or shows a part that it does not have)
-// The ready-made look (tools/build_au492_mod.py) leaves them as they are.
-export const DOORS = {
-  'Overlays_AU491/HUD.png': [['paint', [[205, 372], [268, 338], [330, 372], [530, 482], [205, 482]]]],     // door
-  'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [
-    ['light', [[240, 314], [260, 320], [400, 337], [500, 357], [645, 387], [645, 482], [240, 482]]],        // door
-    ['light', [[560, 45], [645, 40], [645, 74], [560, 82]]],                                                // roof
-    ['dark', [[333, 303], [345, 305], [400, 319], [500, 339], [600, 359], [628, 364], [642, 350], [646, 362],
-      [633, 377], [600, 370], [500, 350], [400, 329], [340, 314]]]],                                        // window trim
-  'Overlays_AU491/nightvision.png': [['cut', [[132, 246], [139, 244], [160, 242], [160, 264], [132, 264]]]],  // hood
-  'Overlays_AU492/SideAssist_492.png': [
-    ['cut', [[205, 125], [285, 125], [285, 150], [205, 140]]], ['cut', [[240, 300], [372, 300], [372, 322], [240, 322]]],   // hood, rear
-    ['cut', [[150, 143], [167, 143], [167, 166], [150, 166]]], ['cut', [[336, 243], [350, 243], [350, 257], [336, 257]]]],  // mirror
-  'Overlays_AU491/laneAssist.png': [['cut', [[50, 162], [75, 162], [75, 193], [50, 193]]]],                 // mirror
-  'Overlays_AU491/umluft.png': [['light', [[-4, 26], [10, 28], [24, 38], [44, 49], [60, 58], [56, 66], [30, 60], [-4, 50]]]],   // door
-  'Overlays_AU492/AdBLue_AU492.png': [['trim', [[-6, -6], [260, -6], [260, 20], [-6, 20]]],                 // roof rail
-    ['paint', [[154, 108], [156, 98], [163, 80], [174, 80], [174, 112], [162, 130], [154, 130], [154, 119], [159, 112]]]],      // fuel flap
-  'Overlays_AU492/Sitze_AU492.png': [['trim', [[133, -6], [260, -6], [260, 20], [133, 16]]],                // roof rail
-    ['cut', [[15, 54], [27, 47], [33, 40], [66, 23], [75, 23], [75, 30], [56, 37], [38, 47], [28, 57], [22, 62], [15, 62]]]],   // pillar
-  'Overlays_AU491/zentralverriegelung.png': [['trim', [[180, 90], [272, 90], [272, 144], [180, 144]]]],     // grille with rings
-};
-/** the picture with those bits changed. RGBA pictures store their colours multiplied with the alpha. */
-export function doorPicture(img, name, opts) {
+/** a picture of the car menu's pages with its bits of Audi's silver car changed (outlines: from model.doors). RGBA pictures store their colours multiplied with the alpha. */
+export function doorPicture(img, outlines, opts) {
   const { width: w, height: h, channels: ch } = img, C = hexToRgb(opts.paint), out = Uint8Array.from(img.data);
-  for (const [what, outline] of DOORS[name]) {
+  for (const [what, outline] of outlines) {
     if ((what === 'trim' || what === 'dark') && !opts.blackOptic) continue;
     const mask = polyMask(w, h, [outline], 1, what === 'light' || what === 'paint' ? 1.5 : 0.25);
     for (let i = 0; i < w * h; i++) {
@@ -269,33 +238,33 @@ function fit(img, was, header, length, what, whole = false) {
 }
 
 /** a door picture as a PNG of the original's length (coarser steps in all of it if needed: it is packed tightly) */
-export function doorPng(im, name, opts) {
-  return fit({ ...im.img, data: doorPicture(im.img, name, opts) }, im.img.data, im.png, im.length, name, true);
+export function doorPng(im, name, outlines, opts) {
+  return fit({ ...im.img, data: doorPicture(im.img, outlines, opts) }, im.img.data, im.png, im.length, name, true);
 }
 
 /** the car menu file to start from and its body texture's pixels: Audi's, or with other wheels in it.
- *  donor: {bytes, entries} of CARMENU_AU493, needed for wheels 'a5'; own: data/wheels.json, for the keys of OWN. */
-export function baseCar(orig, entries, opts, donor, own) {
-  if (OWN[opts.wheels]) return ownWheels(orig, entries, own, opts.wheels);
+ *  donor: the bytes of CARMENU_AU493, needed for wheels 'a5'; own: data/wheels.json, for the keys of OWN. */
+export function baseCar(orig, model, opts, donor, own) {
+  if (OWN[opts.wheels]) return ownWheels(orig, model, own, opts.wheels);
   if (opts.wheels !== 'a5') return { bytes: orig, atlas: null };
-  if (!donor?.bytes) throw new Error(`the A5 wheels need ${DONOR.name}.kzb (from the backup)`);
-  return swapWheels(orig, entries, donor);
+  if (!donor) throw new Error(`the A5 wheels need ${DONOR.name}.kzb (from the backup)`);
+  return swapWheels(orig, model, donor);
 }
 
-/** CARMENU_AU492.kzb, modified (a new Uint8Array) */
-export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, pages = [], own = null) {
-  const base = baseCar(orig, entries, opts, donor, own);
+/** the car menu file, modified (a new Uint8Array) */
+export function buildCarmenu(orig, model, opts, log = () => {}, donor = null, own = null) {
+  const base = baseCar(orig, model, opts, donor, own);
   if (base.atlas) log(`${OWN[opts.wheels] || 'A5'} wheels in the 3D model`);
   const out = Uint8Array.from(base.bytes);
-  const car = new CarFile(out, entries);
-  const src = new CarFile(base.bytes, entries);
+  const car = new CarFile(out, model);
+  const src = new CarFile(base.bytes, model);
   for (const [id, pid, vals] of materialEdits(opts)) {
     const [off, n] = car.record('/Materials/' + MAT_NAMES[id], pid);
     if (vals.length > n) throw new Error('record too short');
     vals.forEach((v, i) => car.dv.setFloat32(off + 4 * i, v, true));
   }
   const lower = lowerUnits(opts);
-  for (const node of LOWERED_NODES) {
+  for (const node of model.nodes) {
     const [off] = car.record(node, P.SRT);
     const srt = Array.from({ length: 10 }, (_, i) => src.dv.getFloat32(off + 4 * i, true));
     if (srt.slice(1, 4).some((v) => Math.abs(v) !== 1) || srt.slice(7, 10).some((v) => v !== 0)) {
@@ -303,7 +272,7 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, 
     }
     car.dv.setFloat32(off + 32, -lower, true);
   }
-  for (const page of pages) {
+  for (const page of carPages(src)) {
     for (const p of [page, page.rhd]) {
       if (!p?.at) continue;
       const { pos } = pageFor(p, opts);
@@ -319,7 +288,7 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, 
     out.set(png, im.off);
     log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
   };
-  const at = src.image('Car_Tex/AU492_Atlas_BW.png');
+  const at = src.image('ATLAS');
   if (paintModel(opts).rgb) {
     // a colour PNG in the same place: the MMI takes the format from the picture, its texture record is the same
     // for Audi's grey and colour textures
@@ -330,14 +299,14 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, 
     }
     if (!png) throw new Error('body texture: does not fit in colour');
     out.set(png, at.off);
-    log(`Car_Tex/AU492_Atlas_BW.png: ${at.length} bytes, in colour${step > 1 ? ', step ' + step : ''}`);
-  } else put('Car_Tex/AU492_Atlas_BW.png', atlas(src, base.atlas || at.img, opts));
+    log(`body texture: ${at.length} bytes, in colour${step > 1 ? ', step ' + step : ''}`);
+  } else put('ATLAS', atlas(src, base.atlas || at.img, opts));
   for (const name of CUBE_FACES) {
     const im = src.image(name), data = cubeFace(im.img, name, opts);
     if (data.some((v, i) => v !== im.img.data[i])) put(name, data);
   }
-  for (const name of Object.keys(DOORS)) {
-    const im = src.image(name), { png, step } = doorPng(im, name, opts);
+  for (const [name, outlines] of Object.entries(model.doors)) {
+    const im = src.image(name), { png, step } = doorPng(im, name, outlines, opts);
     out.set(png, im.off);
     log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
   }
@@ -347,7 +316,8 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, 
 
 // ------------------------------------------------------------------ pictures
 
-// main menu picture, coordinates at 4x (from tools/build_images_mod.py)
+// main menu picture of the A4 Avant, coordinates at 4x (from tools/build_images_mod.py); model.menu places them in
+// another car's picture
 const REAR_WHEEL = [[46, 360], [60, 325], [90, 304], [120, 310], [150, 345], [170, 390], [185, 430], [205, 455],
   [228, 468], [230, 520], [180, 545], [110, 550], [40, 530], [20, 440]];
 const FRONT_WHEEL = [[605, 490], [640, 445], [690, 432], [730, 455], [760, 510], [780, 580], [795, 620], [806, 645],
@@ -359,46 +329,16 @@ const ARCHES = [[[47, 349], [52, 320], [62, 298], [77, 286], [95, 283], [117, 29
   [774, 596], [782, 616], [700, 640], [610, 600]]];
 const HEADLIGHTS = [[[805, 410], [1015, 424], [985, 472], [835, 470]], [[1245, 385], [1324, 350], [1324, 420], [1270, 425]]];
 const RINGS = [[1112, 419], [1250, 411], [1250, 452], [1114, 468]];
+const place = (polys, { scale, dx, dy }) => polys.map((q) => q.map(([x, y]) => [scale * x + 4 * dx, scale * y + 4 * dy]));
 const ARA_CAR = [[285, -5], [735, -5], [722, 60], [706, 100], [660, 122], [530, 130], [490, 130], [365, 120], [318, 95], [300, 50]];
 const RECIPE = {   // gain, gamma, lo, hi, shine, edge
   main: [0.20, 4.0, 0.62, 0.92, 0.27, 0.4], rear: [0.18, 3.0, 0.55, 0.85, 0.30, 0.9],
   top: [0.10, 3.0, 0.72, 1.00, 0.20, 0.9], ara: [0.25, 3.0, 0.35, 0.75, 0.30, 0.7],
 };
 
-// What is not painted in the pictures (by size, pixels): glass, grille, lamps, tyres, bumper bottoms. `chrome`: boxes
-// around rings and badges, there only the bright pixels are left out.
-const NOT_PAINT = {
-  '331x173': { areas: [
-    [[21, 39], [34, 25], [45, 18.5], [62, 17.5], [85, 19.5], [103, 23], [113, 29], [121, 38], [129, 53], [139, 70], [130, 69], [124, 58.5], [116, 56.5], [106, 60], [82, 54], [40, 43.5]],
-    [[123, 29], [160, 23], [208, 18], [232, 34], [256, 55], [235, 59.5], [200, 62], [149, 70.5], [138, 53]],
-    [[256, 121], [255.5, 114], [260, 108], [275, 106], [314, 97.5], [319, 104], [318, 125], [314, 136], [310, 139], [264, 146], [259, 132]],
-    [[201, 102.5], [254, 106], [246, 118], [209, 117.5]], [[311, 96], [331, 87.5], [331, 105], [317.5, 106]],
-    [[203, 150], [209, 139], [240, 138], [248, 150]], [[318, 125], [327, 117], [328, 126], [318, 137]]] },
-  '141x117': { areas: [
-    [[21, 37], [27, 19], [112, 19], [119, 38], [117, 44], [95, 44], [60, 43], [23, 43]],
-    [[15, 37], [27, 14], [24, 24], [17, 38]], [[113, 14], [125, 37], [122, 38], [116, 24]],
-    [[0, 20], [15, 20], [15, 31], [0, 31]], [[126, 20], [141, 20], [141, 31], [126, 31]],
-    [[0, 93.5], [141, 93.5], [141, 117], [0, 117]]], chrome: [[60, 49, 81, 59], [25, 66, 37, 74]] },
-  '111x189': { areas: [
-    [[14, 33], [22, 26], [55, 23.5], [88, 26], [97, 32], [90, 39], [55, 37], [22, 40]],
-    [[12, 37], [21, 42], [22, 118], [15, 133], [11, 134], [12, 90]], [[99, 37], [90, 42], [89, 118], [96, 133], [100, 134], [99, 90]],
-    [[24, 125], [55, 128], [87, 125], [90, 148], [55, 153], [20, 150]],
-    [[20, 121], [24, 126], [20, 150], [14, 148]], [[91, 121], [87, 126], [91, 150], [97, 148]],
-    [[15, 181], [96, 181], [96, 189], [15, 189]]], chrome: [[46, 160, 65, 168]] },
-  '286x128': { areas: [
-    [[85, 19], [124, 26], [122, 60], [125, 99], [84, 109], [73, 86], [70, 62], [74, 36]],
-    [[88, 15], [110, 13], [160, 15], [235, 18], [250, 20], [225, 25], [130, 25]],
-    [[88, 111], [130, 102], [225, 102], [250, 106], [225, 109], [160, 112], [110, 113]],
-    [[248, 25], [268, 23], [279, 45], [280, 64], [279, 85], [270, 104], [250, 98], [261, 90], [262, 35]]] },
-  '102x227': { areas: [
-    [[14, 68], [28, 59], [52, 56.5], [74, 58], [88, 66], [81, 99], [52, 96], [21, 99]],
-    [[13, 72], [20, 100], [22, 130], [22, 190], [17, 192], [13, 160], [11, 110]], [[89, 72], [82, 100], [80, 130], [80, 190], [85, 192], [89, 160], [91, 110]],
-    [[24, 196], [28, 203], [52, 206], [75, 203], [79, 196], [83, 212], [52, 220], [20, 212]]] },
-  '1024x440': { areas: [[[280, 104], [745, 104], [745, 140], [280, 140]]], chrome: [[478, 0, 548, 32]] },
-};
-/** 0..1: how much of a pixel is paint */
-function paintMask(w, h, v) {
-  const { areas, chrome = [] } = NOT_PAINT[`${w}x${h}`], m = polyMask(w, h, areas, 1, 0.5).map((x) => 1 - x);
+/** 0..1: how much of a pixel is paint; what is not: model.notPaint */
+function paintMask(w, h, v, { areas, chrome = [] }) {
+  const m = polyMask(w, h, areas, 1, 0.5).map((x) => 1 - x);
   for (const [x0, y0, x1, y1] of chrome) {
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) m[y * w + x] *= 1 - clamp01((v[y * w + x] - 0.72) / 0.12);
   }
@@ -406,7 +346,7 @@ function paintMask(w, h, v) {
 }
 
 /** grey paint -> gloss paint of colour C: crush the midtones, keep the highlights; red lamps stay red */
-function paintPixels(rgb, w, h, kind, opts) {
+function paintPixels(rgb, w, h, kind, opts, notPaint) {
   const n = w * h, out = new Float32Array(n * 3);
   const [gain, gamma, lo, hi, shine, edge] = RECIPE[kind];
   const C = hexToRgb(opts.paint);
@@ -418,7 +358,7 @@ function paintPixels(rgb, w, h, kind, opts) {
   for (let i = 0; i < n; i++) v[i] = Math.max(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]);
   const q = v.map((x) => Math.floor(x * 255) / 255);
   const soft = gaussianBlur(q, w, h, 5);
-  const mask = paintMask(w, h, v);
+  const mask = paintMask(w, h, v, notPaint);
   const lamp = kind === 'main' ? 0.75 : 1.35;
   const tint = [0.97, 0.985, 1.03];
   for (let i = 0; i < n; i++) {
@@ -445,15 +385,15 @@ function paintPixels(rgb, w, h, kind, opts) {
 
 /** the chosen wheels for the main menu picture (see menuwheels.js); null for the A5's: Audi's picture shows those,
  *  although the A4 has others in the 3D model. base: from baseCar */
-export function wheelsForMenu(base, entries, opts) {
+export function wheelsForMenu(base, model, opts) {
   if (opts.wheels === 'a5') return null;
-  const car = new CarFile(base.bytes, entries), atlas = base.atlas || car.image('Car_Tex/AU492_Atlas_BW.png').img;
-  return menuWheels(car.mesh('AU492_Tires'), atlas.data, MAT.RIM, 331, 173, !OWN[opts.wheels]);
+  const car = new CarFile(base.bytes, model), atlas = base.atlas || car.image('ATLAS').img;
+  return menuWheels(car.mesh('Tires'), atlas.data, MAT.RIM, model.menu, !OWN[opts.wheels]);
 }
 
-/** recoloured pixels (Uint8Array, same channels as the picture: RGB or RGBA) of one decoded picture;
+/** recoloured pixels (Uint8Array, same channels as the picture: RGB or RGBA) of one of pictures();
  *  own: wheelsForMenu, for the main menu picture */
-export function recolour(img, kind, opts, own = null) {
+export function recolour({ img, kind, notPaint, menu }, opts, own = null) {
   const { width: w, height: h, data, channels: ch } = img;
   if (ch !== 3 && ch !== 4) throw new Error('pictures are RGB or RGBA');
   const n = w * h;
@@ -465,21 +405,21 @@ export function recolour(img, kind, opts, own = null) {
   const res = new Float32Array(n * 4);
   if (kind === 'ara') {            // opaque picture: the car sits at the top, the floor must not change
     const car = polyMask(w, h, [ARA_CAR], 1, 2);
-    const p = paintPixels(rgb, w, h, kind, opts);
+    const p = paintPixels(rgb, w, h, kind, opts, notPaint);
     for (let i = 0; i < n; i++) {
       for (let c = 0; c < 3; c++) res[4 * i + c] = rgb[3 * i + c] * (1 - car[i]) + p[3 * i + c] * car[i];
       res[4 * i + 3] = alpha[i];
     }
   } else if (kind !== 'main') {
-    const p = paintPixels(rgb, w, h, kind, opts);
+    const p = paintPixels(rgb, w, h, kind, opts, notPaint);
     for (let i = 0; i < n; i++) {
       for (let c = 0; c < 3; c++) res[4 * i + c] = p[3 * i + c];
       res[4 * i + 3] = alpha[i];
     }
   } else {
-    const rings = polyMask(w, h, [RINGS]);
-    const heads = polyMask(w, h, HEADLIGHTS);
-    const wheels = polyMask(w, h, [REAR_WHEEL, FRONT_WHEEL]), arches = polyMask(w, h, ARCHES);
+    const rings = polyMask(w, h, place([RINGS], menu));
+    const heads = polyMask(w, h, place(HEADLIGHTS, menu));
+    const wheels = polyMask(w, h, place([REAR_WHEEL, FRONT_WHEEL], menu)), arches = polyMask(w, h, place(ARCHES, menu));
     const src = Float32Array.from(rgb), rims = Float32Array.from(rgb);
     if (own) for (let i = 0; i < 3 * n; i++) { const m = own.mask[Math.floor(i / 3)]; rims[i] = rims[i] * (1 - m) + own.value[Math.floor(i / 3)] * m; }
     if (opts.blackOptic) {                                   // black rings: darker, highlights stay
@@ -487,7 +427,7 @@ export function recolour(img, kind, opts, own = null) {
         for (let c = 0; c < 3; c++) src[3 * i + c] = rgb[3 * i + c] * (1 - rings[i]) + Math.pow(rgb[3 * i + c], 1.6) * 0.6 * rings[i];
       }
     }
-    const p = paintPixels(src, w, h, kind, opts);
+    const p = paintPixels(src, w, h, kind, opts, notPaint);
     const L = Math.round(Math.max(0, Math.min(11, opts.lowerCm)));
     const body = new Float32Array(n * 3), ba = new Float32Array(n), well = new Float32Array(n);     // well: in the arch, behind the wheel
     for (let i = 0; i < n; i++) {
@@ -513,48 +453,35 @@ export function recolour(img, kind, opts, own = null) {
   return out;
 }
 
-/** the pictures of one file: [{off, length, png, img, kind}] */
-export function pictures(file, list) {
-  return list.map(([off, w, h, kind]) => {
-    const length = pngLength(file, off);
-    const png = file.subarray(off, off + length);
-    const img = decodePng(png);
-    if (img.width !== w || img.height !== h) throw new Error('unexpected picture size');
-    // the directory lists (offset - 4, PNG length) big-endian, exactly once
-    const key = new Uint8Array(8);
-    new DataView(key.buffer).setUint32(0, off - 4);
-    new DataView(key.buffer).setUint32(4, length);
-    let hits = 0;
-    for (let i = file.indexOf(key[0]); i >= 0 && i + 8 <= file.length; i = file.indexOf(key[0], i + 1)) {
-      let k = 1;
-      while (k < 8 && file[i + k] === key[k]) k++;
-      if (k === 8) hits++;
-    }
-    if (hits !== 1) throw new Error(`no PNG record at ${off.toString(16)}`);
-    return { off, length, png, img, kind };
+/** the pictures of one file ('MAINWIZARD', 'OPS' ...): [{off, length, png, img, kind, notPaint, menu}] */
+export function pictures(bytes, model, file) {
+  const car = new CarFile(bytes, model);
+  return model.pictures[file].map(({ name, size, kind, notPaint }) => {
+    const im = car.image(name);
+    if (im.img.width !== size[0] || im.img.height !== size[1]) throw new Error(name + ': unexpected picture size');
+    return { ...im, name, kind, notPaint, menu: model.menu };
   });
 }
 
-export function buildPictures(orig, list, opts, log = () => {}, own = null) {
+export function buildPictures(orig, model, file, opts, log = () => {}, own = null) {
   const out = Uint8Array.from(orig);
-  for (const p of pictures(orig, list)) {
-    const data = recolour(p.img, p.kind, opts, own);
-    const { png, step } = fit({ ...p.img, data }, p.img.data, p.png, p.length, 'picture ' + p.off.toString(16));
+  for (const p of pictures(orig, model, file)) {
+    const { png, step } = fit({ ...p.img, data: recolour(p, opts, own) }, p.img.data, p.png, p.length, p.name);
     out.set(png, p.off);
-    log(`picture ${p.off.toString(16)} ${p.img.width}x${p.img.height}: ${p.length} bytes${step > 1 ? ', step ' + step : ''}`);
+    log(`${p.name} ${p.img.width}x${p.img.height}: ${p.length} bytes${step > 1 ? ', step ' + step : ''}`);
   }
   return out;
 }
 
-/** all five files; originals: {NAME: Uint8Array}, data: data/au492.json */
-export function buildAll(originals, data, opts, log = () => {}) {
-  const out = {};
-  const own = opts.wheels === 'a5' ? null : wheelsForMenu(baseCar(originals.CARMENU_AU492, data.carmenu, opts, null, data.wheels), data.carmenu, opts);
-  for (const name of NAMES) {
+/** all five files; originals: {NAME: Uint8Array}, wheels: data/wheels.json */
+export function buildAll(originals, model, wheels, opts, log = () => {}) {
+  const out = {}, carmenu = originals['CARMENU_' + model.id];
+  const own = opts.wheels === 'a5' ? null : wheelsForMenu(baseCar(carmenu, model, opts, null, wheels), model, opts);
+  for (const name of model.files) {
     log(name);
-    out[name] = name === 'CARMENU_AU492'
-      ? buildCarmenu(originals[name], data.carmenu, opts, log, { bytes: originals[DONOR.name], entries: data.donor.entries }, data.pages, data.wheels)
-      : buildPictures(originals[name], data.pictures[name], opts, log, own);
+    const file = name.slice(0, -model.id.length - 1);
+    out[name] = file === 'CARMENU' ? buildCarmenu(carmenu, model, opts, log, originals[DONOR.name], wheels)
+      : buildPictures(originals[name], model, file, opts, log, own);
   }
   return out;
 }

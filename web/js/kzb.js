@@ -1,13 +1,16 @@
-// Reading CARMENU_AU492.kzb (and the A5's CARMENU_AU493.kzb for its wheels): property records, meshes and images, at the directory entries in data/au492.json.
+// Reading the car's .kzb files (Kanzi): directory, property records, meshes and images. Everything is found by its name in
+// the file, so one code reads every car; what the parts are called in each car's file is in models.js.
+// That references in the data are 1-based numbers (first all files, then the property names) was worked out by
+// HightowerxXXx (https://github.com/HightowerxXXx/MHI2Q_CarMenu_Editor, MIT).
 import { decodePng, pngLength } from './png.js';
 
+/** property names (/PropertyTypeLibrary/...) */
 export const P = {
-  AMBIENT: 0x728, DIFFUSE: 0x72f, CUBEMAP: 0x20,       // which is which: measured on screenshots of the MMI
-  SPECULAR: 0x733, SPEC_EXP: 0x734,
-  GLASS_OPACITY: 0x729, GLASS_LC0: 0x98, GLASS_LC1: 0x99,
-  LIGHT_COLOR: 0x714, LIGHT_ATT: 0x715, SRT: 0x6b2,
+  AMBIENT: 'Ambient', DIFFUSE: 'Diffuse', CUBEMAP: 'CubemapColor', SPECULAR: 'SpecularColor', SPEC_EXP: 'SpecularExponent',
+  GLASS_OPACITY: 'BlendIntensity', GLASS_LC0: 'lightConstant0', GLASS_LC1: 'lightConstant1',
+  LIGHT_COLOR: 'PointLightColor', LIGHT_ATT: 'PointLightAttenuation', SRT: 'Transformation',
 };
-// material numbers used in the meshes (directory index of the material)
+// the materials' numbers in this code; meshes are read with these, whatever the number in their file is
 export const MAT = { ALU: 335, PAINT: 336, PLASTIC: 337, PLASTIC_DARK: 338, REAR: 339, RIM: 340, RUBBER: 341,
   GLASS: 344, HEADLIGHT_GLASS: 345, INTERIOR_BW: 298, INTERIOR_RGB: 299 };
 export const MAT_NAMES = {
@@ -15,6 +18,34 @@ export const MAT_NAMES = {
   338: 'car_cubeMapShader/B9_Plastic_darker', 339: 'car_cubeMapShader/B9_RearLights', 340: 'car_cubeMapShader/B9_rim',
   341: 'car_cubeMapShader/B9_Rubber', 344: 'GlassShader/Glass_New', 345: 'GlassShader/Scheinwerfer_Glass',
 };
+const MAT_BY_PATH = { '/Materials/car_surfaceShader/InteriorBWMaterial': MAT.INTERIOR_BW, '/Materials/car_surfaceShader/InteriorRGBMaterial': MAT.INTERIOR_RGB,
+  ...Object.fromEntries(Object.entries(MAT_NAMES).map(([id, n]) => ['/Materials/' + n, +id])) };
+
+/** the file's directory: entries (path -> [offset, size]) and what the reference numbers in the data mean (ref) */
+export function readDirectory(bytes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), entries = {}, ref = [null];
+  if (dv.getUint32(0) !== 0x2e4b5a42) throw new Error('not a .kzb file');
+  let p = 0x40;
+  const u32 = () => { p += 4; return dv.getUint32(p - 4); };
+  const text = () => {
+    const n = dv.getUint16(p), s = String.fromCharCode(...bytes.subarray(p + 2, p + 2 + n));
+    p = (p + 2 + n + 3) & ~3;
+    return s;
+  };
+  const file = (base) => { const off = u32(), size = u32(); p += 8; const path = `${base}/${text()}`; entries[path] = [off, size]; ref.push(path); };
+  const folder = (base) => {
+    p += 4;
+    const path = `${base}/${text()}`;
+    for (let n = u32(); n--;) folder(path);
+    for (let n = u32(); n--;) file(path);
+  };
+  for (let n = dv.getUint32(0x3c); n--;) folder('');
+  for (let n = u32(); n--;) file('');
+  for (let n = u32(); n--;) ref.push('/' + text());
+  if (ref.length - 1 !== dv.getUint32(0x30)) throw new Error('.kzb directory not understood');
+  return { entries, ref };
+}
+
 export const IMAGES = '/Resource Files/Images/';
 
 export const HALF = new Float32Array(65536);
@@ -25,36 +56,60 @@ for (let h = 0; h < 65536; h++) {
 const TYPE_SIZE = { 6: 2, 7: 4, 0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4 };
 
 export class CarFile {
-  constructor(bytes, entries) {
+  /** model: the names of this car's parts, from models.js (meshes, images, nodes) */
+  constructor(bytes, model) {
     this.buf = bytes;                       // Uint8Array, the whole file
     this.dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    this.entries = entries;                 // path -> [off, size]
+    this.model = model;
+    Object.assign(this, readDirectory(bytes));
   }
 
+  exists(path) { return path in this.entries; }
   entry(path) {
     const e = this.entries[path];
-    if (!e) throw new Error('not in data/au492.json: ' + path);
+    if (!e) throw new Error('not in this file: ' + path);
     return e;
   }
 
-  /** offset and float count of property `pid` inside entry `path`: exactly one record must match */
-  record(path, pid) {
-    const [start, size] = this.entry(path);
-    const end = start + size, hits = [];
+  /** [offset, size] of an entry's content: a table (its length first) comes before it */
+  body(path) {
+    const [off, size] = this.entry(path);
+    return [off + 4 + this.dv.getUint32(off, true), size];
+  }
+
+  /** offset and float count of property `name` inside entry `path`: all records of it */
+  records(path, name) {
+    const [start, size] = this.body(path), end = start + size, hits = [];
+    const id = this.ref.indexOf('/PropertyTypeLibrary/' + name);
+    if (id < 0) throw new Error('unknown property ' + name);
     for (let o = start; o + 16 <= end; o++) {
       const L = this.dv.getUint32(o, true);
-      if (this.dv.getUint32(o + 4, true) === pid && this.dv.getUint32(o + 8, true) === 2 &&
+      if (this.dv.getUint32(o + 4, true) === id && this.dv.getUint32(o + 8, true) === 2 &&
           this.dv.getUint32(o + 12, true) === 0 && L > 16 && L <= 0x80 && o + L <= end) {
         hits.push([o + 16, (L - 16) / 4]);
       }
     }
-    if (hits.length !== 1) throw new Error(`${path} property ${pid.toString(16)}: ${hits.length} matches`);
+    return hits;
+  }
+  /** exactly one record must match */
+  record(path, name) {
+    const hits = this.records(path, name);
+    if (hits.length !== 1) throw new Error(`${path} property ${name}: ${hits.length} matches`);
     return hits[0];
   }
+  has(path, name) { return this.records(path, name).length > 0; }
 
-  prop(path, pid) {
-    const [off, n] = this.record(path, pid);
+  prop(path, name) {
+    const [off, n] = this.record(path, name);
     return Array.from({ length: n }, (_, i) => this.dv.getFloat32(off + 4 * i, true));
+  }
+
+  /** the picture behind a texture property (name as for image()) */
+  textureOf(path, name) {
+    const texture = this.ref[this.dv.getUint32(this.record(path, name)[0], true)], [at, size] = this.body(texture);
+    const img = this.ref[this.dv.getUint32(at + size - 4, true)];
+    if (!img?.startsWith(IMAGES)) throw new Error(texture + ': no picture');
+    return img.slice(IMAGES.length);
   }
 
   /** material values for the shaders */
@@ -80,20 +135,20 @@ export class CarFile {
       att: this.prop(n, P.LIGHT_ATT)[0] }));
   }
 
-  rideHeight() { return this.prop('/Prefabs/AU492/b9/Au492/Exterior', P.SRT)[8]; }
+  rideHeight() { return this.prop(this.model.nodes[0], P.SRT)[8]; }
 
-  /** {off, length, png (subarray), img} of an image entry; the PNG starts 4 bytes into the entry */
+  /** {off, length, png (subarray), img} of an image; name: below IMAGES, or 'ATLAS' / 'ATLAS_RGB' (the car's textures) */
   image(name) {
-    const [off, size] = this.entry(IMAGES + name);
-    const start = off + 4;
+    const [start, size] = this.body(IMAGES + (this.model.images[name] || name));
     if (pngLength(this.buf, start) !== size) throw new Error(name + ': PNG length does not match the directory');
     const png = this.buf.subarray(start, start + size);
     return { off: start, length: size, png, img: decodePng(png) };
   }
 
-  /** byte layout of a mesh entry: where the vertices and the index lists are (for in-place edits) */
+  /** byte layout of a mesh: where the vertices and the index lists are (for in-place edits).
+   *  name: Exterior, Glas, Interior, Tires, Reflection (as in models.js), or the file's own name */
   meshLayout(name) {
-    const [off, size] = this.entry('/Mesh Data/' + name);
+    const [off, size] = this.entry('/Mesh Data/' + (this.model.meshes[name] || name));
     const dv = this.dv, buf = this.buf;
     for (let start = 0; start < 400; start++) {
       const n = dv.getUint32(off + start, true);
@@ -124,7 +179,7 @@ export class CarFile {
       const count = dv.getUint32(q, true); q += 4;
       const subs = [];
       for (let s = 0; s < count; s++) {
-        const mat = dv.getUint32(q, true), cnt = dv.getUint32(q + 4, true), width = dv.getUint32(q + 8, true);
+        const no = dv.getUint32(q, true), mat = MAT_BY_PATH[this.ref[no]] ?? no, cnt = dv.getUint32(q + 4, true), width = dv.getUint32(q + 8, true);
         q += 12;
         subs.push({ mat, cnt, width, off: q });
         q += cnt * width + ((cnt * width) % 4);

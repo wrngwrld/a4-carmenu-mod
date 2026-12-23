@@ -1,6 +1,5 @@
 // SD card package: the repo's installer (sd_package/mod) with this build's checksums, as a zip.
 import { strToU8, zipSync } from '../vendor/fflate.js';
-import { NAMES } from './build.js';
 
 export async function sha256(bytes) {
   const h = await crypto.subtle.digest('SHA-256', bytes);
@@ -8,20 +7,22 @@ export async function sha256(bytes) {
 }
 
 /**
- * custom.sh for this build: MSHA of every file replaced; the repo's own MSHA goes to OLD, so the package
+ * custom.sh for this build: CAR (AU492 ...) and MSHA of every file replaced; the repo's own MSHA goes to OLD, so the package
  * also installs over the repo's version. Everything else (checks, backup, rollback) stays as it is.
  */
-export function customScript(template, shas, summary, bootSha = '') {
+export function customScript(template, car, shas, summary, bootSha = '') {
   let s = template;
-  for (const name of NAMES) {
-    const re = new RegExp(`(${name}\\) OSHA=[0-9a-f]{64}\\n\\s+MSHA=)([0-9a-f]{64})`);
+  if (!/\nCAR=AU492\n/.test(s)) throw new Error('custom.sh: no CAR');
+  s = s.replace(/\nCAR=AU492\n/, `\nCAR=${car}\n`);
+  for (const name of Object.keys(shas)) {
+    const re = new RegExp(`(${name}\\) OSHA=[0-9a-f]{64}\\n\\s+MSHA=)([0-9a-f]{64}|)(?= ;;)`);
     const m = s.match(re);
     if (!m) throw new Error('custom.sh: no MSHA for ' + name);
     const repoSha = m[2];
     s = s.replace(re, `$1${shas[name]}`);
     const old = new RegExp(`(\\n\\s+${name}\\) OLD=")`);
     if (!old.test(s)) throw new Error('custom.sh: no OLD for ' + name);
-    s = s.replace(old, `$1${repoSha} `);
+    if (repoSha) s = s.replace(old, `$1${repoSha} `);
   }
   if (bootSha) {
     if (!/\nBSHA=\n/.test(s)) throw new Error('custom.sh: no BSHA');
@@ -41,7 +42,7 @@ export function makeZip({ commandSh, customSh, sha256Py, originals, built, optio
     'mod/a4carmenu/sha256.py': [strToU8(sha256Py), { level: 6 }],
     'mod/a4carmenu/options.json': [strToU8(optionsJson), { level: 6 }],
   };
-  for (const n of NAMES) {
+  for (const n of Object.keys(built)) {
     files[`mod/a4carmenu/${n}.orig.kzb`] = [originals[n], { level: 0 }];
     files[`mod/a4carmenu/${n}.mod.kzb`] = [built[n], { level: 0 }];
   }

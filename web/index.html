@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#17191d">
-<title>A4 Avant MMI customizer</title>
+<title>A4 MMI customizer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='7' width='28' height='18' rx='4' fill='%23202328' stroke='%23c9ccd1' stroke-width='2'/%3E%3Crect x='7' y='17' width='18' height='3' rx='1.5' fill='%23d0202e'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -13,10 +13,12 @@
 <body>
 <header class="top">
   <div>
-    <h1>A4 Avant MMI customizer</h1>
+    <h1>A4 MMI customizer</h1>
     <p class="lede">Paint, trim, rims and ride height of the car on your MMI screens. Everything happens in this
       browser: your files are not uploaded.</p>
   </div>
+  <div class="car-pick"><div class="seg" id="model" aria-label="Your car"></div>
+    <p class="hint" id="modelHint" hidden>The sedan has not been tried in a car yet.</p></div>
   <a class="guide" href="https://github.com/wrngwrld/a4-carmenu-mod#step-by-step">Installation guide</a>
 </header>
 
@@ -36,7 +38,7 @@
             <button id="fromRepo" class="button quiet" hidden>Load from this repo</button>
           </div>
           <ul id="fileList" class="files" aria-live="polite"></ul>
-          <p class="fine">Only for firmware <span class="fw">MHI2Q_ER_AUG22_P5092_MU1329</span> in an A4 Avant B9.
+          <p class="fine">Only for firmware <span class="fw">MHI2Q_ER_AUG22_P5092_MU1329</span> in an A4 B9 (Avant or sedan).
             Each file is recognised by its checksum; names do not matter.</p>
         </div>
         <canvas id="gl" aria-label="3D preview of the car"></canvas>
@@ -118,7 +120,7 @@
             card, replacing files when asked. <code>MODE</code> already says <code>install</code>.</li>
           <li>Engine running or a charger on. Green Engineering Menu, m.i.b., Advanced Settings,
             Run Custom Script.</li>
-          <li>Wait for <code>DONE</code>, then restart the MMI by holding the volume knob.</li>
+          <li>Wait for <code>DONE</code>. The MMI then restarts by itself; if it does not, hold the volume knob.</li>
         </ol>
         <p class="hint">If it says <code>FAILED</code>, don't restart: read the message. Nothing was changed, or the
           file it was writing was put back. <code>MODE</code> <code>restore</code> brings Audi's car back.</p>
@@ -136,8 +138,8 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'kzb', 'menuwheels', 'pack', 'png', 'raster', 'render', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
-  await Promise.all([...files, 'vendor/fflate.js', 'data/au492.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
+  const files = ['app', 'boot', 'build', 'kzb', 'menuwheels', 'models', 'pack', 'pages', 'png', 'raster', 'render', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  await Promise.all([...files, 'vendor/fflate.js', 'data/wheels.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>
 </body>

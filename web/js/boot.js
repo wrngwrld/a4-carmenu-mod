@@ -4,12 +4,12 @@
 import { unzlibSync, zlibSync } from '../vendor/fflate.js';
 import { clamp01, polyMask } from './raster.js';
 
-/** Audi's two animations for this car. Both are needed: each shows the floor that the car hides in the other. */
+/** the two letterings; model.boot has the names of the car's two animations. Both are needed: each shows the floor that
+ *  the car hides in the other. */
 export const BOOT = {
-  a4: { name: 'A4_avant_NavigationPlus', label: 'A4', dx: 0 },
-  quattro: { name: 'A4_avant_quattro_NavigationPlus', label: 'A4 quattro', dx: -71 },     // the same car, further left
+  a4: { label: 'A4', dx: 0 },
+  quattro: { label: 'A4 quattro', dx: -71 },     // the same car, further left
 };
-export const BOOT_FILES = Object.values(BOOT).map((b) => b.name);
 
 const W = 1024, H = 480, SHADE = 0, CAR = 1, GLOW = 5;      // picture numbers: the dark car at the start, car with floor, light around the lamps
 const ARGS = { 17: 5, 204: 1, 201: 1, 162: 1, 161: 1, 228: 1, 202: 1, 205: 1 };      // numbers after a command
@@ -71,10 +71,10 @@ function paintOf(hex) {
 }
 
 /** the animation in this look. files: {name: bytes} with both of Audi's; returns what readAnimation returns */
-export function bootLook(files, which, opts) {
-  const { name, dx } = BOOT[which], anim = readAnimation(files[name]);
+export function bootLook(files, model, which, opts) {
+  const { dx } = BOOT[which], anim = readAnimation(files[model.boot[which]]);
   if (anim.images.length !== 6 || anim.images[CAR].w !== W || anim.images[CAR].h !== H) throw new Error('unexpected boot animation');
-  const floor = emptyFloor(readAnimation(files[BOOT.quattro.name]));
+  const floor = emptyFloor(readAnimation(files[model.boot.quattro]));
   const m = areas(), down = rowsDown(opts), paint = paintOf(opts.paint), px = anim.images[CAR].data;
   const src = Uint8Array.from(px), tint = clamp01(1 - (opts.windowTint - 0.6) * 1.8), shade = 0.55 * down / 11;
   for (let y = 0; y < CH; y++) {

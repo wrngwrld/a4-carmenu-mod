@@ -13,12 +13,13 @@ echo -ne "[stuffScript] Cool stuff found and executing...\n" | $TEE -i -a $LOG
 export GEM=1
 export SWDLAUTORUN=1 # allows Swdlautorun.txt in root of SD during SWDL process
 
-# A4 Avant car menu rescue: put Audi's original *_AU492.kzb files back so the HMI boots.
+# A4 Avant car menu rescue: put Audi's original *_AU492.kzb files (sedan: *_AU491.kzb) back so the HMI boots: those that
+# are on this card.
 # Only files of exactly the original's size are copied; written under a temporary name first.
 # Direct over /net/mmx first, then on the MMX itself; errors ignored (the MMX may keep rebooting).
 echo -ne "\n--- A4 car menu rescue: restoring the original car files --\n" | $TEE -i -a $LOG
 A4D=/mnt/app/eso/hmi/lsd/kzbs/HMISystemEvoHigh
-A4LIST="MAINWIZARD_AU492:1539571 CARMENU_AU492:6339462 MEKKA_COMPASS_AU492:125906 OPS_AU492:732139 ARA_AU492:1077474"
+A4LIST="MAINWIZARD_AU492:1539571 CARMENU_AU492:6339462 MEKKA_COMPASS_AU492:125906 OPS_AU492:732139 ARA_AU492:1077474 MAINWIZARD_AU491:1536667 CARMENU_AU491:5840283 MEKKA_COMPASS_AU491:125261 OPS_AU491:739628 ARA_AU491:1076515"
 mount -uw /net/mmx/mnt/app 2>/dev/null
 for f in $A4LIST; do
     A4N=${f%%:*}; A4SIZE=${f##*:}; A4K=$A4D/$A4N.kzb
@@ -41,7 +42,7 @@ fi'
 on -f mmx /bin/sh -c "P=; $A4B; sync" 2>/dev/null
 sync 2>/dev/null
 ls -l /net/mmx/mnt/persist/var/splash.canim 2>&1 | $TEE -i -a $LOG
-ls -l /net/mmx$A4D/*_AU492.kzb* 2>&1 | $TEE -i -a $LOG
+ls -l /net/mmx$A4D/*_AU49[12].kzb* 2>&1 | $TEE -i -a $LOG
 
 echo -ne "\n--- Load PNG to display during finalscript --\n" | $TEE -i -a $LOG
 ${2}/apps/showimage -load 0 ${2}/mod/images/showimage/ finalscript.png SWDL

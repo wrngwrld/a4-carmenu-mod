@@ -246,7 +246,7 @@ export class Preview {
         return { mat: s.mat, ibo, count: s.indices.length };
       });
       gl.bindVertexArray(null);
-      const part = { name, vao, vbo, subs, lowered: name !== 'AU492_Tires' && name !== 'AU492_Reflection' };
+      const part = { name, vao, vbo, subs, lowered: name !== 'Tires' && name !== 'Reflection' };
       const i = this.parts.findIndex((p) => p.name === name);
       if (i >= 0) {                       // free the old buffers
         const old = this.parts[i];
@@ -263,7 +263,7 @@ export class Preview {
   setScene({ grid, reflection, images }) {
     const parts = this.parts;
     this.parts = [];                      // built like the car's meshes, drawn separately
-    this.setMesh('AU492_Reflection', reflection);
+    this.setMesh('Reflection', reflection);
     [this.mirror] = this.parts;
     this.parts = parts;
     const verts = [];
@@ -300,7 +300,7 @@ export class Preview {
     if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   }
 
-  /** page of the car menu (data/au492.json) and its pictures: [{img, x, y, turn}] */
+  /** page of the car menu (models.js) and its pictures: [{img, x, y, turn}] */
   setPage(page, overlays) {
     this.page = page;
     this.overlays = overlays.map(({ img, x, y, turn }, i) => {

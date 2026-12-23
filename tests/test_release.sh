@@ -33,6 +33,7 @@ for sh in $SHELLS; do
     A4_TDIR="$T/unit" A4_MP=$(command -v python3) A4_SYNC=true "$sh" "$T/card/mod/command.sh" >"$T/o" 2>&1
     check "$sh backup on unknown files rc" $? 1
     check "$sh lists checksums" "$(grep -c '_AU492 sha256 [0-9a-f]\{64\}$' "$T/card/a4carmenu_log.txt")" 4
+    check "$sh lists the sedan" "$(grep -c '_AU491 not found' "$T/card/a4carmenu_log.txt")" 5
     check "$sh lists missing file" "$(grep -c 'ARA_AU492 not found' "$T/card/a4carmenu_log.txt")" 1
     check "$sh logs version" "$(grep -c '=== a4carmenu backup vTEST' "$T/card/a4carmenu_log.txt")" 1
     check "$sh unit untouched" "$(cat "$T/unit/CARMENU_AU492.kzb")" "not audi CARMENU_AU492"

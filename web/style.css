@@ -66,6 +66,10 @@ h1 {
   letter-spacing: -0.015em;
 }
 .lede { margin: 0; max-width: 60ch; color: var(--dim); font-size: 17px; }
+.car-pick { flex: none; margin-left: auto; width: 250px; }
+.car-pick .seg { grid-template-columns: repeat(2, 1fr); }
+.car-pick .hint { margin: 8px 0 0; }
+.car-pick .hint[hidden] { display: block; visibility: hidden; }      /* keeps its place */
 .guide { flex: none; font-weight: 560; padding-bottom: 4px; }
 
 h2 {
@@ -415,6 +419,8 @@ input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(-
 @media (max-width: 640px) {
   body { font-size: 15px; }
   .top { flex-direction: column; align-items: flex-start; padding-top: 28px; gap: 14px; }
+  .car-pick { margin-left: 0; width: 100%; }
+  .car-pick .hint[hidden] { display: none; }
   .lede { font-size: 16px; }
   .bezel { padding: 6px; border-radius: 18px; }
   .screen { border-radius: 13px; }

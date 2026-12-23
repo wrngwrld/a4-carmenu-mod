@@ -6,7 +6,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 NAMES="MAINWIZARD_AU492 CARMENU_AU492 MEKKA_COMPASS_AU492 OPS_AU492 ARA_AU492"
 K=$T/mmx/mnt/app/eso/hmi/lsd/kzbs/HMISystemEvoHigh
-mkdir -p "$K" "$T/card" "$T/mmx/fs"; cp -R "$ROOT/rescue_card/a4carmenu" "$T/card/"
+mkdir -p "$K" "$T/card" "$T/mmx/fs"; mkdir "$T/card/a4carmenu"; for n in $NAMES; do cp "$ROOT/files/$n.orig.kzb" "$T/card/a4carmenu/"; done
 blk=$(sed -n '/^# A4 Avant car menu rescue/,/^ls -l \/net\/mmx\$A4D/p' "$ROOT/rescue_card/Launcher/stuff.sh" | sed "s#/net/mmx#$T/mmx#g")
 pass=0; failn=0
 check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else failn=$((failn+1)); echo "FAIL: $1 (got $2, want $3)"; fi; }
@@ -29,6 +29,12 @@ break_all; out=$(run "$T/card")
 check "restored directly" "$(good)" yes
 check "\${2} kept" "$(echo "$out" | grep '^after:')" "after: $T/card"
 check "no temp left" "$(ls "$K" | wc -l | tr -d ' ')" 5
+# the sedan's files on the card are put back too, others stay
+for n in MAINWIZARD CARMENU MEKKA_COMPASS OPS ARA; do cp "$ROOT/files/${n}_AU491.orig.kzb" "$T/card/a4carmenu/"; printf broken > "$K/${n}_AU491.kzb"; done
+rm "$T/card/a4carmenu/OPS_AU491.orig.kzb"; run "$T/card" >/dev/null
+check "sedan restored" "$(for n in MAINWIZARD CARMENU MEKKA_COMPASS ARA; do cmp -s "$K/${n}_AU491.kzb" "$ROOT/files/${n}_AU491.orig.kzb" || echo no; done)" ""
+check "sedan: not on the card, left alone" "$(cat "$K/OPS_AU491.kzb")" broken
+rm -f "$K"/*_AU491.kzb "$T/card/a4carmenu"/*_AU491.orig.kzb
 # only the MMX-side copy can find the card
 blk0=$blk; blk=$(echo "$blk" | sed "s#for c in \${2} .*; do\$#for c in /nowhere; do#")
 mv "$T/card" "$T/mmx/fs/sda0"; break_all; run /nowhere >/dev/null

@@ -1,5 +1,6 @@
 #!/bin/sh
-# M.I.B. -> Advanced Settings -> Run Custom Script: a modified A4 Avant (AU492) on all MMI screens.
+# M.I.B. -> Advanced Settings -> Run Custom Script: a modified A4 (Avant: AU492, sedan: AU491) on all MMI
+# screens. Every MMI has the files of all cars, so the script cannot tell which one it is in: CAR below says it.
 #
 #   mod/a4carmenu/MODE = install  -> the modified files in this package
 #   mod/a4carmenu/MODE = restore  -> Audi's original files
@@ -27,15 +28,23 @@ if [ -z "${A4_TDIR:-}" ] && [ ! -d /mnt/app/eso/hmi/lsd ] && [ -d /net/mmx/mnt/a
     exec on -f mmx /bin/sh "$D/custom.sh" ${1+"$@"}
 fi
 
-# compass, parking aid, trailer assist, car menu + drive select, main menu (needed at start-up: last)
-NAMES="MEKKA_COMPASS_AU492 OPS_AU492 ARA_AU492 CARMENU_AU492 MAINWIZARD_AU492"
+# The car this package is for (the customizer fills in the one that was chosen); backup mode copies both cars' files.
+CAR=AU492
+CARS="AU492 AU491"
+# car C: sets NAMES and LABEL. Compass, parking aid, trailer assist, car menu + drive select, main menu (needed at
+# start-up: last)
+car() {
+    NAMES="MEKKA_COMPASS_$1 OPS_$1 ARA_$1 CARMENU_$1 MAINWIZARD_$1"
+    case $1 in AU492) LABEL="A4 Avant" ;; AU491) LABEL="A4 sedan" ;; esac
+}
+car $CAR
 # The A5 Sportback's car menu file on the same unit: backup mode copies it (it is never changed); the
 # customizer takes the A5 wheels from it.
 DONOR=CARMENU_AU493
 DSHA=345aae679ff08f628111e69cb6ec9bd90a8db1f5a9dd83ecedd2b33781b056a3
-# Audi's boot animations for this car (backup mode copies them for the customizer), and the one the MMI plays:
+# Audi's boot animations for these cars (backup mode copies them for the customizer), and the one the MMI plays:
 # only replaced if the package has one (boot.canim; BSHA is its SHA-256, filled in by the customizer).
-BOOTS="A4_avant_NavigationPlus:e32fb21b6e5090d074f6868b05003c72c3d90cd57aa1a3e0f05c2be857db3e1c A4_avant_quattro_NavigationPlus:4f94bf4561dba8cdbb5105ddf4a1b0818dfcea75a7540804df870a9be44b407a"
+BOOTS="A4_avant_NavigationPlus:e32fb21b6e5090d074f6868b05003c72c3d90cd57aa1a3e0f05c2be857db3e1c A4_avant_quattro_NavigationPlus:4f94bf4561dba8cdbb5105ddf4a1b0818dfcea75a7540804df870a9be44b407a A4_NavigationPlus:e21641490f3ae1c3951afa54db5640a6eb058d52cde86d04093c19ff848b4f5f A4_quattro_NavigationPlus:ab410373c46d6cf546698319b6df46155fe996f1a9c061179636c41c83a0122a"
 BOOTDIR=${A4_BOOTDIR:-/mnt/app/eso/hmi/splashscreen}
 [ -d "$BOOTDIR" ] || BOOTDIR=/eso/hmi/splashscreen
 BOOTPLAY=${A4_BOOTPLAY:-/mnt/persist/var/splash.canim}
@@ -54,6 +63,17 @@ info() {
             MSHA=ebeae056ac8de21d5be0f2bca353ce7dde359cd67c72bc11f2e2752e0ffb44ce ;;
         MAINWIZARD_AU492) OSHA=68d312736968af37d683f37d8df040ec48a9ad389e3752c6422eb9f6b2d999af
             MSHA=ae936fe8da56e3791e894ea240c59786fab2114fdd28e3ad1e5de62a0021cc7a ;;
+        # the sedan has no ready-made look: its MSHA are filled in by the customizer
+        MEKKA_COMPASS_AU491) OSHA=07365d364e83e6cdc01599734919abdc0ac14b1b618ebfc5bd1bf56db43e1851
+            MSHA= ;;
+        OPS_AU491) OSHA=b1f0bc9ee135fd88047922456aa6f2d90d753b0fc08790eb4295813ae7b072e0
+            MSHA= ;;
+        ARA_AU491) OSHA=e1ade055d465a0675058c0f6760bdf4d73ee2dfa8f5dd5c94d9aa18988e56a7d
+            MSHA= ;;
+        CARMENU_AU491) OSHA=5f3e6e82c059b839061089594c62fc255a136b400245f77b566081433e6839a2
+            MSHA= ;;
+        MAINWIZARD_AU491) OSHA=5427468fbd17f98596656a322c85f6fb23522db1f5a78a47b189517c6cfa68ce
+            MSHA= ;;
     esac
     # earlier builds of this repo, so a car that has one can be updated or restored
     # (one line each: the hashes are matched between spaces)
@@ -63,6 +83,13 @@ info() {
         ARA_AU492) OLD="cebf24bb4cc59cd4cbed6b852f3ab0fff17b6b3c7b3592156781f5babb727e00" ;;
         CARMENU_AU492) OLD="2eb92d3b6f5c57c38d3fcfb910fcee4f930348f64b57af722848beedda9cecf5 90500439d2fc5b489db339946f24b8fb5f83650d50989d005152bd967c3fcf39 ab6d42409b687bc43a9a1efb7f161daae9292d58b5b348d5c267c1a46cbaa28c cb7f58f4424852dc3203b868cc034016b17f9e047c9584bcc716138f42cd5e77 b554858111d6d059d00ff4e26013ee1e1c741a635f0b89532e07d5b7b376414f 09829bee2968025da0c4c90bb591a5020a68e6f5b9a077dac6347aef04fc9860 b07cc769f9dc8f97bb73e0b406e18eef9fd6c60706d6eda50bbb80a14041aee6 01581b22d5224d675ccca9943f49fcd1a73caf8cfaf324c8efbba68088e524ac" ;;
         MAINWIZARD_AU492) OLD="ae11526a0ba74a6e5882baa630cb99ec1060d5ee8b14a0c5b56ec9c0bf5b2e30 004c72b7621c7e7ddadad657e8ea4eea010e81bf531f2db20d9afae063457a03" ;;
+    esac
+    case $1 in
+        MEKKA_COMPASS_AU491) OLD="" ;;
+        OPS_AU491) OLD="" ;;
+        ARA_AU491) OLD="" ;;
+        CARMENU_AU491) OLD="" ;;
+        MAINWIZARD_AU491) OLD="" ;;
     esac
     # and whatever this card installed before (e.g. other colours made with the customizer)
     if [ -f "$INSTALLED" ]; then
@@ -121,39 +148,51 @@ source_for() {
     [ "$(sha "$SRC")" = "$WANT" ]
 }
 
-# In backup mode, list all five checksums first: on another car or firmware they show what it has.
+# In backup mode, list all checksums first: on another car or firmware they show what it has.
 if [ "$MODE" = backup ]; then
-    for n in $NAMES; do
-        if [ -f "$TDIR/$n.kzb" ]; then say "$n sha256 $(sha "$TDIR/$n.kzb")"; else say "$n not found in $TDIR"; fi
+    for c in $CARS; do
+        car $c
+        for n in $NAMES; do
+            if [ -f "$TDIR/$n.kzb" ]; then say "$n sha256 $(sha "$TDIR/$n.kzb")"; else say "$n not found in $TDIR"; fi
+        done
     done
+    car $CAR
 fi
 
 # 1. Check every file on the unit and on the card before touching anything.
-for n in $NAMES; do
-    info $n
-    [ -f "$TDIR/$n.kzb" ] || fail "$TDIR/$n.kzb not found (wrong firmware?)"
-    now=$(sha "$TDIR/$n.kzb")
-    case " $OSHA $MSHA $OLD " in
-        *" ${now:-none} "*) ;;
-        *) fail "$n on this unit is not the file this package was made for (sha256 $now)" ;;
-    esac
-    if [ "$now" = "$OSHA" ]; then say "$n: original"; else say "$n: modified"; fi
-    [ "$MODE" = backup ] && continue
-    source_for $n || fail "$SRC on the card is damaged or missing (copy the package again)"
-done
+check_all() {
+    for n in $NAMES; do
+        info $n
+        [ -f "$TDIR/$n.kzb" ] || fail "$TDIR/$n.kzb not found (wrong firmware?)"
+        now=$(sha "$TDIR/$n.kzb")
+        case " $OSHA $MSHA $OLD " in
+            *" ${now:-none} "*) ;;
+            *) fail "$n on this unit is not the file this package was made for (sha256 $now)" ;;
+        esac
+        if [ "$now" = "$OSHA" ]; then say "$n: original"; else say "$n: modified"; fi
+        [ "$MODE" = backup ] && continue
+        [ "$MODE" = install ] && [ -z "$MSHA" ] && fail "this package has no look for the $LABEL: make one with the customizer"
+        source_for $n || fail "$SRC on the card is damaged or missing (copy the package again)"
+    done
+}
 
 # 2. Save the unit's own originals to the card once (kept, never overwritten while good).
-for n in $NAMES; do
-    info $n
-    [ "$(sha "$TDIR/$n.kzb")" = "$OSHA" ] || continue
-    [ "$(sha "$BK/$n.kzb")" = "$OSHA" ] && continue
-    mkdir -p "$BK" || fail "cannot create $BK"
-    cp "$TDIR/$n.kzb" "$BK/$n.kzb"; flush
-    [ "$(sha "$BK/$n.kzb")" = "$OSHA" ] || fail "backup of $n to $BK did not verify"
-    say "original saved: $BK/$n.kzb"
-done
+save_originals() {
+    for n in $NAMES; do
+        info $n
+        [ "$(sha "$TDIR/$n.kzb")" = "$OSHA" ] || continue
+        [ "$(sha "$BK/$n.kzb")" = "$OSHA" ] && continue
+        mkdir -p "$BK" || fail "cannot create $BK"
+        cp "$TDIR/$n.kzb" "$BK/$n.kzb"; flush
+        [ "$(sha "$BK/$n.kzb")" = "$OSHA" ] || fail "backup of $n to $BK did not verify"
+        say "original saved: $BK/$n.kzb"
+    done
+}
 
-if [ "$MODE" = backup ]; then
+# backup mode, one car (run in a subshell, so that a problem with one car does not stop the other)
+backup_car() {
+    check_all
+    save_originals
     missing=
     for n in $NAMES; do
         info $n
@@ -164,6 +203,19 @@ if [ "$MODE" = backup ]; then
         say "Nothing on the unit was changed."
         exit 1
     fi
+}
+
+if [ "$MODE" = backup ]; then
+    good=; bad=
+    for c in $CARS; do
+        car $c
+        there=
+        for n in $NAMES; do [ -f "$TDIR/$n.kzb" ] && there=1; done
+        [ -n "$there" ] || continue
+        if ( backup_car ); then good="$good${good:+, }$LABEL"; else bad="$bad${bad:+, }$LABEL"; fi
+    done
+    [ -n "$good$bad" ] || fail "no car files in $TDIR (wrong firmware?)"
+    if [ -z "$good" ]; then exit 1; fi
     if [ "$(sha "$BK/$DONOR.kzb")" != "$DSHA" ] && [ "$(sha "$TDIR/$DONOR.kzb")" = "$DSHA" ]; then
         cp "$TDIR/$DONOR.kzb" "$BK/$DONOR.kzb" 2>/dev/null; flush
         if [ "$(sha "$BK/$DONOR.kzb")" = "$DSHA" ]; then
@@ -184,9 +236,16 @@ if [ "$MODE" = backup ]; then
             say "note: $n.canim could not be copied (only needed for the boot animation)"
         fi
     done
-    say "DONE: the five original files are in $BK (nothing on the unit was changed)."
+    if [ -n "$bad" ]; then
+        say "FAILED for the $bad (see above). The original files of the $good are in $BK (nothing on the unit was changed)."
+        exit 1
+    fi
+    say "DONE: the original files of the $good are in $BK (nothing on the unit was changed)."
     exit 0
 fi
+
+check_all
+save_originals
 
 # 3. Write them one by one.
 # put FILE SHA: (into $TARGET) write FILE to a temporary name next to the target, check it, then swap it in.
@@ -289,10 +348,25 @@ elif [ "$MODE" = restore ] && [ -f "$BOOTPLAY" ] && boot_ours "$(sha "$BOOTPLAY"
     if boot_back; then say "boot animation: the one from before is back"; else say "boot animation: not changed ($ERR)"; fi
 fi
 
+# 5. Give the unit time to write everything to its flash memory, then restart it the clean way (the same command as the
+# CarPlay mod of luka-dev/mib2q-carplay-rgi). Only here, after success: after FAILED the MMI must not restart.
+SAVE=${A4_WAIT:-20}
+say "Saving: please wait $SAVE seconds, do not restart yet."
+flush; sleep "$SAVE"; flush
 if [ "$MODE" = install ]; then
-    say "DONE: modified car installed on all screens."
+    say "DONE: modified $LABEL installed on all screens."
 else
-    say "DONE: original car in place on all screens."
+    say "DONE: original $LABEL in place on all screens."
 fi
-say "Restart the MMI to see it."
+RESTART=${A4_RESTART:-}         # host tests only
+if [ -z "$RESTART" ] && [ -z "${A4_TDIR:-}" ] && [ -f /net/rcc/usr/apps/mib2_ioc_flash ]; then
+    RESTART="on -f rcc /usr/apps/mib2_ioc_flash reboot"
+fi
+if [ -n "$RESTART" ]; then
+    say "The MMI restarts by itself now. If it does not within a minute: hold the volume knob until it does."
+    flush; sleep "${A4_WAIT:-3}"
+    $RESTART >/dev/null 2>&1 || say "It could not be restarted from here: hold the volume knob until it restarts."
+else
+    say "Restart the MMI to see it: hold the volume knob until it restarts."
+fi
 exit 0

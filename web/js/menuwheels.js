@@ -1,5 +1,5 @@
 // The wheels in the main menu picture. That picture is Audi's render of the same 3D model, but with the A5's rims.
-// Its camera was found by fitting the model's outline and rims to the picture (within half a pixel). With it, the
+// (the A4 Avant's; models.js has the difference for other cars). Its camera was found by fitting the model's outline and rims to the picture (within half a pixel). With it, the
 // chosen wheels (the A4's too) are drawn into the picture at their exact place; Audi's tyre and shadows around them stay.
 import { polyMask } from './raster.js';
 
@@ -9,16 +9,17 @@ const WHEELS = [-2.2235, 2.00537], AXLE = 0.4896, LIP = 1.341, EDGE = 0.413;    
 const SS = 5;
 const KEY = [-0.3, 0.9, -0.3], SIDE = [0.45, 0.25, -0.86];                         // light from above, and towards the viewer
 
-const project = (x, y, z) => {
+const projection = ({ scale, dx, dy }) => (x, y, z) => {
   const [a, b, c] = M.map((r) => r[0] * x + r[1] * y + r[2] * z + r[3]);
-  return [CX + (F * a) / c, CY - (F * b) / c, c];
+  return [scale * (CX + (F * a) / c) + dx, scale * (CY - (F * b) / c) + dy, c];
 };
 const dot = (n, l) => Math.max(0, (n[0] * l[0] + n[1] * l[1] + n[2] * l[2]) / (Math.hypot(...n) * Math.hypot(...l) || 1));
 
-/** {mask, value} for a w x h main menu picture: where the wheels are drawn (0..1) and their brightness (0..1).
- *  mesh: AU492_Tires with the wheels in it, atlas: the body texture's pixels (2048 x 2048, grey), rim: its material;
+/** {mask, value} for a car's main menu picture (menu: from models.js, its size and place): where the wheels are drawn (0..1) and their brightness (0..1).
+ *  mesh: Tires with the wheels in it, atlas: the body texture's pixels (2048 x 2048, grey), rim: its material;
  *  lit: the rim's texture has light painted in already (Audi's), so it gets less here */
-export function menuWheels(mesh, atlas, rim, w, h, lit = false) {
+export function menuWheels(mesh, atlas, rim, menu, lit = false) {
+  const { w, h } = menu, project = projection(menu);
   const [ambient, key, side] = lit ? [0.68, 0.3, 0.2] : [0.65, 0.85, 0.6];
   const W = w * SS, H = h * SS, depth = new Float32Array(W * H).fill(Infinity), fine = new Float32Array(W * H);
   const n = mesh.positions.length / 3, at = new Float32Array(3 * n);

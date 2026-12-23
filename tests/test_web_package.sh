@@ -8,7 +8,7 @@ NAMES="MEKKA_COMPASS_AU492 OPS_AU492 ARA_AU492 CARMENU_AU492 MAINWIZARD_AU492"
 T=$(mktemp -d); trap 'chmod -R u+w "$T"; rm -rf "$T"' EXIT
 mkdir -p "$T/card" "$T/unit" "$T/web"
 node "$ROOT/tests/make_web_package.mjs" "$T/web" '{"paint":"#7d0c12","lowerCm":6}' > "$T/web.sums" || exit 1
-export A4_TDIR=$T/unit A4_MP=$(command -v python3)
+export A4_TDIR=$T/unit A4_WAIT=0 A4_MP=$(command -v python3)
 pass=0; failn=0
 check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else failn=$((failn+1)); echo "FAIL: $1 (got $2, want $3)"; fi; }
 use() { rm -rf "$T/card/mod"; cp -R "$1" "$T/card/mod"; echo install > "$T/card/mod/a4carmenu/MODE"; }
@@ -35,5 +35,41 @@ check "web over repo, fresh card rc" "$(run)" 0
 echo restore > "$T/card/mod/a4carmenu/MODE"
 check "restore rc" "$(run)" 0
 check "restored" "$(for n in $NAMES; do cmp -s "$T/unit/$n.kzb" "$ROOT/files/$n.orig.kzb" || echo no; done)" ""
+# the sedan: only its files change, and the Avant's package does not touch them
+if [ -f "$ROOT/files/CARMENU_AU491.orig.kzb" ]; then
+    SEDAN="MEKKA_COMPASS_AU491 OPS_AU491 ARA_AU491 CARMENU_AU491 MAINWIZARD_AU491"
+    node "$ROOT/tests/make_web_package.mjs" "$T/sedan" '{"paint":"#1f4f9a"}' AU491 > /dev/null || exit 1
+    rm -rf "$T/card/a4carmenu_backup"
+    for n in $NAMES $SEDAN; do rm -f "$T/unit/$n.kzb"; cp "$ROOT/files/$n.orig.kzb" "$T/unit/$n.kzb"; done
+    orig() { for n in $1; do cmp -s "$T/unit/$n.kzb" "$ROOT/files/$n.orig.kzb" || { echo "no: $n"; return; }; done; echo yes; }
+    use "$ROOT/sd_package/mod"; rm -f "$T/card/mod/a4carmenu"/*.kzb; echo backup > "$T/card/mod/a4carmenu/MODE"
+    check "backup of both cars rc" "$(run)" 0
+    check "backup has both" "$(for n in $NAMES $SEDAN; do cmp -s "$T/card/a4carmenu_backup/$n.kzb" "$ROOT/files/$n.orig.kzb" || echo no; done)" ""
+    check "backup names both" "$(grep -c 'A4 Avant, A4 sedan' "$T/out")" 1
+    use "$T/sedan/mod"
+    check "sedan install rc" "$(run)" 0
+    check "sedan installed" "$(NAMES=$SEDAN; all "$T/sedan/mod")" yes
+    check "Avant's files untouched" "$(orig "$NAMES")" yes
+    check "sedan install again rc" "$(run)" 0
+    use "$T/web/mod"
+    check "Avant package rc" "$(run)" 0
+    check "sedan still installed" "$(NAMES=$SEDAN; all "$T/sedan/mod")" yes
+    use "$T/sedan/mod"; echo restore > "$T/card/mod/a4carmenu/MODE"
+    check "sedan restore rc" "$(run)" 0
+    check "sedan restored" "$(orig "$SEDAN")" yes
+    check "Avant still installed" "$(all "$T/web/mod")" yes
+    # one car's file is unknown: the other car is still saved
+    rm -rf "$T/card/a4carmenu_backup"; echo other > "$T/unit/OPS_AU491.kzb"
+    for n in $NAMES; do cp "$ROOT/files/$n.orig.kzb" "$T/unit/$n.kzb"; done
+    echo backup > "$T/card/mod/a4carmenu/MODE"
+    check "backup, sedan unknown rc" "$(run)" 1
+    check "Avant saved anyway" "$(for n in $NAMES; do cmp -s "$T/card/a4carmenu_backup/$n.kzb" "$ROOT/files/$n.orig.kzb" || echo no; done)" ""
+    check "says which car" "$(grep -c 'FAILED for the A4 sedan' "$T/out")" 1
+    # the repo's own package has no ready-made sedan
+    for n in $SEDAN; do cp "$ROOT/files/$n.orig.kzb" "$T/unit/$n.kzb"; done
+    use "$ROOT/sd_package/mod"; sed 's/^CAR=AU492$/CAR=AU491/' "$ROOT/sd_package/mod/custom.sh" > "$T/card/mod/custom.sh"
+    check "no sedan look rc" "$(run)" 1
+    check "no sedan look: untouched" "$(orig "$SEDAN")" yes
+fi
 echo "$SH: web package $pass passed, $failn failed"
 [ $failn = 0 ]

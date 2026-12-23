@@ -15,11 +15,11 @@ cp "$ROOT/sd_package/mod/a4carmenu/sha256.py" "$W/sd/mod/a4carmenu/"
 printf 'backup\n' > "$W/sd/mod/a4carmenu/MODE"
 printf '%s\n' "$V" > "$W/sd/mod/a4carmenu/VERSION"
 cat > "$W/sd/README.txt" <<T
-A4 Avant (B9) MMI car files, $V
+A4 (B9) MMI car files, $V
 https://github.com/wrngwrld/a4-carmenu-mod
 
 Copy the contents of the folder "mod" into the folder "mod" on your M.I.B. SD card.
-MODE already says "backup": running it copies your car's five original files to
+MODE already says "backup": running it copies the original files (A4 Avant and A4 sedan) to
 a4carmenu_backup/ on the card and changes nothing on the MMI.
 Then load those files in the customizer: https://wrngwrld.github.io/a4-carmenu-mod/
 The full guide is in the README on GitHub (link above).
@@ -36,6 +36,7 @@ CARMENU_AU492.orig.kzb
 MEKKA_COMPASS_AU492.orig.kzb
 OPS_AU492.orig.kzb
 ARA_AU492.orig.kzb
+(for the A4 sedan: the five with AU491 instead of AU492)
 They are the files in a4carmenu_backup/ on your M.I.B. card, with ".orig" added before ".kzb".
 T
 

@@ -9,12 +9,12 @@ import { decodePng } from './png.js';
 import { fillTriangles, maxFilter } from './raster.js';
 
 export const DONOR = {
-  name: 'CARMENU_AU493', label: 'A5', mesh: 'AU493_Wheels', atlas: 'Car_Tex/AU493_Atlas_BW.png',
-  rim: 342, rubber: 343,                    // material numbers in CARMENU_AU493.kzb
+  name: 'CARMENU_AU493', label: 'A5', sha: '345aae679ff08f628111e69cb6ec9bd90a8db1f5a9dd83ecedd2b33781b056a3',
+  meshes: { Tires: 'AU493_Wheels' }, images: { ATLAS: 'Car_Tex/AU493_Atlas_BW.png' },
 };
 /** the wheels modelled for this project: key in data/wheels.json -> name */
 export const OWN = { yspoke: '5-Y-spoke 20″', rotor: 'Rotor 20″' };
-const TIRES = 'AU492_Tires', ATLAS = 'Car_Tex/AU492_Atlas_BW.png';
+const TIRES = 'Tires', ATLAS = 'ATLAS';
 
 const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
 /** float -> half float bits (round to nearest) */
@@ -63,30 +63,29 @@ function wheelCentres(mesh, rubber) {
 }
 
 /** {bytes, atlas}: the car menu file with the A5 wheels in its mesh (texture not yet written) and the
- *  body texture's pixels with the A5 wheel's texels in it. donor: {bytes, entries} of CARMENU_AU493. */
-export function swapWheels(orig, entries, donor) {
+ *  body texture's pixels with the A5 wheel's texels in it. donor: the bytes of CARMENU_AU493. */
+export function swapWheels(orig, model, donor) {
   const out = Uint8Array.from(orig);
-  const src = new CarFile(orig, entries), don = new CarFile(donor.bytes, donor.entries);
-  const L4 = src.meshLayout(TIRES), L5 = don.meshLayout(DONOR.mesh);
+  const src = new CarFile(orig, model), don = new CarFile(donor, DONOR);
+  const L4 = src.meshLayout(TIRES), L5 = don.meshLayout(TIRES);
   const shape = (L) => L.attrs.map((a) => `${a.sem}:${a.typ}:${a.cnt}`).join();
   if (L4.stride !== L5.stride || shape(L4) !== shape(L5)) throw new Error('wheels: vertex layouts differ');
   if (L5.nv > L4.nv) throw new Error('wheels: too many vertices');
-  const m4 = src.mesh(TIRES), m5 = don.mesh(DONOR.mesh);
-  const c4 = wheelCentres(m4, MAT.RUBBER), c5 = wheelCentres(m5, DONOR.rubber);
+  const m4 = src.mesh(TIRES), m5 = don.mesh(TIRES);
+  const c4 = wheelCentres(m4, MAT.RUBBER), c5 = wheelCentres(m5, MAT.RUBBER);
 
   // vertices: the A5's, each wheel moved onto the A4 wheel's place; the rest copies of the last one
   const st = L4.stride, dv = new DataView(out.buffer);
   for (let v = 0; v < L4.nv; v++) {
     const s = Math.min(v, L5.nv - 1);
-    out.set(donor.bytes.subarray(L5.base + s * st, L5.base + (s + 1) * st), L4.base + v * st);
+    out.set(donor.subarray(L5.base + s * st, L5.base + (s + 1) * st), L4.base + v * st);
     const p = [0, 1, 2].map((a) => m5.positions[3 * s + a]);
     const k = `${Math.sign(p[0])}${Math.sign(p[2])}`;
     for (let a = 0; a < 3; a++) dv.setUint16(L4.base + v * st + 2 * a, toHalf(p[a] + c4[k][a] - c5[k][a]), true);
   }
   // triangles: the A5's tyre and rim lists in the A4's, the rest empty (all three corners the same vertex)
-  const kind = { [MAT.RIM]: DONOR.rim, [MAT.RUBBER]: DONOR.rubber };
   for (const sub of L4.subs) {
-    const from = m5.subs.find((s) => s.mat === kind[sub.mat]);
+    const from = m5.subs.find((s) => s.mat === sub.mat);
     if (!from) throw new Error(`wheels: no material for ${sub.mat}`);
     if (from.indices.length > sub.cnt) throw new Error('wheels: too many triangles');
     const last = from.indices[from.indices.length - 1];
@@ -97,7 +96,7 @@ export function swapWheels(orig, entries, donor) {
   }
 
   // texture: the A5 wheel's texels; the A4 wheel's own texels that are left over flat (they pack small)
-  const a4 = src.image(ATLAS).img, a5 = don.image(DONOR.atlas).img;
+  const a4 = src.image(ATLAS).img, a5 = don.image(ATLAS).img;
   if (a4.width !== a5.width || a4.height !== a5.height || a4.channels !== 1 || a5.channels !== 1) {
     throw new Error('wheels: textures differ');
   }
@@ -118,10 +117,10 @@ const TYRE = [[0.3755, 0.398], [0.4055, 0.424], [0.4715, 0.476]];
 const FRONT = { x: 339.8, y: 1446.7, cap: 27 };                 // the wheel's front view in the body texture, pixels; the hub cap inside stays the car's own, with more contrast
 
 /** {bytes, atlas} as swapWheels: one of the own wheels (key of OWN) in place of the A4 rim. set: data/wheels.json */
-export function ownWheels(orig, entries, set, key) {
+export function ownWheels(orig, model, set, key) {
   const w = set[key], nv = w.p.length / 3;
   const out = Uint8Array.from(orig), dv = new DataView(out.buffer);
-  const src = new CarFile(orig, entries), L = src.meshLayout(TIRES), m = src.mesh(TIRES);
+  const src = new CarFile(orig, model), L = src.meshLayout(TIRES), m = src.mesh(TIRES);
   const centre = wheelCentres(m, MAT.RUBBER), st = L.stride;
   const at = (i) => `${Math.sign(m.positions[3 * i])}${Math.sign(m.positions[3 * i + 2])}`;
   const rimSub = L.subs.find((s) => s.mat === MAT.RIM), rim = m.subs.find((s) => s.mat === MAT.RIM);
