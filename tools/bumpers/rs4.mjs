@@ -1,129 +1,192 @@
-// The RS 4's front and rear (B9, 2018) for the A4's 3D model: honeycomb grille, intakes, blade, diffuser, oval tailpipes.
-// Outlines measured on photos, [z, y], in the model's units. The body gets wider afterwards, see widen in web/js/bumpers.js.
-import {hull} from './hull.mjs';
-import {hullR} from './sline_rear.mjs';
-const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),S=2048;
-const line=P=>z=>{if(z<=P[0][0])return P[0][1];for(let i=1;i<P.length;i++)if(z<=P[i][0])return P[i-1][1]+(P[i][1]-P[i-1][1])*(z-P[i-1][0])/(P[i][0]-P[i-1][0]);return P.at(-1)[1]};
-const along=(p,n)=>{const len=[0];for(let i=1;i<p.length;i++)len.push(len[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return Array.from({length:n+1},(_,k)=>{const t=len.at(-1)*k/n;let i=1;while(i<p.length-1&&len[i]<t)i++;return lerp(p[i-1],p[i],(t-len[i-1])/(len[i]-len[i-1]||1))})};
-const inside=(P,z,y)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++)if((P[i][1]>y)!==(P[j][1]>y)&&z<(P[j][0]-P[i][0])*(y-P[i][1])/(P[j][1]-P[i][1])+P[i][0])c=!c;return c};
-// ---- outlines
-const FO=[[0,1.068],[.30,1.068],[.525,1.068],[.548,1.062],[.685,.925],[.694,.905],[.690,.885],[.565,.512],[.548,.486],[.515,.475],[.25,.476],[0,.477]];
-const FI=[[0,1.052],[.30,1.051],[.510,1.050],[.528,1.045],[.658,.920],[.667,.903],[.663,.885],[.540,.556],[.528,.535],[.503,.526],[.25,.524],[0,.523]];
-const ITOP=[[.891,.682],[1.04,.707],[1.190,.735]],IIN=[[.811,.501],[.841,.568],[.865,.630],[.891,.682]],IBOT=[[.811,.501],[.934,.452],[1.155,.451],[1.196,.477]];
-const SLOT=[[.836,.667],[.743,.630],[.691,.520],[.762,.525]];                                // top out, top in, bottom in, bottom out
-const BT=[[0,.470],[.30,.470],[.523,.470],[.66,.482],[.807,.496],[.870,.473],[.934,.452],[1.05,.451],[1.155,.451],[1.196,.477]],BB=[[0,.447],[.30,.447],[.523,.446],[.66,.414],[.797,.384],[.880,.382],[.995,.383],[1.08,.385],[1.166,.402],[1.226,.471]];
-const CT=[[.55,.474],[.585,.58],[.62,.675],[.86,.716],[1.04,.744],[1.19,.766],[1.243,.772]];  // up to where the old bumper goes
-export const BOXG=[0,.50,.68,.57],BOXI=[.80,.44,.462,.31],BOXR=[0,.450,1.18,.312];
-export const PLACE={AU492:{g:[1312,1336,126,104],i:[1441,1336,99,104],r:[1545,1342,196,80]},AU491:{g:[1071,1263,180,168],i:[1256,1263,180,168],r:[1442,1342,296,80]}};
-const hexa=(z,y,px,py,y0=0)=>{let d=[9,9];const r=Math.round((y-y0)/py);for(let q=r-1;q<=r+1;q++){const o=q&1?px/2:0,c=Math.round((z-o)/px);for(let e=-1;e<=1;e++){const l=Math.hypot((z-(c+e)*px-o)/px,(y-y0-q*py)/(py*1.16));d=l<d[0]?[l,d[0]]:l<d[1]?[d[0],l]:d}}return d[1]-d[0]};
-const TONES={black:4,gloss:12,dark:30,ring:70};
-/** which: g grille, i intake, r rear; grey w x h */
-export function picture(which,w,h){const B={g:BOXG,i:BOXI,r:BOXR}[which],out=new Uint8Array(w*h),K=4;
- const intake=[...IBOT,...ITOP.slice().reverse(),...IIN.slice(1,-1).reverse()];
+// The RS 4's front, rear, sills and wider body (B9, 2018) for the A4's 3D model. The new parts were modelled in Blender: points
+// and edges found on several photos at once, surfaces drawn between the edges. rs4_parts.json has them as grids of points.
+import { readFileSync } from 'node:fs';
+import { lampUV, refine, ss } from './refine.mjs';
+const { front: F, rear: R } = JSON.parse(readFileSync(new URL('./rs4_parts.json', import.meta.url)));
+const S = 2048, AXLES = [-2.223, 2.005];
+const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], sub = (a, b) => a.map((v, i) => v - b[i]);
+const itp = (X, Y, x) => { if (x <= X[0]) return Y[0]; for (let i = 1; i < X.length; i++) if (x <= X[i]) return Y[i - 1] + (Y[i] - Y[i - 1]) * (x - X[i - 1]) / (X[i] - X[i - 1] || 1); return Y.at(-1); };
+
+// ---- the wider body
+/** the wheels' move outwards */
+export const TRACK = 0.036;
+const LIMIT = 1.396;                                          // the real car: 1866 mm wide
+const REAR = { AU492: { x: 2.834, y: 0 }, AU491: { x: 2.875, y: 0.019 } };      // the rear lamps' edge towards the wheels at y 1.386, and how much higher they sit
+const table = (Y, V) => {                                    // a smooth curve through points
+  const n = 400, a = Y[0], b = Y.at(-1), T = Array.from({ length: n }, (_, i) => { let s = 0, w = 0; for (let k = -12; k <= 12; k++) { const g = Math.exp(-((k / 6) ** 2)), j = Math.max(0, Math.min(n - 1, i + k)); s += g * itp(Y, V, a + (b - a) * j / (n - 1)); w += g; } return s / w; });
+  return (y) => { const t = Math.max(0, Math.min(n - 1.001, (y - a) / (b - a) * (n - 1))), i = Math.floor(t); return T[i] + (T[i + 1] - T[i]) * (t - i); };
+};
+const OUT_R = table([.30, .45, .60, .75, .90, 1.05, 1.14, 1.23, 1.32, 1.36, 1.40, 1.43], [.045, .055, .066, .075, .073, .073, .077, .086, .077, .050, .012, 0]);
+const OUT_F = table([.30, .45, .60, .75, .90, 1.02, 1.08, 1.13, 1.17, 1.21, 1.25], [.045, .052, .058, .062, .064, .064, .060, .042, .016, 0, 0]);
+const run = (t) => { t = Math.max(0, Math.min(1, t)); return .75 * t + .25 * ss(t); };                 // runs out over the doors
+/** distance behind the lamps' edge: x towards the wheels */
+const behind = (id, x, y) => (x > 0 ? REAR[id].x + (1.386 - y) * 1.02 - x : x + 2.813 + (1.166 - y) * .95);
+export const widen = (id) => (x, y, z) => {
+  const a = Math.abs(z), side = ss((a - .97) / .2);
+  if (!side || (x > -.45 && x < .25)) return 0;
+  const lamp = x > 0 ? ss((y - 1.128 - REAR[id].y) / .048) : ss((y - .966) / .014), beside = 1 - lamp + lamp * ss(behind(id, x, y) / .036);      // next to the lamps a step, below them none
+  const d = (x > 0 ? OUT_R(y) * run((x - .25) / 1.3) : OUT_F(y) * run((-.45 - x) / 1.2)) * beside * side, k = .010;
+  if (!d) return 0;
+  const lip = a > 1.1 && y > .3 ? .010 * (1 - ss((Math.hypot(x - AXLES[x < 0 ? 0 : 1], y - .49) - .628) / .05)) : 0;               // the wheel arches' edge
+  return Math.max(0, d - k * Math.log(1 + Math.exp((a + d - LIMIT) / k))) + lip;
+};
+
+// ---- pictures in the body texture: honeycomb, plain tones, the paint's brightnesses
+/** places in the body texture: honeycomb, plain tones */
+export const PLACE={AU492:{g:[1312,1336,228,104],t:[1010,1330,120,12]},AU491:{g:[1071,1263,228,104],t:[940,1290,120,12]}};
+const TONES={black:4,gloss:12,dark:30,ring:70,trim:215,pipe:215},PERIOD=[96,80];                       // the honeycomb's piece in texels: one cell and its gap wide, four rows high
+/** which: g honeycomb, t tones; grey w x h */
+export function picture(which,w,h){const out=new Uint8Array(w*h),K=4;
+ if(which==='t')return out.map((_,i)=>Object.values(TONES)[Math.floor((i%w)/20)]);
  const shade={
-  g(z,y){if(z>.60&&y>1.0){return TONES[Object.keys(TONES)[Math.max(0,Math.min(3,Math.floor((z-.60)/.02)))]]}
-   const e=hexa(z,y,.107,.0405,.9),wall=Math.max(0,1-e/.17),lit=.55+.45*Math.max(0,Math.min(1,(y-.5)/.55));return 7+88*wall*lit+7*Math.max(0,e-.5)},
-  i(z,y){if(z>1.215)return 5+26*(((y-.44)/.052%1)<.16);
-   const lamp=Math.hypot((z-1.075)/1.05,y-.600),bowl=[[.985,.665],[1.16,.690],[1.165,.545],[.965,.530]];
-   if(inside(bowl,z,y)){if(lamp<.034){const g=Math.hypot(z-1.068,y-.612);return g<.012?95:14+24*(lamp/.034)}if(lamp<.045)return 4;return 11+16*Math.max(0,1-Math.abs(y-(.548+.12*Math.max(0,1.05-z)))/.006)}
-   const e=hexa(z,y,.066,.0335,.44),wall=Math.max(0,1-e/.20);return 7+78*wall},
-  r(z,y){if(y>.70&&z>1.10)return TONES[Object.keys(TONES)[Math.max(0,Math.min(3,Math.floor((z-1.10)/.02)))]];
-   if(z>1.075-(.70-y)*-.30&&y<.70)return 6+10*(((y-.45)/.045%1)<.14);                              // air slot at the side
-   if(y>.655)return 11+10*Math.max(0,1-Math.abs(y-.690)/.02);
-   for(const [a,k] of [[.418,.01],[.655,.012]])if(Math.abs(z-a-(.62-y)*.05)<k&&y<.625)return 34;     // upright walls
-   if(z<.41){if(Math.abs(y-.545)<.007)return 62;if(y<.545&&y>.50)return 17;return 7+9*Math.max(0,(y-.57)/.06)}
-   return z<.65?12+10*Math.max(0,1-(z-.42)/.1):8}}[which];
- for(let j=0;j<h;j++)for(let i=0;i<w;i++){let s=0;for(let a=0;a<K;a++)for(let b=0;b<K;b++)s+=shade(B[0]+B[2]*(i+(a+.5)/K)/w,B[1]+B[3]*(1-(j+(b+.5)/K)/h));out[j*w+i]=Math.round(Math.max(0,Math.min(255,s/K/K)))}return out}
+  g(i,j){const u=i/PERIOD[0],v=j/PERIOD[1]*4;let d=[9,9],c=0;const r=Math.round(v);           // flat, wide cells: long level edges, short slanted ones
+   for(let q=r-2;q<=r+2;q++){const o=q&1?.5:0,k=Math.round(u-o);for(let e=-1;e<=1;e++){const l=Math.hypot(u-(k+e)-o,(v-q)*.19);if(l<d[0]){d=[l,d[0]];c=v-q}else if(l<d[1])d[1]=l}}
+   const e=d[1]-d[0];if(e<.030)return 40;if(e<.11&&c>.25)return 20;                             // the walls' edge, and the lower wall seen from above
+   return 4+5*Math.max(0,c)}}[which];
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){let s=0;for(let a=0;a<K;a++)for(let b=0;b<K;b++)s+=shade(i+(a+.5)/K,j+(b+.5)/K);out[j*w+i]=Math.round(Math.max(0,Math.min(255,s/K/K)))}return out}
 
 /** a strip of the paint's brightnesses, dark to bright: the new panels take the tone of the metal next to them */
 export const RAMP={AU492:[1010,1312,200,12],AU491:[940,1272,120,12]},SHADES=[30,130];
 export const ramp=(w,h)=>Uint8Array.from({length:w*h},(_,i)=>Math.round(SHADES[0]+(SHADES[1]-SHADES[0])*Math.max(0,Math.min(1,((i%w)-3)/(w-7)))));
-/** m: the mesh to change (E, or with fewer triangles), E: Audi's */
-export function build(m,atlas,region,id,E=m){const X=hull(E),XR=hullR(E),pos=[...m.positions],nor=[...m.normals],uvs=[...m.uvs],subs=m.subs.map(s=>({mat:s.mat,indices:[...s.indices]})),sub=m=>subs.find(s=>s.mat===m);
- const P=i=>[pos[3*i],pos[3*i+1],pos[3*i+2]],drop=(m,f)=>{const s=sub(m),k=[];for(let t=0;t<s.indices.length;t+=3){const v=[0,1,2].map(j=>P(s.indices[t+j]));if(!v.every(p=>f(p[0],p[1],Math.abs(p[2]))))k.push(...s.indices.slice(t,t+3))}s.indices=k};
- // ---- texels and pictures
- const texel=(mat,want,reg,f=()=>true)=>{let best=1e9,uv=[0,0];for(const i of new Set(E.subs.find(s=>s.mat===mat).indices)){if(!f(...E.positions.subarray(3*i,3*i+3)))continue;const x=Math.floor((((E.uvs[2*i]%1)+1)%1)*S),y=Math.floor((((1-E.uvs[2*i+1])%1+1)%1)*S);if(x<4||y<4||x>S-5||y>S-5)continue;let e=0;for(let a=-3;a<=3;a+=3)for(let b=-3;b<=3;b+=3){const o=(y+a)*S+x+b;e+=Math.abs(atlas[o]-want)+(reg&&region[o]!==1?99:0)}if(e<best){best=e;uv=[E.uvs[2*i],E.uvs[2*i+1]]}}return uv};
- const pic=(k,B)=>(z,y)=>{const [a,b,w,h]=PLACE[id][k];return[(a+w*Math.max(.006,Math.min(.994,(z-B[0])/B[2])))/S,1-(b+h*Math.max(.008,Math.min(.992,1-(y-B[1])/B[3])))/S]},pG=pic('g',BOXG),pI=pic('i',BOXI),pR=pic('r',BOXR),tone=k=>pG(.61+.02*Object.keys(TONES).indexOf(k),1.035);
- const UV={alu:texel(335,235,false,x=>x<-3.38),black:tone('black'),gloss:tone('gloss'),dark:tone('dark'),ring:tone('ring')};
- // the metal's tone near a point: the middle one of the nearest untouched points
- const near=[...new Set(E.subs.find(s=>s.mat===336).indices)].filter(i=>{const x=E.positions[3*i],y=E.positions[3*i+1],z=Math.abs(E.positions[3*i+2]);return y<1&&(x<-2.7&&(y>.77||z>1.25||z<.6&&y>.47)||x>2.7&&y>.745)&&y>.45}).map(i=>{const x=Math.floor((((E.uvs[2*i]%1)+1)%1)*S),y=Math.floor((((1-E.uvs[2*i+1])%1+1)%1)*S),t=[];for(let a=-6;a<=6;a+=3)for(let b=-6;b<=6;b+=3){const o=Math.max(0,Math.min(S-1,y+a))*S+Math.max(0,Math.min(S-1,x+b));if(region[o]===1)t.push(atlas[o])}t.sort((p,q)=>p-q);return[E.positions[3*i]<0,Math.abs(E.positions[3*i+2]),E.positions[3*i+1],t.length?t[t.length>>1]:0]}).filter(p=>p[3]>25);
- const tones=front=>{const P=near.filter(p=>p[0]===front);return(z,y)=>{const o=P.map(p=>[Math.hypot(p[1]-z,p[2]-y),p[3]]).sort((a,b)=>a[0]-b[0]).slice(0,9);let q=0,w=0;for(const [d,t] of o){const k=1/(d+.03)**2;q+=t*k;w+=k}return q/w}},toneF=tones(true),toneR=tones(false),[ax,ay,aw,ah]=RAMP[id];
- const shade=(t)=>[(ax+3.5+(aw-7)*Math.max(0,Math.min(1,(t-SHADES[0])/(SHADES[1]-SHADES[0]))))/S,1-(ay+ah/2)/S],skinF=rows=>(r,c)=>shade(toneF(rows[r][c][0],rows[r][c][1])),skinR=rows=>(r,c)=>shade(toneR(rows[r][c][0],rows[r][c][1]));
- // ---- mesh pieces: rows of points [x,y,z]; normals from the shape, or given
- const grid=(rows,{uv,mat=336,n,back=false})=>{const h=rows.length,w=rows[0].length,at=pos.length/3,Q=(r,c)=>rows[Math.max(0,Math.min(h-1,r))][Math.max(0,Math.min(w-1,c))],dir=back?1:-1;
-  for(let r=0;r<h;r++)for(let c=0;c<w;c++){let v;if(n)v=typeof n==='function'?n(r,c):n;else{const u=Q(r,c+1).map((q,i)=>q-Q(r,c-1)[i]),q=Q(r+1,c).map((q,i)=>q-Q(r-1,c)[i]);v=[u[1]*q[2]-u[2]*q[1],u[2]*q[0]-u[0]*q[2],u[0]*q[1]-u[1]*q[0]];if(v[0]*dir<0)v=v.map(x=>-x)}const l=Math.hypot(...v)||1;pos.push(...Q(r,c));nor.push(...v.map(x=>x/l));uvs.push(...(typeof uv==='function'?uv(r,c):uv))}
-  const I=sub(mat).indices;for(let r=0;r+1<h;r++)for(let c=0;c+1<w;c++){const o=at+r*w+c;I.push(o,o+1,o+w+1,o,o+w+1,o+w)}};
- const cut=(mats,polys,front)=>{const X0=front?-2.6:2.6;for(const mat of mats){const s=sub(mat),keep=[],add=v=>{pos.push(...v.slice(0,3));nor.push(...v.slice(3,6));uvs.push(...v.slice(6,8));return pos.length/3-1},vert=i=>[...P(i),nor[3*i],nor[3*i+1],nor[3*i+2],uvs[2*i],uvs[2*i+1]];
-  for(let t=0;t<s.indices.length;t+=3){const I=s.indices.slice(t,t+3),V=I.map(vert);if(V.some(v=>front?v[0]>X0:v[0]<X0)||V.every(v=>v[1]>.82)){keep.push(...I);continue}
-   let parts=[V],hit=false;const area=v=>{let a=0;for(let k=1;k+1<v.length;k++)a+=Math.abs((v[k][1]-v[0][1])*(v[k+1][2]-v[0][2])-(v[k][2]-v[0][2])*(v[k+1][1]-v[0][1]));return a};
-   for(const side of [1,-1])for(const G of polys){const next=[];for(const q of parts){const outside=[];let ins=q;for(let e=0;e<G.length&&ins.length;e++){const a=G[e],b=G[(e+1)%G.length],f=v=>(b[0]-a[0])*(v[1]-a[1])-(b[1]-a[1])*(v[2]*side-a[0]),I2=[],O=[];for(let k=0;k<ins.length;k++){const p=ins[k],n=ins[(k+1)%ins.length],fp=f(p),fn=f(n);(fp>=0?I2:O).push(p);if(fp>=0!==fn>=0){const x=lerp(p,n,fp/(fp-fn));I2.push(x);O.push(x)}}if(O.length>2)outside.push(O);ins=I2.length>2?I2:[]}if(ins.length&&area(ins)>1e-7){hit=true;next.push(...outside.filter(o=>area(o)>2e-6))}else next.push(q)}parts=next}
-   if(!hit){keep.push(...I);continue}for(const q of parts){const k=q.map(add);for(let j=1;j+1<k.length;j++)keep.push(k[0],k[j],k[j+1])}}s.indices=keep}};
- // points on the bumper, out in front of it
- const pf=([z,y],out,side)=>{const e=.02,a=Math.min(1.262,z),Y=Math.max(.435,y),gy=(X(Y+e,a)-X(Y-e,a))/(2*e),gz=(X(Y,Math.min(1.262,a+e))-X(Y,a-e))/(Math.min(1.262,a+e)-a+e),l=Math.hypot(1,gy,gz);return[X(Y,a)-out/l+(Y-y)*-.10,y+(y<.435?0:out*gy/l),(z+out*gz/l)*side]};
- const nf=([z,y],side)=>{const a=pf([z,y],0,side),b=pf([z,y],.05,side);return b.map((v,i)=>v-a[i])};
- const pr=([z,y],out,side)=>{const e=.02,gy=(XR(y+e,z)-XR(y-e,z))/(2*e),gz=(XR(y,Math.min(1.255,z+e))-XR(y,z-e))/(Math.min(1.255,z+e)-z+e),l=Math.hypot(1,gy,gz);return[XR(y,z)+out/l,y-out*gy/l,(z-out*gz/l)*side]};
- const nr=([z,y],side)=>{const a=pr([z,y],0,side),b=pr([z,y],.05,side);return b.map((v,i)=>v-a[i])};
- {
-  drop(335,(x,y,z)=>x<-3.38&&!(z<.23&&y>.86&&y<1.04));drop(337,(x,y,z)=>x<-3.2&&y>.5&&y<1.09&&z<.67);
-  const convex=[[[.55,.40],[1.243,.40],[1.243,.772],[1.19,.766],[1.04,.744],[.86,.716],[.62,.675],[.585,.58],[.55,.474]],[[-.02,.27],[.55,.27],[.55,.474],[-.02,.474]],[[.55,.27],[1.34,.27],[1.34,.455],[.55,.455]]];
-  cut([336,337],convex,true);
-  drop(336,(x,y,z)=>x<-2.7&&z>.54&&z<1.262&&y>.40&&y<.76&&x>X(y,Math.min(1.25,z))+.006);drop(337,(x,y,z)=>x<-2.7&&z<1.262&&y>.28&&y<.76&&!(z<.6&&y>.5));
-  // grille: flat behind the frame, the pattern painted on
-  const gx=line([[.47,-3.512],[.60,-3.505],[.80,-3.500],[.90,-3.482],[1.0,-3.455],[1.07,-3.428]]),fx=(z,y)=>Math.min(gx(y)+.12*Math.max(0,z-.45)**1.5,y<.93&&z>.5?X(Math.max(.44,y),z)-.012:9);
-  const hw=line([[.52,.530],[.556,.568],[.885,.686],[.903,.689],[.92,.682],[1.045,.556],[1.055,.535]]),ys=[.52,.60,.70,.80,.89,.97,1.055];
-  grid(ys.map(y=>[-1,-.5,0,.5,1].map(t=>[fx(Math.abs(t)*hw(y),y)+.034,y,t*hw(y)])),{uv:(r,c)=>pG(Math.abs([-1,-.5,0,.5,1][c])*hw(ys[r]),ys[r]),n:[-.93,-.36,0]});
-  for(const side of [1,-1]){const G=(rows,o)=>grid(rows.map(r=>r.map(([z,y,k])=>pf([z,y],k,side))),o),soft=rows=>(r,c)=>nf(rows[r][c],side);
-   const fr=(L,d)=>L.map(([z,y])=>[fx(z,y)+d,y,z*side]),nb=(k,f)=>(r,c)=>{const a=FO[c],b=FI[c],d=[a[1]-b[1],(a[0]-b[0])*side],l=Math.hypot(...d);return[-1,f*d[0]/l+.22,f*d[1]/l]};
-   grid([fr(FO,.055),fr(FO,-.004)],{uv:UV.alu,mat:335,n:nb(0,1.6)});grid([fr(FO,-.004),fr(FI,-.010)],{uv:UV.alu,mat:335,n:nb(0,.25)});grid([fr(FI,-.010),fr(FI,.040)],{uv:UV.black,n:[-.8,-.6,0]});
-   // the painted panels around intake and slot
-   const panel=(a,b,m)=>{const n=a.length,rows=Array.from({length:m+1},(_,k)=>a.map((p,i)=>[...lerp(p,b[i],k/m),.0015]));G(rows,{uv:skinF(rows),n:soft(rows)})};
-   panel(CT.slice(2),[[.836,.667],[.891,.682],[1.04,.707],[1.190,.735],[1.243,.741]],1);                                  // above both
-   panel([CT[0],CT[1],CT[2]],[SLOT[2],lerp(SLOT[2],SLOT[1],.55),SLOT[1]],1);panel([CT[2],CT[2]],[SLOT[1],SLOT[0]],1);        // inside of the slot
-   panel([SLOT[3],lerp(SLOT[3],SLOT[0],.5),SLOT[0]],[IIN[0],lerp(IIN[1],IIN[2],.4),IIN[3]],1);                                // between slot and intake
-   panel([CT[0],SLOT[2],SLOT[3],IIN[0]],[[.55,.470],[.68,.482],[.76,.490],[.809,.494]],1);                                   // below the slot
-   // openings: a little behind, with walls
-   const deep=.030,open=(loop,uv)=>{const L=[...loop,loop[0]];G([L.map(p=>[...p,.0015]),L.map(p=>[...p,-deep])],{uv:UV.gloss,n:[-.6,-.75,0]})};
-   const zz=Array.from({length:9},(_,i)=>i/8),top=line([[.811,.501],...IIN.slice(1),...ITOP.slice(1),[1.197,.736]]),bot=line(IBOT),iz=zz.map(t=>.811+(1.196-.811)*t),rows=[0,.5,1].map(t=>iz.map(z=>[z,top(z)+(bot(z)-top(z))*t,-deep]));
-   G(rows,{uv:(r,c)=>pI(...rows[r][c]),n:[-.90,-.40,.15*side]});open([...IBOT,...ITOP.slice().reverse(),...IIN.slice(1,-1).reverse()]);
-   {const q=[[SLOT[1],SLOT[0]],[SLOT[2],SLOT[3]]].map(r=>r.map(p=>[...p,-deep]));G(q,{uv:UV.black,n:[-.6,-.75,0]});open(SLOT)}
-   {const q=[.741,.65,.56,.471].map((y,i)=>[[1.214+.004*i,y,-.02],[1.243,y,-.004]]);G(q,{uv:(r,c)=>pI(1.232+.02*c,q[r][c][1]),n:[-.8,-.3,.5*side]})}
-   // blade: upright at the outside, running in below the intake to the middle
-   const up=[[1.217,.741],[1.220,.65],[1.223,.56],[1.226,.471]],ui=[[1.191,.737],[1.193,.65],[1.195,.56],[1.196,.477]];
-   const bl=(a,b,h)=>{const m=a.map((p,i)=>lerp(p,b[i],.5));G([a.map(p=>[...p,-.012]),a.map(p=>[...p,h]),b.map(p=>[...p,h*.8]),b.map(p=>[...p,-.02])],{uv:UV.alu,mat:335,n:(r,c)=>{const n=nf(m[c],side),d=[a[c][1]-b[c][1],(a[c][0]-b[c][0])*side],l=Math.hypot(...d),f=[.9,.25,-.1,-.9][r]*.05;return[n[0],n[1]+f*d[0]/l+.012,n[2]+f*d[1]/l]}})};
-   bl(up,ui,.014);
-   {const h=i=>i<3?.012:.018,n=BT.length;G([BT.map(p=>[...p,-.015]),BT.map((p,i)=>[...p,h(i)*.6]),BB.map((p,i)=>[...p,h(i)+.006])],{uv:UV.alu,mat:335,n:(r,c)=>{const q=nf(lerp(BT[c],BB[c],.5),side);return[q[0],q[1]+[.05,.028,.004][r],q[2]]}});
-    G([BB.map((p,i)=>[...p,h(i)+.006]),BB.map(p=>[...p,-.012])],{uv:UV.gloss,n:[-.5,-.86,0]})}
-   // middle: air duct and black lip
-   const dz=[0,.26,.523,.66,.80],dt=line(BB),dl=line([[0,.389],[.523,.383],[.80,.352]]);
-   G([dz.map(z=>[z,dt(z),-.012]),dz.map(z=>[z,dl(z),-.030])],{uv:UV.black,n:[-.8,-.6,0]});
-   G([dz.map(z=>[z,dl(z),-.030]),dz.map(z=>[z,dl(z)-.001,z>.7?.022:.034]),dz.map(z=>[z,dl(z)-(z>.7?.010:.026),z>.7?.024:.040]),dz.map(z=>[z,dl(z)-(z>.7?.024:.046),.012]),dz.map(z=>[z,.315,-.10])],{uv:(r)=>r<2?UV.dark:UV.gloss,n:r=>[[-.3,.95,0],[-.55,.83,0],[-.95,-.3,0],[-.5,-.86,0],[-.2,-.98,0]][r]});
-   // painted corner below the blade, back to the wheel arch
-   const cz=[[.80,.383],[.88,.382],[.995,.383],[1.08,.385],[1.166,.402],[1.226,.471]],c1=[[.80,.350],[.885,.348],[1.0,.348],[1.09,.352],[1.19,.368],[1.262,.440]],c2=[[.80,.326],[.885,.320],[1.0,.314],[1.10,.310],[1.20,.310],[1.262,.330]];
-   {const R=[cz.map(p=>[...p,.012]),c1.map(p=>[...p,.024]),c2.map(p=>[...p,.006])];G(R,{uv:(r,c)=>shade(toneF(1.26,.5)-6*r),n:(r,c)=>{const n=nf(R[r][c],side);return[n[0],n[1]+[.03,.0,-.02][r],n[2]]}})}
-   {const up2=[.772,.741,.65,.56,.471];
-    grid([up2.map(y=>pf([1.243,y],.0015,side)),up2.map(y=>pf([1.262,y],.0015,side))],{uv:(r,c)=>shade(toneF(1.26,up2[c])),n:(r,c)=>nf([1.25,up2[c]],side)});
-    const yy=[.474,.440,.385,.330],f=yy.map((y,i)=>pf([1.262,y],[.0015,.024,.018,.006][i],side)),edge=line([[.304,1.218],[.32,1.240],[.401,1.300],[.474,1.309],[.532,1.314]]),g=yy.map(y=>[-2.801,y,(edge(y)+.001)*side]),m=yy.map((y,i)=>{const q=lerp(f[i],g[i],.45);q[2]+=.012*side;return q});grid([f,m,g],{uv:()=>shade(toneF(1.27,.5)-5),n:(r,c)=>[[-.45,-.25,-.05][r],c>1?-.15:0,side]})}
-  }}
- {
-  drop(335,(x,y,z)=>x>2.9&&z>.35&&y<1.25);                                                      // the A4 badge
-  {const s=sub(336),k=[];for(let t=0;t<s.indices.length;t+=3){const I=s.indices.slice(t,t+3);if(!I.every(i=>{const u=((uvs[2*i]%1)+1)%1*1500,v=(((1-uvs[2*i+1])%1)+1)%1*1500;return pos[3*i]>2.9&&u>1208&&u<1310&&v>1246&&v<1308}))k.push(...I)}s.indices=k}     // the sedan has it in the paint, with its own place in the texture
-  drop(339,(x,y)=>x>2.9&&y<.8);drop(338,x=>x>2.9);
-  drop(337,(x,y,z)=>x>2.9&&y>.485&&y<.66&&z<1.07&&x>XR(y,z)-.03);
-  cut([336,337],[[[-.02,.40],[.645,.40],[.645,.709],[-.02,.712]],[[.645,.40],[1.06,.40],[1.06,.737],[.751,.752],[.70,.732],[.645,.709]],[[1.06,.500],[1.150,.495],[1.105,.713],[1.06,.737]],[[1.11,.69],[1.20,.675],[1.20,.756],[1.06,.756],[1.06,.737]]],false);
-  const refl=(()=>{const s=E.subs.find(s=>s.mat===339).indices,o=[];for(const i of s){const [x,y,z]=E.positions.subarray(3*i,3*i+3);if(x>2.9&&y<.8&&z>0)o.push([z,y,E.uvs[2*i],E.uvs[2*i+1]])}const f=(g)=>o.reduce((q,p)=>g(p)>g(q)?p:q);return[f(p=>p[1]*3-p[0]),f(p=>p[1]*3+p[0]),f(p=>-p[1]*3-p[0]),f(p=>-p[1]*3+p[0])].map(p=>[p[2],p[3]])})();
-  const TP=line([[0,.712],[.645,.709],[.700,.732],[.751,.752],[1.095,.730],[1.120,.700]]),TU=[[0,.657],[.32,.655],[.615,.652],[.657,.662],[.705,.687],[.750,.709],[.795,.716],[.880,.713],[.965,.707],[1.005,.697],[1.035,.672],[1.052,.625],[1.090,.507]],TL=[[0,.638],[.32,.636],[.618,.632],[.666,.641],[.712,.666],[.757,.689],[.797,.697],[.880,.694],[.955,.688],[.985,.679],[1.008,.657],[1.026,.615],[1.060,.507]];
-  for(const side of [1,-1]){const G=(rows,o)=>grid(rows.map(r=>r.map(([z,y,k])=>pr([z,y],k,side))),{back:true,...o});
-   const zs=[0,.22,.42,.62,.66,.70,.751,.86,.98,1.06,1.105,1.150],end=line([[0,.462],[1.06,.462],[1.075,.500],[1.150,.495]]),lim=z=>z>1.105?.713-(z-1.105)*4.2:TP(z),rows=[0,.18,.36,.68,1].map(t=>zs.map(z=>[z,lim(z)+(end(z)-lim(z))*t,.004]));
-   G(rows,{uv:(r,c)=>pR(rows[r][c][0],rows[r][c][1]),n:(r,c)=>{const q=nr(rows[r][c],side);return[q[0],q[1]-.012,q[2]]}});
-   const raise=[.004,.022,.020,.006];G([TU.map(p=>[...p,.004]),TU.map((p,i)=>[...lerp(p,TL[i],.3),.022]),TL.map((p,i)=>[...lerp(TU[i],p,.75),.021]),TL.map(p=>[...p,.005])],{uv:UV.alu,mat:335,n:(r,c)=>{const q=nr(TU[c],side),d=[TU[c][1]-TL[c][1],(TU[c][0]-TL[c][0])*side],l=Math.hypot(...d),f=[.06,.03,-.02,-.05][r];return[q[0],q[1]+f*d[0]/l,q[2]+f*d[1]/l]}});
-   // reflectors above
-   {const a=[[.755,.754],[.824,.774],[.93,.773],[1.03,.767],[1.072,.753]],b=[[.755,.747],[.824,.745],[.93,.740],[1.03,.734],[1.092,.726]];G([a.map(p=>[...p,.011]),b.map(p=>[...p,.011])],{mat:339,uv:(r,c)=>{const t=c/4;return lerp(lerp(refl[0],refl[1],t),lerp(refl[2],refl[3],t),r)},n:(r,c)=>nr(a[c],side)})}
-   {const q=[[[1.055,.757],[1.12,.757],[1.203,.757]],[[1.085,.722],[1.14,.718],[1.203,.715]],[[1.110,.688],[1.155,.676],[1.203,.668]],[[1.126,.640],[1.160,.636],[1.203,.634]]].map((r,j)=>r.map(p=>[...p,[.0015,.0015,.004,-.006][j]]));G(q,{uv:skinR(q),n:(r,c)=>nr(q[r][c],side)})}
-   // oval tailpipe: stands straight
-   const N=24,c0=[.875,.553],el=(rx,ry,dx)=>Array.from({length:N+1},(_,k)=>{const a=2*Math.PI*k/N,z=c0[0]+rx*Math.cos(a),y=c0[1]+ry*Math.sin(a)+.05*(z-c0[0])*0;return[dx(z,y),y,z*side]}),top=z=>Math.max(...[.48,.52,.56,.60,.64].map(y=>XR(y,z))),b0=top(.753)+.016,b1=top(.997)+.034,face=z=>b0+(b1-b0)*(z-.753)/.244,w=(k,f)=>[f,Math.sin(2*Math.PI*k/N),Math.cos(2*Math.PI*k/N)*side];
-   grid([el(.122,.086,(z,y)=>XR(Math.max(.48,y),z)-.03),el(.122,.086,z=>face(z)-.006)],{uv:UV.dark,n:(r,k)=>w(k,.2),back:true});
-   grid([el(.122,.086,z=>face(z)-.006),el(.117,.081,z=>face(z)+.002),el(.108,.073,z=>face(z)-.004)],{uv:UV.ring,n:(r,k)=>w(k,[1,2.5,2][r]*(r===2?1:1)).map((v,i)=>r===2&&i?-v:v),back:true});
-   grid([el(.108,.073,z=>face(z)-.004),el(.095,.062,z=>face(z)-.07),el(.002,.002,z=>face(z)-.075)],{uv:UV.black,n:[.8,-.6,0],back:true});
-  }}
- const n=pos.length/3;
- return{positions:Float32Array.from(pos),normals:Float32Array.from(nor),uvs:Float32Array.from(uvs),count:n,subs:subs.map(s=>({mat:s.mat,indices:Uint32Array.from(s.indices)}))}}
+// ---- the parts
+const FO = [[0, 1.070], [.30, 1.070], [.528, 1.069], [.556, 1.060], [.712, .928], [.725, .905], [.722, .882], [.600, .520], [.583, .488], [.545, .472], [.3, .470], [0, .470]];      // grille frame, outside [z, y]
+const FI = FO.map(([z, y], i) => (i === 0 ? [0, 1.046] : i === 11 ? [0, .494] : [z - (z > .4 ? .022 : 0), y + (y > 1 ? -.024 : y < .5 ? .024 : 0)]));
+const pick = (n, k) => [...new Set(Array.from({ length: Math.min(n, k) }, (_, i) => Math.round(i * (n - 1) / (Math.min(n, k) - 1))))];
+
+/** E: Audi's mesh. Points of the result with a src (not NaN) are on Audi's surface, moved outwards; the others are new */
+export function build(E, atlas, region, id) {
+  const push = widen(id), r = refine(E, push, .0034, 8, (x, y) => (x > 2.5 ? .85 * ss((y - 1.07 - REAR[id].y) / .05) * (1 - ss((y - 1.20 - REAR[id].y) / .03)) : 0)), pos = r.positions, nor = r.normals, uvs = r.uvs, src = r.src, subs = r.subs, list = (k) => subs.find((s) => s.mat === k);
+  // the sedan's body behind is a few mm longer and narrower where the new bumper begins
+  const fit = (p) => { if (id === 'AU492') return p; const w = ss((p[1] - .75) / .118), a = ss((p[2] - 1.1) / .15); return [p[0] + .009 * w * (1 - a), p[1], p[2] - .006 * w * a]; }, fitted = (G) => G.map((row) => row.map(fit));
+
+  const sizeF = { upper: [6, 20], side: [5, 14], strip: [3, 15], under: [3, 13], chamfer_top: [3, 15], chamfer_side: [3, 8], ledge: [2, 6], centre: [2, 4] }, sizeR = { back: [6, 27], side: [8, 6], foot: [4, 10], return: [2, 24], under: [2, 8] };
+  // cutting Audi's metal where the new parts are
+  const V = (i) => [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2], nor[3 * i], nor[3 * i + 1], nor[3 * i + 2], uvs[2 * i], uvs[2 * i + 1], src[3 * i], src[3 * i + 1], src[3 * i + 2]];
+  const add = (v) => { pos.push(...v.slice(0, 3)); nor.push(...norm(v.slice(3, 6))); uvs.push(v[6], v[7]); src.push(...(v.length > 8 ? v.slice(8) : [NaN, NaN, NaN])); return pos.length / 3 - 1; };
+  const clip = (f, when) => {
+    const s = list(336), out = [], cuts = new Map();
+    for (let t = 0; t < s.indices.length; t += 3) {
+      const I = s.indices.slice(t, t + 3), T = I.map(V);
+      if (!T.every((v) => when(v) && !lampUV(v[6], v[7]))) { out.push(...I); continue; }
+      const d = T.map(f);
+      if (d.every((x) => x >= 0)) { out.push(...I); continue; }
+      if (d.every((x) => x <= 0)) continue;
+      const q = [];
+      for (let k = 0; k < 3; k++) {
+        const j = (k + 1) % 3, x = d[k], y = d[j];
+        if (x >= 0) q.push(I[k]);
+        if (x >= 0 !== y >= 0) { const flip = I[k] > I[j], e = flip ? `${I[j]} ${I[k]}` : `${I[k]} ${I[j]}`; if (!cuts.has(e)) cuts.set(e, add(flip ? lerp(T[j], T[k], y / (y - x)) : lerp(T[k], T[j], x / (x - y)))); q.push(cuts.get(e)); }
+      }
+      for (let k = 1; k + 1 < q.length; k++) out.push(q[0], q[k], q[k + 1]);
+    }
+    s.indices = out;
+  };
+  const kill = (k, f) => { const s = list(k), o = []; for (let t = 0; t < s.indices.length; t += 3) { const T = [0, 1, 2].map((j) => pos.slice(3 * s.indices[t + j], 3 * s.indices[t + j] + 3)), c = [0, 1, 2].map((a) => (T[0][a] + T[1][a] + T[2][a]) / 3); if (!f(c[0], c[1], Math.abs(c[2]), c[2], T)) o.push(...s.indices.slice(t, t + 3)); } s.indices = o; };
+  // the cut runs through the very points the new part has at its edge, or there would be slits
+  const height = (row) => row.reduce((s, p) => s + p[1], 0) / row.length, rim = (G, cols) => { const row = height(G[0]) > height(G.at(-1)) ? G[0] : G.at(-1); return pick(row.length, cols).map((i) => row[i]).sort((a, b) => a[2] - b[2]); };
+  const top = rim(F.paint.upper, sizeF.upper[1]), tz = top.map((p) => p[2]), ty = top.map((p) => p[1] - .001);
+  const back = rim(fitted(R.paint.back), sizeR.back[1]).filter((p) => p[2] < 1.17), rz = back.map((p) => p[2]), ry = back.map((p) => p[1] - .001);
+  const gy = FO.slice(1, -1).map((p) => p[1]).reverse(), gz = FO.slice(1, -1).map((p) => p[0]).reverse();
+  clip(([x, y, z]) => y - (x > -2.95 ? .944 : x > -3.10 && Math.abs(z) > 1.12 ? .966 : itp(tz, ty, Math.abs(z))), ([x, , z]) => x < -2.45 && Math.abs(z) > .55);
+  clip(([, y]) => y - .476, ([x, y, z]) => x < -2.6 && Math.abs(z) <= .66 && y < .60);
+  clip(([, y, z]) => Math.abs(z) - itp(gy, gz, y) + .012, ([x, y]) => x < -3.2 && y > .47 && y < 1.066);
+  clip(([x, y, z]) => y - (x > 3.1 ? itp(rz, ry, Math.abs(z)) : .868), ([x]) => x > 2.45);
+  kill(337, (x, y, z) => (x < -2.75 && y < 1.09 && (z > .23 || y < .87 || y > 1.05)) || (x > 2.75 && y < .80));
+  kill(338, (x) => x > 2.6); kill(339, (x, y) => x > 2.6 && y < .85);
+  kill(335, (x, y, z) => (x < -3.38 && !(z < .23 && y > .86 && y < 1.04)) || (x > 3.1 && z > .3 && y > .9 && y < 1.25));
+  if (id === 'AU491') kill(336, (x, y, a, z, T) => x > 3.355 && x < 3.385 && y > 1.105 && y < 1.163 && z > .555 && z < .692 && T.every((p, i) => Math.hypot(...sub(p, T[(i + 1) % 3])) < .06));      // the A4 badge (the Avant's is in the aluminium)
+  const up = REAR[id].y, vent = (f) => (f ? [.968, 1.160] : [1.181 + up, 1.380 + up / 2]);
+  clip(([x, y]) => { const e = behind(id, x, y); return Math.max(e - .040, -.002 - e); }, ([x, y, z]) => Math.abs(z) > 1.1 && (x < 0 ? x < -2.6 : x > 2.5) && y > vent(x < 0)[0] && y < vent(x < 0)[1]);
+
+  // the new panels take the brightness of the metal next to them
+  const wrap = (v) => ((v % 1) + 1) % 1;
+  const near = [...new Set(E.subs.find((s) => s.mat === 336).indices)].filter((i) => { const [x, y, z] = E.positions.subarray(3 * i, 3 * i + 3); return y < 1.05 && y > .45 && ((x < -2.6 && (y > .80 || Math.abs(z) > 1.27)) || (x > 2.45 && y > .80)); }).map((i) => {
+    const x = Math.floor(wrap(E.uvs[2 * i]) * S), y = Math.floor(wrap(1 - E.uvs[2 * i + 1]) * S), t = [];
+    for (let a = -6; a <= 6; a += 3) for (let b = -6; b <= 6; b += 3) { const o = Math.max(0, Math.min(S - 1, y + a)) * S + Math.max(0, Math.min(S - 1, x + b)); if (region[o] === 1) t.push(atlas[o]); }
+    t.sort((p, q) => p - q); return [...E.positions.subarray(3 * i, 3 * i + 3), t.length ? t[t.length >> 1] : 0];
+  }).filter((p) => p[3] > 30);
+  const paint = (more = 0) => (p) => {
+    const o = near.map((q) => [Math.hypot(q[0] - p[0], q[1] - p[1], Math.abs(q[2]) - Math.abs(p[2])), q[3]]).sort((a, b) => a[0] - b[0]).slice(0, 40), [ax, ay, aw, ah] = RAMP[id];
+    let q = 0, w = 0; for (const [d, t] of o) { const k = 1 / (d + .10) ** 2; q += t * k; w += k; }
+    return [(ax + 3.5 + (aw - 7) * Math.max(0, Math.min(1, (q / w + more - SHADES[0]) / (SHADES[1] - SHADES[0])))) / S, 1 - (ay + ah / 2) / S];
+  };
+  const tone = (k) => { const [a, b, , h] = PLACE[id].t; return [(a + 20 * Object.keys(TONES).indexOf(k) + 10) / S, 1 - (b + h / 2) / S]; };
+
+  // a grid of points, both sides of the car; light directions from all its points, triangles between some of them
+  const put = (G, uv, { rows = 5, cols = 14, mat = 336, n: fixed, calm = 0, face = 0 } = {}) => {
+    const A = G.length, C = G[0].length, ri = pick(A, rows), ci = pick(C, cols), w = ci.length;
+    const raw = (i, j) => norm(cross(sub(G[i][Math.min(C - 1, j + 1)], G[i][Math.max(0, j - 1)]), sub(G[Math.min(A - 1, i + 1)][j], G[Math.max(0, i - 1)][j])));
+    let N = raw;
+    const end = Math.sign(G.flat().reduce((s, p) => s + p[0], 0)); let o = 0;
+    for (const i of ri) for (const j of ci) { const v = N(i, j); o += v[0] * end * 1.2 + v[2] * .8 + v[1] * .05; }
+    const s = o < 0 ? -1 : 1;
+    if (calm || face) {                                        // light directions evened out (calm: rounds), or turned towards the front (face), so that small panels reflect quietly
+      let M = G.map((row, i) => row.map((_, j) => raw(i, j)));
+      for (let r = 0; r < calm; r++) M = M.map((row, i) => row.map((v, j) => norm(v.map((x, k) => 2 * x + row[Math.max(0, j - 1)][k] + row[Math.min(C - 1, j + 1)][k] + M[Math.max(0, i - 1)][j][k] + M[Math.min(A - 1, i + 1)][j][k]))));
+      N = (i, j) => (face ? norm(M[i][j].map((x, k) => (1 - face) * x + face * s * [end * .97, 0, .24][k])) : M[i][j]);
+    }
+    for (const side of [1, -1]) {
+      const at = pos.length / 3, I = list(mat).indices;
+      for (const i of ri) for (const j of ci) { const p = G[i][j], v = fixed || N(i, j).map((x) => x * s); add([p[0], p[1], p[2] * side, v[0], v[1], v[2] * side, ...(typeof uv === 'function' ? uv(p) : uv)]); }
+      for (let a = 0; a + 1 < ri.length; a++) for (let b = 0; b + 1 < w; b++) { const e = at + a * w + b; I.push(e, e + 1, e + w + 1, e, e + w + 1, e + w); }
+    }
+  };
+  for (const [k, G] of Object.entries(F.paint)) { const [rows, cols] = sizeF[k] || [2, 5]; put(G, k.startsWith('slotwall') ? tone('gloss') : paint(k === 'under' ? -8 : 0), { rows, cols, calm: { upper: 40, side: 12, chamfer_top: 12, strip: 12 }[k] || 0, face: /^(rec|gusset|ledge)/.test(k) ? .75 : 0 }); }
+  for (const [k, G] of Object.entries(R.paint)) put(fitted(G), k === 'return' ? tone('gloss') : paint(k === 'under' ? -12 : 0), { rows: sizeR[k][0], cols: sizeR[k][1] });
+  for (const [k, G] of Object.entries(F.blade)) put(G, tone('gloss'), { rows: k === 'shelf' ? 3 : 2, cols: k.startsWith('up') ? 5 : 12, ...(k === 'shelf' || k === 'nose' ? { n: norm([-.62, -.78, .1]) } : {}) });
+  for (const [k, G] of Object.entries(F.lip)) put(G, tone(k === 'duct' ? 'black' : 'gloss'), { rows: 2, cols: 9, n: norm({ duct: [-.6, -.8, 0], top: [-.35, .93, 0], front: [-.95, -.3, .1], under: [-.2, -.98, 0] }[k]) });
+  const sizeB = (k) => (k === 'diff' ? [9, 21] : k === 'band_o' ? [3, 15] : k === 'bar' ? [4, 3] : k.startsWith('fin') ? [4, 2] : [2, 7]);
+  for (const [k, G] of Object.entries(R.black)) put(G, tone(k.startsWith('fin') || k === 'bar' ? 'ring' : 'gloss'), { rows: sizeB(k)[0], cols: sizeB(k)[1], ...(k === 'band_o' ? { mat: 337 } : {}), ...(k === 'diff' ? { n: norm([.72, -.69, 0]) } : {}) });
+  put(R.under, tone('black'), { rows: 2, cols: 8, n: [.2, -.98, 0] }); put(R.trim, tone('trim'), { rows: 4, cols: 26 });
+  put([[[1.38, .60, 0], [1.38, .60, .7], [1.38, .60, 1.29]], [[1.38, .352, 0], [1.38, .352, .7], [1.38, .352, 1.29]]], tone('black'), { rows: 2, cols: 3, mat: 337, n: [.2, -.98, 0] });      // nothing to see through below the car
+  { // reflectors, with Audi's own texture
+    const o = []; for (const i of E.subs.find((s) => s.mat === 339).indices) { const [x, y, z] = E.positions.subarray(3 * i, 3 * i + 3); if (x > 2.9 && y < .8 && z > 0) o.push([z, y, E.uvs[2 * i], E.uvs[2 * i + 1]]); }
+    const far = (g) => o.reduce((q, p) => (g(p) > g(q) ? p : q)), a = far((p) => p[1] * 3 - p[0]), b = far((p) => -p[1] * 3 + p[0]);
+    put(R.reflector, [(a[2] + b[2]) / 2, (a[3] + b[3]) / 2], { rows: 2, cols: 8, mat: 339 });
+  }
+  { // oval tailpipes
+    const [cx, cy, cz] = R.pipe, n = 18, ring = (k, d) => Array.from({ length: n + 1 }, (_, i) => { const a = 2 * Math.PI * i / n; return [cx + d - .34 * .124 * k * Math.cos(a), cy + .079 * (1 - (1 - k) * 1.5) * Math.sin(a), cz + .124 * k * Math.cos(a)]; });
+    const wall = (G, uv, N) => { for (const side of [1, -1]) { const at = pos.length / 3, I = list(336).indices; G.forEach((row) => row.forEach((p, i) => { const v = norm(N(2 * Math.PI * i / n)); add([p[0], p[1], p[2] * side, v[0], v[1], v[2] * side, ...uv]); })); for (let r = 0; r + 1 < G.length; r++) for (let i = 0; i < n; i++) { const e = at + r * (n + 1) + i; I.push(e, e + 1, e + n + 2, e, e + n + 2, e + n + 1); } } };
+    wall([ring(1, -.12), ring(1, -.003)], tone('gloss'), (a) => [.2, Math.sin(a), Math.cos(a)]);
+    wall([ring(1.01, -.003), ring(.945, .006)], tone('pipe'), (a) => [1, .5 * Math.sin(a), .5 * Math.cos(a)]);
+    wall([ring(.945, .006), ring(.88, -.07), ring(.02, -.08)], tone('black'), () => [.8, -.6, 0]);
+  }
+  // grille: frame in Audi's aluminium, honeycomb painted
+  const fx = (z, y) => itp([.47, .60, .80, .90, 1.0, 1.07], [-3.520, -3.512, -3.505, -3.486, -3.458, -3.430], y) + .16 * Math.max(0, z - .42) ** 1.6;
+  let alu, best = 1e9;
+  for (const i of new Set(E.subs.find((s) => s.mat === 335).indices)) { if (E.positions[3 * i] > -3.38) continue; const e = Math.abs(atlas[Math.floor(wrap(1 - E.uvs[2 * i + 1]) * S) * S + Math.floor(wrap(E.uvs[2 * i]) * S)] - 235); if (e < best) { best = e; alu = [E.uvs[2 * i], E.uvs[2 * i + 1]]; } }
+  const loop = (P, d) => P.map(([z, y]) => [fx(z, y) + d, y, z]);
+  put([loop(FO.map(([z, y], i) => [z + (i > 1 && i < 10 ? .016 : 0), y]), .014), loop(FO, -.002)], alu, { rows: 2, cols: 12, mat: 335 }); put([loop(FO, -.002), loop(FI, -.006)], alu, { rows: 2, cols: 12, mat: 335, n: norm([-1, .15, 0]) });
+  put([loop(FI, -.006), loop(FI, .03)], tone('black'), { rows: 2, cols: 12, n: norm([-.8, -.6, 0]) });
+  /** fills the convex outline G [z, y] with the honeycomb's piece, w wide; at: the point in space */
+  const comb = (G, w, at, n, z0, y0) => {
+    const h = w * .757, [a, b] = PLACE[id].g, I = list(336).indices, zs = G.map((p) => p[0]), ys = G.map((p) => p[1]);
+    if (G.reduce((s, p, i) => { const q = G[(i + 1) % G.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) < 0) G = G.slice().reverse();
+    for (let r = Math.floor((Math.min(...ys) - y0) / h); y0 + r * h < Math.max(...ys); r++) for (let c = Math.floor((Math.min(...zs) - z0) / w); z0 + c * w < Math.max(...zs); c++) {
+      const Z = z0 + c * w, Y = y0 + r * h; let q = [[Z, Y], [Z + w, Y], [Z + w, Y + h], [Z, Y + h]];
+      for (let e = 0; e < G.length && q.length; e++) { const A = G[e], B = G[(e + 1) % G.length], f = (p) => (B[0] - A[0]) * (p[1] - A[1]) - (B[1] - A[1]) * (p[0] - A[0]), o = []; for (let k = 0; k < q.length; k++) { const p = q[k], m = q[(k + 1) % q.length], x = f(p), y = f(m); if (x >= 0) o.push(p); if (x >= 0 !== y >= 0) o.push(lerp(p, m, x / (x - y))); } q = o; }
+      if (q.length < 3) continue;
+      const ids = q.map((p) => add([...at(p), ...n, (a + PERIOD[0] * (1 + (p[0] - Z) / w)) / S, 1 - (b + 12 + PERIOD[1] * (1 - (p[1] - Y) / h)) / S]));
+      for (let k = 1; k + 1 < ids.length; k++) I.push(ids[0], ids[k], ids[k + 1]);
+    }
+  };
+  comb([...FI.slice(1, -1), ...FI.slice(1, -1).reverse().map(([z, y]) => [-z, y])], .107, ([z, y]) => [fx(Math.abs(z), y) + .022, y, z], norm([-.93, -.36, 0]), 0, .9);
+  { // intakes: honeycomb behind the opening, the opening's walls
+    const e = F.edges, some = (L, n) => pick(L.length, n).map((i) => L[i]), P = (z) => itp(F.plan.map((p) => p[0]), F.plan.map((p) => p[1]), z);
+    const q = [...some(e.rim_in, 3), ...some(e.rim_top, 6), ...some(e.rim_side, 4), ...some(F.blade.shelf[0], 4)].map((p) => [p[2], p[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const half = (Q) => { const o = []; for (const p of Q) { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (p[1] - o.at(-2)[1]) - (o.at(-1)[1] - o.at(-2)[1]) * (p[0] - o.at(-2)[0]) <= 0) o.pop(); o.push(p); } return o.slice(0, -1); }, hull = [...half(q), ...half(q.slice().reverse())];
+    for (const s of [1, -1]) comb(hull.map(([z, y]) => [z * s, y]), .112, ([z, y]) => [P(Math.abs(z)) + .030, y, z], norm([-.9, -.4, .15 * s]), .8 * s, .5);
+    for (const k of ['rim_top', 'rim_side', 'rim_in']) put([e[k], e[k].map((p) => [p[0] + .034, p[1], p[2] - .004])], tone('gloss'), { rows: 2, cols: 8, n: norm([-.6, -.78, 0]) });
+    const b = F.slot_back; if (b) put([[b[0], b[1]], [b[3], b[2]]], tone('black'), { rows: 2, cols: 2, n: norm([-.6, -.78, 0]) });
+  }
+  // grilles beside the lamps, sills
+  const paintI = E.subs.find((s) => s.mat === 336).indices, flank = (x, y) => { let b = 0; for (let t = 0; t < paintI.length; t += 3) { const [a, c, d] = [0, 1, 2].map((j) => E.positions.subarray(3 * paintI[t + j], 3 * paintI[t + j] + 3)); if (a[2] < .9) continue; const ar = (c[0] - a[0]) * (d[1] - a[1]) - (c[1] - a[1]) * (d[0] - a[0]); if (Math.abs(ar) < 1e-9) continue; const u = ((x - a[0]) * (d[1] - a[1]) - (y - a[1]) * (d[0] - a[0])) / ar, v = ((c[0] - a[0]) * (y - a[1]) - (c[1] - a[1]) * (x - a[0])) / ar; if (u >= 0 && v >= 0 && u + v <= 1) b = Math.max(b, a[2] + u * (c[2] - a[2]) + v * (d[2] - a[2])); } return b; };
+  for (const f of [true, false]) {
+    const [a, b] = vent(f), Y = Array.from({ length: 11 }, (_, i) => a + (b - a) * i / 10), X = (y, d) => (f ? -2.813 - (1.166 - y) * .95 + d : REAR[id].x + (1.386 - y) * 1.02 - d);
+    put([0, .02, .041].map((d) => Y.map((y) => { const x = X(y, d), z = flank(x, y) || flank(x + (f ? .02 : -.02), y) || 1.2; return [x, y, z + push(x, y, z)]; })), (p) => tone(Math.round((p[1] - a) / (b - a) * 10) % 2 ? 'dark' : 'black'), { rows: 3, cols: 11, n: norm([f ? -.4 : .4, -.88, .25]) });
+  }
+  const lo = (x) => .352 + .012 * (x + 1.5), hi = (x) => lo(x) + .036 * Math.min(1, (x + 1.52) / .35, (1.31 - x) / .30) + .002, X = [-1.52, -1.40, -1.0, -.5, 0, .5, 1.0, 1.20, 1.31], Z = X.map((x) => { const z = Math.max(1.25, flank(x, .386)); return z + push(x, .386, z); });
+  put([X.map((x, i) => [x, hi(x) + .013, Z[i] - .002]), X.map((x, i) => [x, hi(x), Z[i] + .018]), X.map((x, i) => [x, lo(x), Z[i] + .026]), X.map((x, i) => [x, lo(x) - .008, Z[i] - .004])], tone('trim'), { rows: 4, cols: 9 });
+  return { positions: Float64Array.from(pos), normals: Float64Array.from(nor), uvs: Float64Array.from(uvs), src: Float64Array.from(src), count: pos.length / 3, subs: subs.map((s) => ({ mat: s.mat, indices: Uint32Array.from(s.indices) })) };
+}

@@ -348,10 +348,14 @@ within 1 texel). `web/data/sline.json` has no Audi data: which triangles change,
 in Audi's surface only between which three of the file's points they lie. The intakes' honeycomb and the diffuser are
 painted into places of the body texture that nothing uses.
 
-**RS4.** Made the same way from photos of the 2018 car: honeycomb grille and intakes (painted), frame, blade and rear trim in
-the grille frame's material, so that they follow the black optic, diffuser, oval tailpipes, no A4 badge. Around the
-wheels the body is up to 5 hundredths of a unit (about 3 cm) wider on each side; that is a formula (`widen`), as is the
-wheels' move outwards.
+**RS4.** Front, rear, sills and body of the 2018 car, modelled in Blender from photos: the same points and edges were found
+on several photos at once, which gives their place in space, and the surfaces were drawn between them
+(`tools/bumpers/rs4_parts.json`). Honeycomb grille and intakes are painted; there are black grilles beside the lamps and no A4
+badge. From the lamps to the doors the body is wider, up to the real car's 1866 mm, and the wheels move out with it.
+`tools/bumpers/refine.mjs` splits Audi's triangles only where the new shape bends, then the flat ones are merged until all
+fits. In `web/data/rs4.json` a point of the wider body is three of the file's points, two weights and how far it moves, so
+there is no Audi data in it either. With the black optic the trims stay a dark grey, or a black car would show nothing of
+them; the tailpipes' rings stay silver.
 
 **The pictures of the car (`web/js/carpics.js`, `web/js/draw.js`).** Audi's pictures on the other screens are renders of the
 same 3D model. Their cameras (`views` in `models.js`) were found by fitting the model's outline to them, so the car in its

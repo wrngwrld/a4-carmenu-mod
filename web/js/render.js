@@ -181,7 +181,7 @@ precision highp float; uniform sampler2D uGrey, uRegion, uTable; uniform float u
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   float g = texelFetch(uGrey, p, 0).r; int r = int(texelFetch(uRegion, p, 0).r * 255.0 + 0.5);
-  o = vec4(r == 1 ? texelFetch(uTable, ivec2(int(g * 255.0 + 0.5), 0), 0).rgb : vec3(r == 2 ? g * uFrame : g), 1.0);
+  o = vec4(r == 1 ? texelFetch(uTable, ivec2(int(g * 255.0 + 0.5), 0), 0).rgb : vec3(r == 2 ? g * uFrame : r == 3 && uFrame < 1.0 ? g * 0.09 : g), 1.0);
 }`;
 
 function program(gl, vs, fs) {

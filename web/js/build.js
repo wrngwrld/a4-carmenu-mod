@@ -90,7 +90,8 @@ export function materials(car, opts) {
 export const lowerUnits = (opts) => (opts ? Math.max(0, Math.min(11, opts.lowerCm)) * LOWER_PER_CM : 0);
 
 const masksCache = new WeakMap();
-/** what the body texture's texels are (computed once per file): 0 untouched, 1 body, 2 grille frame / roof rails */
+/** what the body texture's texels are (computed once per file): 0 untouched, 1 body, 2 grille frame / roof rails (and
+ *  3: the RS4's trims, see bumpers.js) */
 export function atlasMasks(car) {
   if (masksCache.has(car)) return masksCache.get(car);
   const S = 2048;
@@ -139,6 +140,7 @@ export function paintTable(opts, step = 1) {
     return paint.map((c) => Math.round(255 * Math.min(1, c * (top * Math.min(k, 1) + 0.16 * Math.min(1, Math.max(0, k - 1))))));
   });
 }
+export const TITAN = 0.09;               // the same for the RS4's trims
 export const FRAME = 0.12;               // black optic: brightness of grille frame and roof rails
 
 /** the atlas for these options: 2048x2048, one byte per texel, or three for a coloured paint.
@@ -152,7 +154,7 @@ export function atlas(car, img, opts, step = 1) {
     const v = src[i] / 255;
     let r = v;
     const g = region[i];
-    if (g === 2 && opts.blackOptic) r = v * FRAME;
+    if (g > 1 && opts.blackOptic) r = v * (g === 2 ? FRAME : TITAN);
     grey[i] = Math.min(255, Math.max(0, Math.round(r * 255)));
   }
   const bodyStep = step % 10 || 1, restStep = Math.floor(step / 10) || 1, table = paintTable(opts, bodyStep);
