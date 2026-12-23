@@ -158,11 +158,11 @@ needed in between.
 - **20 inch designs:** a five Y-spoke wheel (polished on black) and a five-spoke rotor (matt grey, polished ends),
   modelled for this project. They need no extra file. The rim is about 6 % larger and the tyre's side wall flatter;
   the tyre's outside and the car's height stay. They are in the 3D model and in the main menu picture.
-  **Not tried in a car yet.**
+  The rotor is tried in a car, the five Y-spoke wheel not yet.
 - **Boot animation:** Audi's animation with your paint, black optic, ride height and window tint, with the lettering *A4* or
   *A4 quattro*. If the MMI shows no animation at the moment, it may show this one. The rescue card replaces it
   with Audi's black one.
-  Changing the start-up screen's coding can bring back Audi's. **Not tried in a car yet.**
+  Changing the start-up screen's coding can bring back Audi's. Tried in a car with the lettering *A4*.
 - The pictures (main menu, compass, parking aid, trailer assist) have their light baked in: the gloss does not change
   them. The paint only goes on the painted panels (`NOT_PAINT` in `web/js/build.js`).
 - Every paint is made the same way: it is in the body texture, so that the headlights and reflections, which share

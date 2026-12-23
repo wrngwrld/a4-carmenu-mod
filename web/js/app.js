@@ -291,7 +291,7 @@ function syncControls() {
   markSeg('wheels', opts.wheels);
   $('wheels').querySelector('[data-v=a5]').disabled = !haveDonor;
   $('wheelsHint').textContent = OWN[opts.wheels]
-    ? "New, not tried in a car yet. Modelled for this project: larger rim, flatter tyre, in the 3D model and the main menu picture."
+    ? `Modelled for this project: larger rim, flatter tyre, in the 3D model and the main menu picture.${opts.wheels === 'rotor' ? '' : ' Not tried in a car yet.'}`
     : haveDonor
     ? (opts.wheels === 'a5' ? "The A5's tyre and rim on your car, in the 3D model. Audi's main menu picture shows this rim too." : "Audi's design for this car, now in the main menu picture too (Audi shows the A5's rim there).")
     : `The A5 design needs ${DONOR.name}.kzb: backup mode copies it to a4carmenu_backup/ (backups from before ${DONOR.label} wheels existed don't have it; run backup again).`;
@@ -301,7 +301,7 @@ function syncControls() {
   $('bootHint').textContent = !haveBoot()
     ? `Needs ${BOOT_FILES.join('.canim and ')}.canim: backup mode copies them to a4carmenu_backup/. Add them above.`
     : opts.boot === 'off' ? "The animation on your MMI stays as it is."
-    : "New, not tried in a car yet. The start-up animation with your paint, trim and ride height. Choose the lettering of your car.";
+    : "The start-up animation with your paint, trim and ride height. Choose the lettering of your car.";
   $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `${opts.lowerCm} cm` : 'stock height';
   $('windowTint').value = opts.windowTint; $('tintOut').textContent = opts.windowTint <= 0.6 ? 'stock' : Math.round(opts.windowTint * 100) + ' %';
   // the sliders' bars, after their values are set
