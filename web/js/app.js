@@ -1,7 +1,7 @@
 // The page: load the originals, preview while choosing, build the SD card package.
 import { atlas, baseCar, CUBE_FACES, cubeFace, DEFAULTS, doorPicture, lowerUnits, materials, pageFor, pictures, recolour, wheelsForMenu } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
-import { IN_CAR, install, online, original, restore } from './car.js';
+import { findUpdate, IN_CAR, install, original, restore, update as updateCard } from './car.js';
 import { CarFile } from './kzb.js';
 import { MODELS } from './models.js';
 import { customScript, makeZip, sha256 } from './pack.js';
@@ -454,6 +454,27 @@ async function putBack() {
   try { await restore(model.id); sentToMmi("Audi's originals are on their way back"); } catch (e) { alert(e.message); }
 }
 
+/** a newer release on GitHub? The phone can put it on the card. */
+async function lookForUpdate() {
+  const { online, card, latest } = await findUpdate();
+  $('online').textContent = `Version on the card: ${card}. ` + (!online ? 'GitHub was not reached to look for updates (no internet on this phone?).' : latest ? '' : 'It is up to date.');
+  if (!latest) return;
+  $('updateText').textContent = `${latest} is there, this card has ${card}. Your phone downloads it and puts it on the SD card in the car. Your look on the MMI stays as it is.`;
+  $('updateNotes').href = `https://github.com/wrngwrld/a4-carmenu-mod/releases/tag/${latest}`;
+  $('update').hidden = false;
+  $('updateGo').onclick = async () => {
+    $('updateGo').disabled = true;
+    try {
+      await updateCard(latest, (s) => { $('updateGo').textContent = s; });
+      $('updateGo').hidden = true;
+      $('updateText').textContent = `${latest} is on its way to the card. The MMI then shows a new PIN: open the same address again.`;
+    } catch (e) {
+      $('updateText').textContent = `No update: ${e.message}`;
+      $('updateGo').disabled = false; $('updateGo').textContent = 'Try again';
+    }
+  };
+}
+
 async function build() {
   if (IN_CAR && !confirm(`Install this look for the ${model.label}? Leave the ignition on until the MMI has restarted.`)) return;
   const log = $('log');
@@ -528,7 +549,7 @@ async function build() {
     document.body.classList.add('in-car');
     $('build').textContent = 'Install on the MMI';
     $('restore').onclick = putBack;
-    online().then((yes) => { $('online').textContent = yes ? 'Your phone also has internet here.' : 'Your phone has no internet in this Wi-Fi.'; });
+    lookForUpdate();
   } else fetch('../files/CARMENU_AU492.orig.kzb', { method: 'HEAD' }).then((r) => { $('fromRepo').hidden = !r.ok; }).catch(() => {});
   const stored = await Promise.all([...KNOWN.values()].map(async (n) => [n, await loadFile(n).catch(() => null)]));
   const have = stored.filter(([, b]) => b);

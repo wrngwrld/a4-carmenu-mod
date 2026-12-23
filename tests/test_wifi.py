@@ -84,15 +84,18 @@ check('made-up cookie', s.ask('GET', '/web/index.html', cookie='a4=0123')[0] == 
 check('wrong PIN', b'Wrong PIN' in s.ask('POST', '/', 'pin=1')[1])
 st, h = s.login()
 check('right PIN', st == 303 and h['Location'] == '/web/index.html?car' and 'HttpOnly' in h['Set-Cookie'] and 'SameSite=Strict' in h['Set-Cookie'], st)
-for line in open(WEB + '/files.txt'):
-    name = line.strip()
+LIST = [x.split() for x in open(ROOT + '/wifi_card/files.txt') if x[0] != '#']
+PAGE = [to[14:] for _, to in LIST if to.startswith('a4carmenu/web/')]
+have = sorted(os.path.relpath(os.path.join(d, f), ROOT + '/web') for d, _, fs in os.walk(ROOT + '/web') for f in fs if f[0] != '.')
+check('files.txt has the whole page', sorted(PAGE) == have, set(PAGE) ^ set(have))
+for name in PAGE:
     st, d, h = s.ask('GET', '/web/' + name + '?x')
     check('page file ' + name, st == 200 and d == open(WEB + '/' + name, 'rb').read())
 check('type of scripts', s.ask('GET', '/web/js/app.js')[2]['Content-Type'].startswith('text/javascript'))
 big = open(BK + '/CARMENU_AU492.kzb', 'rb').read()
 check('original', s.ask('GET', '/original/CARMENU_AU492.kzb')[1] == big)
 check('original that is not there', s.ask('GET', '/original/OPS_AU491.kzb')[0] == 404)
-for p in ('/web/../../../secret.txt', '/web/..%2f..%2f..%2fsecret.txt', '/original/../secret.txt', '/web/files.txt', '/etc/passwd', '/web/', '/look/order.txt'):
+for p in ('/web/../../../secret.txt', '/web/..%2f..%2f..%2fsecret.txt', '/original/../secret.txt', '/etc/passwd', '/web/', '/look/order.txt'):
     st, d, _ = s.ask('GET', p)
     check('not given out: ' + p, st == 404 and b'secret' not in d, st)
 for p, b in (('/look/../evil', b'x'), ('/look/order.txt', b'x'), ('/look/custom.sh', b'x'), ('/look/OPS_AU492.mod.kzb', b'too short'), ('/look/CARMENU_AU493.mod.kzb', b'x'),
@@ -128,6 +131,57 @@ check('server ends', s.p.wait(5) == 0)
 order = open(LOOK + '/order.txt').read().split('\n')
 check('order', order == ['CAR AU492'] + ['MSHA %s_AU492 %s' % (f, hashlib.sha256(new[f]).hexdigest()) for f in FILES] + ['DO install end', ''], order)
 
+# an update: numbered files, then the list of their places
+UP = T + '/up'
+shutil.copytree(T + '/card/mod', UP + '/mod')
+CARD_LOOK = UP + '/a4carmenu_look'
+
+
+def tree(d):
+    return {os.path.relpath(os.path.join(a, f), d): open(os.path.join(a, f), 'rb').read() for a, _, fs in os.walk(d) for f in fs}
+
+
+def updated(files, version='v9.9', spoil=None):
+    """sends files {place: bytes}, runs update.sh on the card UP; returns its exit code (or None) and what it said"""
+    s = Server()
+    s.login()
+    for i, d in enumerate(files.values()):
+        assert s.ask('PUT', '/update/%d' % i, d)[0] == 200
+    st, _, _ = s.ask('POST', '/update', '\n'.join([version] + ['%d %s' % x for x in enumerate(files)]))
+    if st != 200:
+        s.stop()
+        return None, st
+    s.p.wait(5)
+    shutil.rmtree(CARD_LOOK, ignore_errors=True)
+    shutil.copytree(LOOK, CARD_LOOK)
+    if spoil is not None:
+        open(CARD_LOOK + '/%d' % spoil, 'ab').write(b'x')
+    shutil.copy(ROOT + '/wifi_card/update.sh', CARD_LOOK)
+    r = subprocess.run([SHELL, CARD_LOOK + '/update.sh', UP, sys.executable], env=dict(os.environ, A4_SYNC='true'), capture_output=True, text=True)
+    return r.returncode, r.stdout + r.stderr
+
+
+new_files = {to: open(ROOT + '/' + frm, 'rb').read() for frm, to in LIST}
+first = tree(UP + '/mod')
+last = len(new_files) - 1
+for what, change in (('no way out of mod/', {'a4carmenu/web/../../../evil': b'x'}), ('only known places', {'a4carmenu/MODE': b'x'}), ('no absolute place', {'/etc/x': b'x'}),
+                     ('no other scripts', {'command2.sh': b'x'})):
+    check('update refused: ' + what, updated(dict(new_files, **change))[0] is None and tree(UP + '/mod') == first)
+check('update refused: incomplete', updated({'custom.sh': b'x'})[0] is None)
+check('update refused: odd version', updated(new_files, '../x')[0] is None)
+rc, said = updated(new_files, spoil=last)
+check('update: damaged file', rc == 1 and 'did not arrive whole' in said and tree(UP + '/mod') == first, said)
+rc, said = updated(dict(new_files, **{'custom.sh': b'#!/bin/sh\nif then\n'}))
+check('update: broken script', rc == 1 and 'has an error' in said and tree(UP + '/mod') == first, said)
+newer = dict(new_files, **{'a4carmenu/web/js/new.js': b'// new', 'custom.sh': new_files['custom.sh'] + b'# newer\n'})
+rc, said = updated(newer)
+now = tree(UP + '/mod')
+check('update: in place', rc == 0 and all(now[p] == d for p, d in newer.items()) and now['a4carmenu/VERSION'] == b'v9.9\n' and now['a4carmenu/MODE'] == b'wifi\n', said)
+check('update: the old version is kept', {k: v for k, v in first.items() if k != 'a4carmenu/MODE'} == tree(UP + '/a4carmenu_previous'))
+
+s = Server()
+check('version', s.login()[0] == 303 and s.ask('GET', '/version')[1] == open(T + '/card/mod/a4carmenu/VERSION', 'rb').read())
+s.stop()
 s = Server()
 for _ in range(5):
     s.ask('POST', '/', 'pin=1')

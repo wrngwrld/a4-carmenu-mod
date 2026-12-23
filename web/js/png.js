@@ -150,21 +150,27 @@ export function colourHeader(png) {
   return concat([Uint8Array.from(SIG), chunk('IHDR', body)]);
 }
 
-/** smallest PNG this encoder can make of `img`, with the IHDR of `header` (an existing PNG) */
-export function encodePng(img, header) {
-  const ihdr = header.subarray(8, 33);
+const MODES = ['adaptive', 1, 4, 0, 2];      // the likeliest to fit first
+/** PNG of `img` with the IHDR of `header` (an existing PNG): the smallest this encoder can make, or with `room` the
+ *  first one of at most `room` bytes (much faster), null if there is none */
+export function encodePng(img, header, room = 0) {
+  const ihdr = header.subarray(8, 33), frame = 8 + 25 + 12 + 12;           // signature, IHDR, IDAT's frame, IEND
   let best = null;
-  for (const mode of ['adaptive', 0, 1, 2, 4]) {
+  for (const mode of MODES) {
     const z = zlibSync(filterRows(img, mode), { level: 9, mem: 12 });
     if (!best || z.length < best.length) best = z;
-    if (img.data.length < 4096) break;
+    if (img.data.length < 4096 || (room && best.length + frame <= room - 12)) break;
+    // the other modes save at most 1 % on the big textures (measured: 0.6) and 10 % on the smaller pictures
+    if (room && best.length + frame > room * (img.width >= 2048 ? 1.015 : 1.12)) break;
   }
+  if (room && best.length + frame > room) return null;
   return concat([Uint8Array.from(SIG), ihdr, chunk('IDAT', best), chunk('IEND', new Uint8Array(0))]);
 }
 
 /** PNG of exactly `length` bytes, or null if it does not fit */
 export function encodePngExact(img, header, length) {
-  const png = encodePng(img, header);
+  const png = encodePng(img, header, length);
+  if (!png) return null;
   const room = length - png.length;
   if (room < 0 || (room > 0 && room < 12)) return null;
   if (room === 0) return png;

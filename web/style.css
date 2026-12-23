@@ -412,6 +412,11 @@ input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(-
 
 /* opened from the MMI over the car's Wi-Fi */
 body:not(.in-car) .in-car-only, .in-car .from-pc { display: none; }
+.update { max-width: 1360px; margin: 0 auto 22px; padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
+  border: 1.5px solid var(--red); border-radius: 14px; }
+.update[hidden] { display: none; }
+.update div { flex: 1 1 280px; }
+.update p { margin: 4px 0 0; color: var(--alu); }
 .sent { margin: 14px 0; padding: 16px; border: 1.5px solid var(--red); border-radius: 11px; }
 .sent h3 { margin: 0 0 8px; font-size: 16px; }
 .sent p { margin: 0; color: var(--alu); }

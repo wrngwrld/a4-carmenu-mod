@@ -258,7 +258,7 @@ fi
 # MODE wifi: the phone gets the customizer and the originals from the card, and sends back a look (or asks for the
 # originals). Then this script goes on as for install or restore, with all the checks below.
 if [ "$MODE" = wifi ]; then
-    [ -f "$PKG/server.py" ] && [ -f "$PKG/web/files.txt" ] || fail "this is not the Wi-Fi card (mod/a4carmenu/web is missing)"
+    [ -f "$PKG/server.py" ] && [ -f "$PKG/web/index.html" ] || fail "this is not the Wi-Fi card (mod/a4carmenu/web is missing)"
     addr() { ${A4_IFCONFIG:-ifconfig} "$1" 2>/dev/null | while read -r a b rest; do [ "$a" = inet ] && { echo "$b"; break; }; done; }
     IP=$(addr uap0)
     [ -n "$IP" ] || fail "the MMI's Wi-Fi hotspot is off: switch it on, connect the phone and run this again"
@@ -273,6 +273,10 @@ if [ "$MODE" = wifi ]; then
     case $MODE in
         install) LOOK=$L ;;
         restore) ;;
+        update)     # a new version of this script: a copy of update.sh changes it, then it starts again
+            cp "$PKG/update.sh" "$L/update.sh" 2>/dev/null || fail "the card cannot be written"
+            # one line: the shell must not read on in this file once it has been replaced
+            say "--- update of the card"; if /bin/sh "$L/update.sh" "$CARD" "$mp"; then flush; exec /bin/sh "$D/custom.sh"; else exit 1; fi ;;
         *) say "Nothing was sent. Nothing on the MMI was changed."; exit 0 ;;
     esac
     case " $CARS " in *" ${new:-none} "*) ;; *) fail "unknown car in the order" ;; esac

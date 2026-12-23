@@ -51,13 +51,13 @@ TOKEN = binascii.hexlify(random(16)).decode()
 wrong = 0               # wrong PINs so far: after five nobody gets in until the script is started again
 got = {}                # files of the look that have arrived whole: name -> SHA-256
 
-# only the files in this list are given out (made with the card: tools/make_wifi_card.sh)
-PAGES = {}
-f = open(WEB + '/files.txt')
-for line in f:
-    if line.strip():
-        PAGES['/web/' + line.strip()] = WEB + '/' + line.strip()
-f.close()
+LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-'
+MOD = ('command.sh', 'custom.sh', 'a4carmenu/server.py', 'a4carmenu/sha256.py', 'a4carmenu/update.sh')
+
+
+def plain(s, extra=''):
+    """only harmless characters, and no way out of a folder"""
+    return 0 < len(s) < 100 and s[0] not in './' and '..' not in s and '//' not in s and all([c in LETTERS + extra for c in s])
 
 LOGIN = ('<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          '<title>A4 MMI customizer</title><style>body{font:18px/1.5 system-ui;background:#17191d;color:#d9dce1;margin:0;padding:32px;'
@@ -176,7 +176,10 @@ def fields(text):
 
 def take(c, name, rest, size):
     """one file of the look: only known names, .kzb files only in the original's size"""
-    if name == 'boot.canim':
+    if name[:1] == '/':                                   # part of an update: a number
+        name = name[1:]
+        good = 0 < len(name) < 4 and all([x in '0123456789' for x in name]) and 0 < size <= BOOT_MAX
+    elif name == 'boot.canim':
         good = 0 < size <= BOOT_MAX
     elif name[-8:] == '.mod.kzb' and name[:-8] + '.kzb' in ORIGINALS[:len(CARS) * len(FILES)]:
         good = size > 0 and size == size_of(BACKUP + '/' + name[:-8] + '.kzb')
@@ -202,7 +205,8 @@ def take(c, name, rest, size):
     finally:
         f.close()
     got[name] = binascii.hexlify(h.digest()).decode()
-    say('received: %s (%d KB)' % (name, size // 1024))
+    if '.' in name:
+        say('received: %s (%d KB)' % (name, size // 1024))
     reply(c, '200 OK', got[name])
 
 
@@ -230,6 +234,34 @@ def order(c, what, q):
     f.write('\n'.join(lines) + '\n')
     f.close()
     say('order from the phone: ' + what)
+    try:
+        reply(c, '200 OK', 'ok')
+    except Gone:
+        pass
+    return True
+
+
+def update(c, text):
+    """a new version of the script and the page. text: the version, then "NUMBER PLACE" for every file; True: done"""
+    lines = text.split('\n')
+    version = lines[0]
+    out = []
+    places = []
+    for line in lines[1:]:
+        n, _, place = line.partition(' ')
+        if n not in got or place in places or not (place in MOD or place[:14] == 'a4carmenu/web/' and plain(place[14:], '/')):
+            reply(c, '400 Bad Request', 'unexpected or missing: ' + line[:60])
+            return False
+        places.append(place)
+        out.append('%s %s %s' % (n, got[n], place))
+    if not plain(version) or 'custom.sh' not in places or 'a4carmenu/server.py' not in places or 'a4carmenu/web/index.html' not in places:
+        reply(c, '400 Bad Request', 'not a whole version')
+        return False
+    for name, text in (('update.txt', '\n'.join(out) + '\n'), ('version.txt', version + '\n'), ('order.txt', 'DO update end\n')):
+        f = open(LOOK + '/' + name, 'w')
+        f.write(text)
+        f.close()
+    say('order from the phone: update to ' + version)
     try:
         reply(c, '200 OK', 'ok')
     except Gone:
@@ -286,12 +318,18 @@ def handle(c):
     if not known:
         refuse(c, rest, size, '403 Forbidden', 'PIN needed')
         return False
-    if method == 'GET' and path in PAGES:
-        give(c, PAGES[path], TYPES.get(path.split('.')[-1], 'text/plain; charset=utf-8'))
+    if method == 'GET' and path[:5] == '/web/' and plain(path[5:], '/'):
+        give(c, WEB + path[4:], TYPES.get(path.split('.')[-1], 'text/plain; charset=utf-8'))
     elif method == 'GET' and path[:10] == '/original/' and path[10:] in ORIGINALS:
         give(c, BACKUP + '/' + path[10:], 'application/octet-stream')
     elif method == 'PUT' and path[:6] == '/look/':
         take(c, path[6:], rest, size)
+    elif method == 'GET' and path == '/version':
+        give(c, WEB + '/../VERSION', 'text/plain; charset=utf-8')
+    elif method == 'PUT' and path[:8] == '/update/':
+        take(c, path[7:], rest, size)
+    elif method == 'POST' and path == '/update':
+        return update(c, body(c, rest, size, 20000))
     elif method == 'POST' and path in ('/install', '/restore'):
         return order(c, path[1:], fields(body(c, rest, size)))
     else:
