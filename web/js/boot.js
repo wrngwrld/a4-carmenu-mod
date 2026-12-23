@@ -2,7 +2,6 @@
 // RGBA pictures; the car in it is drawn anew from the MMI's 3D model (carpics.js), the floor and the rest stay. The format was worked out by
 // HightowerxXXx (https://github.com/HightowerxXXx/MHI2Q_Startanimation, MIT).
 import { unzlibSync, zlibSync } from '../vendor/fflate.js';
-import { drawView } from './carpics.js';
 import { NATIVE, zlibNative } from './png.js';
 import { clamp01, polyMask } from './raster.js';
 
@@ -16,9 +15,10 @@ export const BOOT = {
 const W = 1024, H = 480, SHADE = 0, CAR = 1, GLOW = 5;      // picture numbers: the dark car at the start, car with floor, light around the lamps
 const ARGS = { 17: 5, 204: 1, 201: 1, 162: 1, 161: 1, 228: 1, 202: 1, 205: 1 };      // numbers after a command
 
-export const readAnimation = (bytes) => parseAnimation(unzlibSync(bytes));
-/** raw: the unpacked animation */
-export function parseAnimation(raw) {
+const unpacked = new WeakMap();        // the originals, unpacked once
+export function readAnimation(bytes) {
+  if (!unpacked.has(bytes)) unpacked.set(bytes, unzlibSync(bytes));
+  const raw = unpacked.get(bytes).slice();
   const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   if (String.fromCharCode(...raw.subarray(0, 5)) !== 'ANIM1') throw new Error('not a boot animation');
   const cmds = [], images = [];
@@ -34,6 +34,8 @@ export function parseAnimation(raw) {
 
 const X0 = 88, Y0 = 56, CW = 492, CH = 366;                 // the part of the picture with the car (model.views.boot)
 const SHADOW = [[60, 318], [432, 318], [440, 352], [52, 352]];         // on the floor under the car
+/** Audi's scene is at night: the light is on the front, around the lamps, and fades towards the roof. y: 0 (roof) .. 1 */
+const night = (v, y) => (0.3 + 0.65 * Math.exp(-(((y - 0.58) / (y < 0.58 ? 0.2 : 0.3)) ** 2))) * Math.pow(v, 1.05);
 const DOWN = 161;                                           // rows per mesh unit that the front moves down when lowered
 
 /** the floor without a car, 0..1: right of the quattro's car it is free, the left side is its mirror image */
@@ -42,20 +44,20 @@ function emptyFloor(quattro) {
   return (x, y) => { const m = clamp01((x - 470) / 42); return at(W - 1 - x, y) * (1 - m) + at(x, y) * m; };
 }
 
-/** the animation in this look. files: {name: bytes} with both of Audi's; car, look: as for carpics.js; returns what
+/** the animation in this look. files: {name: bytes} with both of Audi's; camera: see carpics.js; returns what
  *  readAnimation returns */
-export function bootLook(files, model, which, car, look, blackOptic, ss = 2) {
+export function bootLook(files, model, which, camera) {
   const { dx } = BOOT[which], anim = readAnimation(files[model.boot[which]]);
   if (anim.images.length !== 6 || anim.images[CAR].w !== W || anim.images[CAR].h !== H) throw new Error('unexpected boot animation');
   const floor = emptyFloor(readAnimation(files[model.boot.quattro])), px = anim.images[CAR].data;
-  const { data } = drawView(car, look, model, 'boot', CW, CH, { blackOptic, ss }), shadow = polyMask(CW, CH, [SHADOW], 1, 8);
+  const { data } = camera.view('boot', CW, CH), shadow = polyMask(CW, CH, [SHADOW], 1, 8);
   for (let y = 0; y < CH; y++) {
     for (let x = 0; x < CW; x++) {
       const i = y * CW + x, X = X0 + dx + x, Y = Y0 + y, o = 4 * (Y * W + X), ground = floor(X, Y) * (1 - 0.8 * shadow[i]) * (1 - data[4 * i + 3]);
-      for (let c = 0; c < 3; c++) px[o + c] = Math.round(255 * clamp01(ground + data[4 * i + c]));
+      for (let c = 0; c < 3; c++) px[o + c] = Math.round(255 * clamp01(ground + night(data[4 * i + c], y / CH)));
     }
   }
-  const down = Math.round(-look.dy * DOWN);
+  const down = Math.round(-camera.dy * DOWN);
   if (down > 0) lowerLights(anim, down);
   return anim;
 }

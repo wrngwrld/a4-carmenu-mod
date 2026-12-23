@@ -107,7 +107,7 @@ once, to prepare the two SD cards.
 5. Open the address on your phone, with the `http://` and the number at the end, and enter the PIN. If the phone complains that
    this Wi-Fi has no internet: stay connected.
 6. Choose your car and your look, tap **Install on the MMI** and leave the page open until it says *Your look is on its way*.
-   Building takes the phone about half a minute, longer if it is hot or busy; the bar shows how far it is.
+   Building takes the phone two to three minutes there (Safari runs pages from the MMI without its fast mode); the bar shows how far it is.
 7. Watch the MMI: `written and checked` for every file, 20 seconds of saving, `DONE`, restart. If it says `FAILED`, do not
    restart; read the message (see *If something goes wrong*).
 

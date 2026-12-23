@@ -6,7 +6,7 @@ import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
 import { colourHeader, encodePngExact, NATIVE } from './png.js';
 import { inScene } from './render.js';
 import { bootLook, packAnimation } from './boot.js';
-import { carPicture } from './carpics.js';
+import { carPicture, cpuCamera } from './carpics.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
 import { carPages } from './pages.js';
 import { DONOR, OWN, ownWheels, swapWheels } from './wheels.js';
@@ -70,10 +70,11 @@ export function materialEdits(opts) {
   return e;
 }
 
+const materialCache = new WeakMap();
 /** material table as the shaders see it: stock values from the file with the edits applied */
 export function materials(car, opts) {
-  const m = {};
-  for (const id of Object.keys(MAT_NAMES)) m[id] = car.material(+id);
+  if (!materialCache.has(car)) materialCache.set(car, Object.fromEntries(Object.keys(MAT_NAMES).map((id) => [id, car.material(+id)])));
+  const m = Object.fromEntries(Object.entries(materialCache.get(car)).map(([id, v]) => [id, { ...v }]));
   if (!opts) return m;
   const key = { [P.DIFFUSE]: 'diffuse', [P.AMBIENT]: 'ambient', [P.CUBEMAP]: 'cube', [P.SPECULAR]: 'spec' };
   for (const [id, pid, v] of materialEdits(opts)) {
@@ -87,8 +88,8 @@ export function materials(car, opts) {
 export const lowerUnits = (opts) => (opts ? Math.max(0, Math.min(11, opts.lowerCm)) * LOWER_PER_CM : 0);
 
 const masksCache = new WeakMap();
-/** uv masks of the atlas (computed once per file) */
-function atlasMasks(car) {
+/** what the body texture's texels are (computed once per file): 0 untouched, 1 body, 2 grille frame / roof rails */
+export function atlasMasks(car) {
   if (masksCache.has(car)) return masksCache.get(car);
   const S = 2048;
   const uvMask = (mesh, mats) => {
@@ -118,7 +119,6 @@ function atlasMasks(car) {
   const keep = boxMask(S, S, car.model.keep);
   const alu = uvMask(ext, new Set([MAT.ALU]));
   const frameBox = boxMask(S, S, [GRILLE_FRAME]), rails = boxMask(S, S, [ROOF_RAILS]);
-  // 0 untouched, 1 body, 2 grille frame / roof rails
   const region = new Uint8Array(S * S);
   for (let i = 0; i < S * S; i++) {
     if (paint[i] && !others[i] && !keep[i]) region[i] = 1;
@@ -128,27 +128,32 @@ function atlasMasks(car) {
   return region;
 }
 
+/** the colours of the body's texels for every brightness of Audi's (256 times [r, g, b], 0..255); step: coarser levels.
+ *  Audi's texture is about 0.3 on the body and carries the shading of the panels */
+export function paintTable(opts, step = 1) {
+  const { paint, white } = paintModel(opts), top = 0.9 - 0.16 * white;                  // white: brighter, so that it does not read as silver
+  return Array.from({ length: 256 }, (_, v) => {
+    const k = Math.pow(Math.floor(v / step) * step / 255 / 0.34, 1.15);
+    return paint.map((c) => Math.round(255 * Math.min(1, c * (top * Math.min(k, 1) + 0.16 * Math.min(1, Math.max(0, k - 1))))));
+  });
+}
+export const FRAME = 0.12;               // black optic: brightness of grille frame and roof rails
+
 /** the atlas for these options: 2048x2048, one byte per texel, or three for a coloured paint.
  *  step (colour only): coarser levels to make it pack smaller, 34 = by 4 on the body, by 3 elsewhere */
 export function atlas(car, img, opts, step = 1) {
   const region = atlasMasks(car);
-  const { paint, rgb, white } = paintModel(opts);
+  const { rgb } = paintModel(opts);
   const src = img.data, n = src.length;
   const grey = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const v = src[i] / 255;
     let r = v;
     const g = region[i];
-    if (g === 2 && opts.blackOptic) r = v * 0.12;
+    if (g === 2 && opts.blackOptic) r = v * FRAME;
     grey[i] = Math.min(255, Math.max(0, Math.round(r * 255)));
   }
-  // Audi's texture is about 0.3 on the body and carries the shading of the panels
-  const bodyStep = step % 10 || 1, restStep = Math.floor(step / 10) || 1;
-  const table = Array.from({ length: 256 }, (_, v) => {
-    const q = Math.floor(v / bodyStep) * bodyStep / 255, k = Math.pow(q / 0.34, 1.15);
-    const top = 0.9 - 0.16 * white;                  // white: brighter, so that it does not read as silver
-    return paint.map((c) => Math.round(255 * Math.min(1, c * (top * Math.min(k, 1) + 0.16 * Math.min(1, Math.max(0, k - 1))))));
-  });
+  const bodyStep = step % 10 || 1, restStep = Math.floor(step / 10) || 1, table = paintTable(opts, bodyStep);
   if (!rgb) {
     for (let i = 0; i < n; i++) if (region[i] === 1) grey[i] = table[src[i]][0];
     return grey;
@@ -355,15 +360,15 @@ export function pictures(bytes, model, file) {
   });
 }
 
-/** what the pictures are drawn with, see carpics.js: once for all of them */
-export const pictureLook = ({ car, atlas: px }, opts) => ({ materials: materials(car, opts), atlasBW: atlas(car, px || car.image('ATLAS').img, opts),
-  ...reflections(car, opts), dy: -lowerUnits(opts) });
+/** what the pictures are drawn with, see carpics.js: once for all of them. base: from baseCar */
+export const pictureCamera = ({ car, atlas: px }, model, opts) => cpuCamera(car, model, { materials: materials(car, opts),
+  atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts) }, opts.blackOptic);
 
-/** one file's pictures, drawn anew. base: from baseCar, look: from pictureLook */
-export async function buildPictures(orig, model, file, opts, base, look, log = () => {}) {
+/** one file's pictures, drawn anew. camera: from pictureCamera */
+export async function buildPictures(orig, model, file, opts, camera, log = () => {}) {
   const out = Uint8Array.from(orig);
   for (const p of pictures(orig, model, file)) {
-    const { png, step } = await fit({ ...p.img, data: carPicture(base.car, look, model, p, opts.blackOptic) }, p.img.data, p.png, p.length, p.name, false, p.kind === 'ara' ? 2 : 1);
+    const { png, step } = await fit({ ...p.img, data: carPicture(camera, model, p, opts.blackOptic) }, p.img.data, p.png, p.length, p.name, false, p.kind === 'ara' ? 2 : 1);
     out.set(png, p.off);
     log(`${p.name} ${p.img.width}x${p.img.height}: ${p.length} bytes${step > 1 ? ', step ' + step : ''}`);
   }
@@ -376,7 +381,7 @@ function prepare(originals, model, wheels, opts) {
   const from = originals['CARMENU_' + model.id], key = JSON.stringify(opts);
   if (last.from !== from || last.key !== key) {
     const base = baseCar(from, model, opts, originals[DONOR.name], wheels);
-    last = { from, key, base, look: pictureLook(base, opts) };
+    last = { from, key, base, camera: pictureCamera(base, model, opts) };
   }
   return last;
 }
@@ -385,19 +390,19 @@ function prepare(originals, model, wheels, opts) {
 export async function buildAll(originals, model, wheels, opts, log = () => {}, step = () => {}) {
   if (opts.wheels !== 'a5') step('wheels');
   const out = {}, carmenu = originals['CARMENU_' + model.id];
-  const { base, look } = prepare(originals, model, wheels, opts);
+  const { base, camera } = prepare(originals, model, wheels, opts);
   for (const name of model.files) {
     log(name);
     const file = name.slice(0, -model.id.length - 1);
     if (file !== 'CARMENU') step(file);
     out[name] = file === 'CARMENU' ? await buildCarmenu(carmenu, model, opts, base, log, step)
-      : await buildPictures(originals[name], model, file, opts, base, look, log);
+      : await buildPictures(originals[name], model, file, opts, camera, log);
   }
   return out;
 }
 
 /** the boot animation in this look, packed */
 export async function bootFile(originals, model, wheels, opts) {
-  const { base, look } = prepare(originals, model, wheels, opts);
-  return packAnimation(bootLook(originals, model, opts.boot, base.car, look, opts.blackOptic));
+  const { camera } = prepare(originals, model, wheels, opts);
+  return packAnimation(bootLook(originals, model, opts.boot, camera));
 }

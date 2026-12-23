@@ -1,6 +1,7 @@
 // WebGL2 preview of the car menu model with the MMI's own data: meshes, materials, textures, reflection
 // images and the lights of the two scenes. Shading is a per-pixel port of car_cubeMapShader and GlassShader
 // (as tools/render_car.py). Reflections are looked up from the scene's ReflectionAdjustment point (REFL).
+import { viewMaterials, viewScene } from './carpics.js';
 import { MAT } from './kzb.js';
 
 const GLASS = new Set([MAT.GLASS, MAT.HEADLIGHT_GLASS]);
@@ -134,12 +135,13 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 in vec3 vPos; in vec3 vNrm; in vec2 vUv; in vec3 vAd; in vec3 vSp;
-uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 unlit, 4 glass
+uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 unlit, 4 glass, 5 only where it is
 uniform sampler2D uBW, uRGB; uniform samplerCube uCube, uCubeWin;
 uniform vec3 uCubeCol; uniform float uBlend;
 uniform vec3 uRA;
 out vec4 o;
 void main() {
+  if (uMode == 5) { o = vec4(1.0); return; }
   vec3 tex = (uMode == 1 || uMode == 3) ? texture(uRGB, vUv).rgb : texture(uBW, vUv).rgb;
   if (uMode == 2 || uMode == 3) { o = vec4(tex, 1.0); return; }
   vec3 R = reflect(normalize(vPos - uRA), normalize(vNrm));
@@ -169,6 +171,17 @@ void main() {
   vec4 t = texture(uTex, vUv);
   if (uKind == 1) o = vec4(0.0, 0.0, 0.0, t.r) * uGain;       // black, cut out by a grey picture
   else o = t * uGain;                                          // stored with the alpha multiplied in
+}`;
+
+// the body texture in the paint: Audi's grey one, what its texels are (build.js, atlasMasks) and the paint's colours
+const PT_VS = `#version 300 es
+in vec2 aP; void main() { gl_Position = vec4(aP, 0.0, 1.0); }`;
+const PT_FS = `#version 300 es
+precision highp float; uniform sampler2D uGrey, uRegion, uTable; uniform float uFrame; out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  float g = texelFetch(uGrey, p, 0).r; int r = int(texelFetch(uRegion, p, 0).r * 255.0 + 0.5);
+  o = vec4(r == 1 ? texelFetch(uTable, ivec2(int(g * 255.0 + 0.5), 0), 0).rgb : vec3(r == 2 ? g * uFrame : g), 1.0);
 }`;
 
 function program(gl, vs, fs) {
@@ -201,6 +214,7 @@ export class Preview {
     this.bg = program(gl, BG_VS, BG_FS);
     this.sh = program(gl, SH_VS, SH_FS);
     this.tx = program(gl, TX_VS, TX_FS);
+    this.pt = program(gl, PT_VS, PT_FS);
     this.quads = gl.createBuffer();
     this.overlays = [];
     this.quad = gl.createBuffer();
@@ -382,6 +396,103 @@ export class Preview {
     this.draw();
   }
 
+  /** the body texture's source, 2048 x 2048: Audi's grey picture (with the chosen wheels) and what its texels are (null: leave them) */
+  setBody(name, grey, region) {
+    const gl = this.gl;
+    for (const [key, data] of [['grey_', grey], ['region_', region || new Uint8Array(grey.length)]]) {
+      const t = this.tex[key + name] ||= gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 2048, 2048, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+      for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.NEAREST);
+    }
+  }
+
+  /** paints the body texture. table: 256 times [r, g, b], frame: brightness of grille frame and roof rails */
+  paint(name, table, frame) {
+    const gl = this.gl, S = 2048, P = this.pt;
+    if (!this.painted) {
+      this.painted = gl.createFramebuffer();
+      this.tex.bw = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.tex.bw);
+      gl.texStorage2D(gl.TEXTURE_2D, 12, gl.RGBA8, S, S);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.painted);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex.bw, 0);
+    }
+    const t = this.tex.table ||= gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 256, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, Uint8Array.from(table.flat()));
+    for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.painted);
+    gl.viewport(0, 0, S, S);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.useProgram(P.p);
+    [['uGrey', 'grey_' + name], ['uRegion', 'region_' + name], ['uTable', 'table']].forEach(([u, k], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.tex[k]); gl.uniform1i(P.u[u], i); });
+    gl.uniform1f(P.u.uFrame, frame);
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    const loc = gl.getAttribLocation(P.p, 'aP');
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disableVertexAttribArray(loc);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex.bw);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
+  /** takes the pictures of the other screens in the present look, as cpuCamera in carpics.js */
+  photographer(car, model, blackOptic) {
+    const { look } = this, materials = viewMaterials(look.materials, blackOptic);
+    return { dy: look.dy, view: (name, w, h, dy = look.dy) => {
+      this.look = { ...look, materials, dy };
+      try { return this.photo(viewScene(car, model, name), w, h, name === 'MAINWIZARD0'); } finally { this.look = look; }
+    } };
+  }
+
+  photo({ R, t, C, eye, F, cx, cy, lights, body, glass }, w, h, wantLamps) {
+    const gl = this.gl, W = 2 * w, H = 2 * h, n = 0.5;            // twice as large and with multisampling, then made smaller
+    const target = (format, samples, width, height, depth) => {
+      const fb = gl.createFramebuffer(), made = [];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      for (const [f, at] of [[format, gl.COLOR_ATTACHMENT0], ...(depth ? [[gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]] : [])]) {
+        const rb = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, f, width, height);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, rb);
+        made.push(rb);
+      }
+      return { fb, drop() { gl.deleteFramebuffer(fb); made.forEach((rb) => gl.deleteRenderbuffer(rb)); } };
+    };
+    const many = target(gl.RGBA8, 4, W, H, true), one = target(gl.RGBA8, 0, W, H), small = target(gl.RGBA8, 0, w, h);
+    const read = () => {
+      const px = new Uint8Array(4 * w * h);
+      for (const [from, to, tw, th, how] of [[many, one, W, H, gl.NEAREST], [one, small, w, h, gl.LINEAR]]) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fb);
+        gl.blitFramebuffer(0, 0, W, H, 0, 0, tw, th, gl.COLOR_BUFFER_BIT, how);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, small.fb);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return px;
+    };
+    // upside down, so that the first row read is the top one
+    const proj = frustum((-cx * n) / F, ((w - cx) * n) / F, (cy * n) / F, (-(h - cy) * n) / F, n, 100);
+    const cam = { R, t, s: 1, eye, refl: { body, glass }, lamps: lights }, vp = mul4(proj, view(C, eye));
+    const clear = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, many.fb); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); };
+    clear();
+    this.drawCar(cam, vp, this.parts);
+    const px = read(), data = new Float32Array(px.length), lamps = new Float32Array(w * h);
+    for (let i = 0; i < px.length; i++) data[i] = px[i] / 255;
+    if (wantLamps) {
+      clear();
+      this.drawCar(cam, vp, this.parts, MAT.HEADLIGHT_GLASS);
+      const m = read();
+      for (let i = 0; i < lamps.length; i++) lamps[i] = m[4 * i + 3] / 255;
+    }
+    for (const x of [many, one, small]) x.drop();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { data, lamps };
+  }
+
   setView(name) { this.viewName = name; this.draw(); }
 
   camera() {
@@ -519,7 +630,8 @@ export class Preview {
     gl.disable(gl.BLEND);
   }
 
-  drawCar(cam, vp, parts) {
+  /** only: a glass material, drawn white where it is seen (over what is there already) */
+  drawCar(cam, vp, parts, only = 0) {
     const gl = this.gl, L = this.look;
     const P = this.car;
     gl.useProgram(P.p);
@@ -534,7 +646,7 @@ export class Preview {
       .forEach(([u, k, target], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(target, this.tex[k]); gl.uniform1i(P.u[u], i); });
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
+    if (!only) gl.clear(gl.DEPTH_BUFFER_BIT);
     const pass = (glass) => {
       for (const part of parts) {
         gl.bindVertexArray(part.vao);
@@ -542,9 +654,9 @@ export class Preview {
         const dy = part.lowered ? L.dy : 0;
         gl.uniformMatrix4fv(P.u.uModel, false, model(cam.R, cam.s, apply(cam.R, [0, dy * cam.s, 0], cam.t || [0, 0, 0])));
         for (const s of part.subs) {
-          if (GLASS.has(s.mat) !== glass) continue;
+          if (only ? s.mat !== only : GLASS.has(s.mat) !== glass) continue;
           const m = L.materials[s.mat];
-          const mode = glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
+          const mode = only ? 5 : glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
           gl.uniform1i(P.u.uMode, mode);
           gl.uniform3fv(P.u.uRA, part.lowered ? points[glass ? 'glass' : 'body'] : [0, 0, 0]);   // the wheels' and the mirrored car's nodes set no point
           if (m) {
@@ -558,7 +670,7 @@ export class Preview {
         }
       }
     };
-    pass(false);
+    if (!only) pass(false);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     pass(true);
     gl.depthMask(true); gl.disable(gl.BLEND);

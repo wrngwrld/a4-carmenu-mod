@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { baseCar, bootFile, buildAll, buildPictures, DEFAULTS, doorPng, pageFor, pictureLook, pictures } from '../web/js/build.js';
+import { baseCar, bootFile, buildAll, buildPictures, DEFAULTS, doorPng, pageFor, pictureCamera, pictures } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { carPicture } from '../web/js/carpics.js';
 import { CarFile } from '../web/js/kzb.js';
@@ -253,10 +253,10 @@ for (const m of Object.values(MODELS)) {
   let files;
   try { files = Object.fromEntries(m.files.map((n) => [n, new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`))])); } catch { continue; }
   const views = Object.keys(m.pictures).flatMap((f) => pictures(files[`${f}_${m.id}`], m, f));
-  const ready = (full) => { const base = baseCar(files['CARMENU_' + m.id], m, full, donorBytes, wheels); return { base, look: pictureLook(base, full) }; };
+  const ready = (full) => pictureCamera(baseCar(files['CARMENU_' + m.id], m, full, donorBytes, wheels), m, full);
   const make = (o) => {
-    const full = { ...DEFAULTS, paint: '#8a0f12', lowerCm: 0, wheels: 'rotor', ...o }, { base, look } = ready(full);
-    return Object.fromEntries(views.map((p) => [p.id, carPicture(base.car, look, m, p, full.blackOptic)]));
+    const full = { ...DEFAULTS, paint: '#8a0f12', lowerCm: 0, wheels: 'rotor', ...o }, camera = ready(full);
+    return Object.fromEntries(views.map((p) => [p.id, carPicture(camera, m, p, full.blackOptic)]));
   };
   const red = make({}), other = make({ wheels: 'yspoke' }), low = make({ lowerCm: 9 }), dull = make({ gloss: 0.2 });
   // [painted spot, glass]
@@ -290,9 +290,9 @@ for (const m of Object.values(MODELS)) {
   check(`${m.label} main menu: only the wheels depend on the wheels`, inW > 1200 && outW === 0, `${inW} ${outW}`);
   check(`${m.label} main menu: headlight bright`, bright > 100, bright);
   for (const paint of ['#ffffff', '#ffcc00', '#1f4f9a', '#000000', '#1f3a2c', '#ff00ff']) {
-    const full = { ...DEFAULTS, paint }, { base, look } = ready(full);
+    const full = { ...DEFAULTS, paint }, camera = ready(full);
     let bad = '';
-    for (const f of Object.keys(m.pictures)) { try { await buildPictures(files[`${f}_${m.id}`], m, f, full, base, look); } catch (e) { bad += e.message + ' '; } }
+    for (const f of Object.keys(m.pictures)) { try { await buildPictures(files[`${f}_${m.id}`], m, f, full, camera); } catch (e) { bad += e.message + ' '; } }
     check(`${m.label} pictures fit in ${paint}`, !bad, bad);
   }
   // the boot animation: same size and length, the car in it is painted up to its roof, the right side stays
