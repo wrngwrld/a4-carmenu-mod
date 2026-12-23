@@ -5,7 +5,8 @@
 import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
 import { colourHeader, encodePngExact, NATIVE } from './png.js';
 import { inScene } from './render.js';
-import { menuCar } from './menucar.js';
+import { bootLook, packAnimation } from './boot.js';
+import { carPicture } from './carpics.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
 import { carPages } from './pages.js';
 import { DONOR, OWN, ownWheels, swapWheels } from './wheels.js';
@@ -262,11 +263,11 @@ export function baseCar(orig, model, opts, donor, own) {
 
 /** what building consists of, for the progress bar: [[what, time it takes (measured, roughly in seconds on a computer)]] */
 export function buildSteps(model, opts) {
-  const colour = paintModel(opts).rgb, time = { ARA: 0.4, OPS: 0.1, MEKKA_COMPASS: 0.05, MAINWIZARD: 0.5 };
+  const colour = paintModel(opts).rgb, time = { ARA: 0.5, OPS: 0.8, MEKKA_COMPASS: 0.6, MAINWIZARD: 0.4 };
   return [
     ...(OWN[opts.wheels] || opts.wheels === 'a4' ? [['wheels', 0.1]] : []),
     ...model.files.map((n) => n.slice(0, -model.id.length - 1)).flatMap((f) => (f === 'CARMENU' ? [['body', colour ? 2.2 : 1], ['pages', 0.6]] : [[f, time[f]]])),
-    ...(opts.boot === 'off' ? [] : [['boot', 0.4]]),
+    ...(opts.boot === 'off' ? [] : [['boot', 0.6]]),
   ];
 }
 
@@ -333,58 +334,6 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
 
 // ------------------------------------------------------------------ pictures
 
-const ARA_CAR = [[285, -5], [735, -5], [722, 60], [706, 100], [660, 122], [530, 130], [490, 130], [365, 120], [318, 95], [300, 50]];
-const RECIPE = {   // gain, gamma, lo, hi, shine, edge
-  rear: [0.18, 3.0, 0.55, 0.85, 0.30, 0.9],
-  top: [0.10, 3.0, 0.72, 1.00, 0.20, 0.9], ara: [0.25, 3.0, 0.35, 0.75, 0.30, 0.7],
-};
-
-/** 0..1: how much of a pixel is paint; what is not: model.notPaint */
-function paintMask(w, h, v, { areas, chrome = [] }) {
-  const m = polyMask(w, h, areas, 1, 0.5).map((x) => 1 - x);
-  for (const [x0, y0, x1, y1] of chrome) {
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) m[y * w + x] *= 1 - clamp01((v[y * w + x] - 0.72) / 0.12);
-  }
-  return m;
-}
-
-/** grey paint -> gloss paint of colour C: crush the midtones, keep the highlights; red lamps stay red */
-function paintPixels(rgb, w, h, kind, opts, notPaint) {
-  const n = w * h, out = new Float32Array(n * 3);
-  const [gain, gamma, lo, hi, shine, edge] = RECIPE[kind];
-  const C = hexToRgb(opts.paint);
-  const cMax = Math.max(...C), cSat = cMax > 1e-3 ? (cMax - Math.min(...C)) / cMax : 0;
-  const deep = cSat * Math.min(1, cMax * 4);                       // coloured paints: small white highlights, no haze
-  const light = cMax * cMax * (1 - cSat);                          // white and silver: brighter, flatter
-  const whiteLift = 1 + 0.3 * light, whiteFill = light;
-  const v = new Float32Array(n);
-  for (let i = 0; i < n; i++) v[i] = Math.max(rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]);
-  const q = v.map((x) => Math.floor(x * 255) / 255);
-  const soft = gaussianBlur(q, w, h, 5);
-  const mask = paintMask(w, h, v, notPaint);
-  const tint = [0.97, 0.985, 1.03];
-  for (let i = 0; i < n; i++) {
-    const r = rgb[3 * i], g = rgb[3 * i + 1], b = rgb[3 * i + 2], x = v[i];
-    const mn = Math.min(r, g, b);
-    const sat = (x - mn) / Math.max(x, 1e-3);
-    const t = smooth(clamp01((x - lo) / (hi - lo)));
-    const own = Math.max(deep, light) * mask[i];
-    const lit = shine * t * (1 - 0.75 * own) + edge * clamp01(x - soft[i] - 0.02) * (1 - 0.5 * own);
-    const base = gain * Math.pow(x, gamma) * (1 - 0.8 * own) + lit;
-    // the colour of the paint (none for black): dark where the silver is dark, full where it is bright
-    const flat = 1.2 * Math.pow(x, 1.25) * whiteLift + 0.22 * whiteFill, rich = 1.12 * Math.pow(Math.min(1, x / 0.85), 1.35);
-    const pale = 0.46 + 0.52 * x;                                 // white: bright, but the shading stays visible
-    const shadow = smooth(clamp01((x - 0.05) / 0.17));             // wheel arches and gaps take no paint, in any colour
-    const col = (flat + (rich - flat) * deep + (pale - flat) * light) * mask[i] * shadow;
-    const red = clamp01((sat - 0.25) / 0.25) * (r >= x - 1e-6 ? 1 : 0);
-    for (let c = 0; c < 3; c++) {
-      const paint = base * tint[c] + 0.06 * Math.min(x, 0.25) * (1 - own) + C[c] * col;
-      out[3 * i + c] = paint * (1 - red) + 1.35 * rgb[3 * i + c] * red;
-    }
-  }
-  return out;
-}
-
 const grey = ({ width, height, channels, data }) => Uint8Array.from({ length: width * height }, (_, i) => data[i * channels]);
 /** the reflection images for these options (null: Audi's): {cube: [side, up, down], cubeWindow: [side, up]}, grey */
 export function reflections(car, opts) {
@@ -396,73 +345,59 @@ export function reflections(car, opts) {
     cubeWindow: ['Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png'].map(face) };
 }
 
-/** recoloured pixels (Uint8Array, same channels as the picture: RGB or RGBA) of one of pictures(), except the main menu's (menuCar) */
-export function recolour({ img, kind, notPaint }, opts) {
-  const { width: w, height: h, data, channels: ch } = img;
-  if (ch !== 3 && ch !== 4) throw new Error('pictures are RGB or RGBA');
-  const n = w * h;
-  const rgb = new Float32Array(n * 3), alpha = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    rgb[3 * i] = data[ch * i] / 255; rgb[3 * i + 1] = data[ch * i + 1] / 255; rgb[3 * i + 2] = data[ch * i + 2] / 255;
-    alpha[i] = ch === 4 ? data[4 * i + 3] / 255 : 1;
-  }
-  const res = new Float32Array(n * 4);
-  if (kind === 'ara') {            // opaque picture: the car sits at the top, the floor must not change
-    const car = polyMask(w, h, [ARA_CAR], 1, 2);
-    const p = paintPixels(rgb, w, h, kind, opts, notPaint);
-    for (let i = 0; i < n; i++) {
-      for (let c = 0; c < 3; c++) res[4 * i + c] = rgb[3 * i + c] * (1 - car[i]) + p[3 * i + c] * car[i];
-      res[4 * i + 3] = alpha[i];
-    }
-  } else {
-    const p = paintPixels(rgb, w, h, kind, opts, notPaint);
-    for (let i = 0; i < n; i++) {
-      for (let c = 0; c < 3; c++) res[4 * i + c] = p[3 * i + c];
-      res[4 * i + 3] = alpha[i];
-    }
-  }
-  const out = new Uint8Array(n * ch);
-  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) out[ch * i + c] = Math.round(clamp01(res[4 * i + c]) * 255);
-  return out;
-}
-
-/** the pictures of one file ('MAINWIZARD', 'OPS' ...): [{off, length, png, img, kind, notPaint}] */
+/** the pictures of one file ('MAINWIZARD', 'OPS' ...): [{id, off, length, png, img, kind}] */
 export function pictures(bytes, model, file) {
   const car = new CarFile(bytes, model);
-  return model.pictures[file].map(({ name, size, kind, notPaint }) => {
+  return model.pictures[file].map(({ name, size, kind }, i) => {
     const im = car.image(name);
     if (im.img.width !== size[0] || im.img.height !== size[1]) throw new Error(name + ': unexpected picture size');
-    return { ...im, name, kind, notPaint };
+    return { ...im, id: file + i, name, kind };
   });
 }
 
-/** base: from baseCar, for the main menu picture, which is drawn from the 3D model */
-export async function buildPictures(orig, model, file, opts, log = () => {}, base = null) {
+/** what the pictures are drawn with, see carpics.js: once for all of them */
+export const pictureLook = ({ car, atlas: px }, opts) => ({ materials: materials(car, opts), atlasBW: atlas(car, px || car.image('ATLAS').img, opts),
+  ...reflections(car, opts), dy: -lowerUnits(opts) });
+
+/** one file's pictures, drawn anew. base: from baseCar, look: from pictureLook */
+export async function buildPictures(orig, model, file, opts, base, look, log = () => {}) {
   const out = Uint8Array.from(orig);
   for (const p of pictures(orig, model, file)) {
-    const { png, step } = await fit({ ...p.img, data: p.kind === 'main' ? menuPicture(base, model, p, opts) : recolour(p, opts) }, p.img.data, p.png, p.length, p.name, false, p.kind === 'ara' ? 2 : 1);
+    const { png, step } = await fit({ ...p.img, data: carPicture(base.car, look, model, p, opts.blackOptic) }, p.img.data, p.png, p.length, p.name, false, p.kind === 'ara' ? 2 : 1);
     out.set(png, p.off);
     log(`${p.name} ${p.img.width}x${p.img.height}: ${p.length} bytes${step > 1 ? ', step ' + step : ''}`);
   }
   return out;
 }
 
-function menuPicture({ car, ...base }, model, { img }, opts) {
-  const look = { materials: materials(car, opts), atlasBW: atlas(car, base.atlas || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts) };
-  return menuCar(car, look, model.menu, img, opts.blackOptic, 3);
+let last = {};
+/** the car with its wheels and what the pictures are drawn with; kept for the boot animation, which comes after the files */
+function prepare(originals, model, wheels, opts) {
+  const from = originals['CARMENU_' + model.id], key = JSON.stringify(opts);
+  if (last.from !== from || last.key !== key) {
+    const base = baseCar(from, model, opts, originals[DONOR.name], wheels);
+    last = { from, key, base, look: pictureLook(base, opts) };
+  }
+  return last;
 }
 
 /** all five files; originals: {NAME: Uint8Array}, wheels: data/wheels.json */
 export async function buildAll(originals, model, wheels, opts, log = () => {}, step = () => {}) {
   if (opts.wheels !== 'a5') step('wheels');
   const out = {}, carmenu = originals['CARMENU_' + model.id];
-  const base = baseCar(carmenu, model, opts, originals[DONOR.name], wheels);
+  const { base, look } = prepare(originals, model, wheels, opts);
   for (const name of model.files) {
     log(name);
     const file = name.slice(0, -model.id.length - 1);
     if (file !== 'CARMENU') step(file);
     out[name] = file === 'CARMENU' ? await buildCarmenu(carmenu, model, opts, base, log, step)
-      : await buildPictures(originals[name], model, file, opts, log, base);
+      : await buildPictures(originals[name], model, file, opts, base, look, log);
   }
   return out;
+}
+
+/** the boot animation in this look, packed */
+export async function bootFile(originals, model, wheels, opts) {
+  const { base, look } = prepare(originals, model, wheels, opts);
+  return packAnimation(bootLook(originals, model, opts.boot, base.car, look, opts.blackOptic));
 }

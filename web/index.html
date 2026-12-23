@@ -159,7 +159,7 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'car', 'draw', 'kzb', 'menucar', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'sha256', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  const files = ['app', 'boot', 'build', 'car', 'carpics', 'draw', 'kzb', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'sha256', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
   if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/wheels.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>

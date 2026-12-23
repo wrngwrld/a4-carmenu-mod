@@ -38,10 +38,10 @@ of the car on four other screens. If you choose it, it also replaces the boot an
 |---|---|---|
 | Car menu, Audi drive select | `CARMENU_AU492.kzb` | 3D model: paint, trim, rims, ride height, glass |
 | Main menu | `MAINWIZARD_AU492.kzb` | picture, drawn from the 3D model: everything as in the car menu |
-| Navigation compass | `MEKKA_COMPASS_AU492.kzb` | picture: paint |
-| Parking aid | `OPS_AU492.kzb` | 3 pictures from above: paint (the tiny cars in the parking icons stay silver) |
-| Trailer assist | `ARA_AU492.kzb` | picture: paint |
-| Boot animation (optional) | `/mnt/persist/var/splash.canim` | paint, trim, ride height, window tint |
+| Navigation compass | `MEKKA_COMPASS_AU492.kzb` | picture, drawn from the 3D model |
+| Parking aid | `OPS_AU492.kzb` | 3 pictures from above, drawn from the 3D model (the tiny cars in the parking icons stay silver) |
+| Trailer assist | `ARA_AU492.kzb` | picture: the car drawn from the 3D model, the floor is Audi's |
+| Boot animation (optional) | `/mnt/persist/var/splash.canim` | the car drawn from the 3D model: paint, trim, wheels, ride height, window tint |
 
 The files are the Avant's; the sedan has its own five with `AU491` instead of `AU492`. **The sedan is new and has not been tried in a car yet.**
 
@@ -322,7 +322,7 @@ has to know about the change.
   harder edges above it; the
   flat grey haze on all glass removed.
 - **Ride height**: translation y of the Exterior, Glas and Interior nodes (left- and right-hand drive).
-- **Pictures**: recoloured; the main menu's is drawn from the 3D model. Every PNG is replaced by one with the same
+- **Pictures**: the car in them is drawn anew from the 3D model. Every PNG is replaced by one with the same
   header and exactly the same byte length, padded with a private PNG chunk (`paDd`) that readers skip.
 
 Format notes: material property ids (car_cubeMapShader): 0x728 Ambient, 0x72f Diffuse, 0x20 CubemapColor, 0x733 SpecularColor,
@@ -346,16 +346,18 @@ texture (no Audi data) into `web/data/wheels.json`: 1130 and 870 triangles per w
 texture is a plain front view of the wheel, so any design can be painted there. `ownWheels` puts mesh and texture in
 place, moves the tyre's inner rings outwards and keeps the hub cap's texels from the car's own file.
 
-**The main menu picture (`web/js/menucar.js`, `web/js/draw.js`).** Audi's picture is a render of the same 3D model. Its
-camera was found by fitting the model's outline and rims to it, so the car with its chosen look is drawn in the same
-place, with the MMI's own shading (light per vertex, reflection per pixel) but without a graphics card. Light and
-reflections are those of the car menu, placed for this view. The headlights are Audi's own, fitted into the model's.
-The ready-made look still recolours Audi's picture.
+**The pictures of the car (`web/js/carpics.js`, `web/js/draw.js`).** Audi's pictures on the other screens are renders of the
+same 3D model. Their cameras (`views` in `models.js`) were found by fitting the model's outline to them, so the car in its
+chosen look is drawn in the same place, with the MMI's own shading (light per vertex, reflection per pixel) but without a
+graphics card. Light and reflections are those of the car menu, placed for each view. The main menu's headlights are
+Audi's own, fitted into the model's; in the trailer assist everything below the bumper's trim is Audi's. The parking aid
+and the trailer assist keep the car's stock height, because signs are drawn around it. The ready-made look still recolours
+Audi's pictures.
 
 **Boot animation (`web/js/boot.js`).** A `.canim` file is a zlib-packed list of drawing commands with six RGBA pictures; the
-format was worked out by HightowerxXXx (https://github.com/HightowerxXXx/MHI2Q_Startanimation, MIT). The car's
-picture is recoloured and lowered, the lamps and their light move along. The floor behind the car comes from the
-quattro's animation, where the same car stands further left; that is why both files are needed.
+format was worked out by HightowerxXXx (https://github.com/HightowerxXXx/MHI2Q_Startanimation, MIT). The car is drawn from
+the 3D model as in the other pictures; the lit lamps and their glow move down with it. The floor behind the car comes from
+the quattro's animation, where the same car stands further left; that is why both files are needed.
 
 **The car menu's pages (`web/js/pages.js`).** Every page has an animation clip in `/Animation Clips` that
 refers to one-key entries in `/Animation Data`: position and rotation (Z·Y·X) of `CarmenueObjects`, position and

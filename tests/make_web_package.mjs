@@ -2,8 +2,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { unzipSync } from '../web/vendor/fflate.js';
-import { BOOT, bootLook, packAnimation } from '../web/js/boot.js';
-import { buildAll, DEFAULTS } from '../web/js/build.js';
+import { BOOT } from '../web/js/boot.js';
+import { bootFile, buildAll, DEFAULTS } from '../web/js/build.js';
 import { MODELS } from '../web/js/models.js';
 import { customScript, makeZip, sha256 } from '../web/js/pack.js';
 
@@ -17,7 +17,7 @@ const built = await buildAll(originals, model, wheels, opts);
 let boot = null;
 if (BOOT[opts.boot]) {
   for (const n of model.bootFiles) originals[n] = new Uint8Array(readFileSync(`${root}files/${n}.canim`));
-  boot = await packAnimation(bootLook(originals, model, opts.boot, opts));
+  boot = await bootFile(originals, model, wheels, opts);
 }
 const shas = {};
 for (const n of model.files) shas[n] = await sha256(built[n]);

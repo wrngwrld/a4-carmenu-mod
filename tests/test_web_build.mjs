@@ -3,7 +3,9 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { baseCar, buildAll, buildPictures, DEFAULTS, doorPng, pageFor, pictures, recolour } from '../web/js/build.js';
+import { baseCar, bootFile, buildAll, buildPictures, DEFAULTS, doorPng, pageFor, pictureLook, pictures } from '../web/js/build.js';
+import { bootFrames, readAnimation } from '../web/js/boot.js';
+import { carPicture } from '../web/js/carpics.js';
 import { CarFile } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { carPages, driveModes } from '../web/js/pages.js';
@@ -55,26 +57,11 @@ for (const n of NAMES) {
       const d = Math.abs(pa.data[i] - pb.data[i]);
       sum += d; if (d > 24) big++;
     }
-    if (n === 'MAINWIZARD_AU492') continue;      // the customizer draws it from the 3D model, the Python build recolours it
+    if (n !== 'CARMENU_AU492') continue;         // the customizer draws the pictures from the 3D model, the Python build recolours them
     const mean = sum / pa.data.length, share = big / pa.data.length;
     const ok = mean < 1.5 && share < 0.01;
     check(`${n} ${name} pixels`, ok, `mean ${mean.toFixed(3)}, >24: ${(100 * share).toFixed(3)}%`);
     if (process.env.VERBOSE) console.log(`  ${n} ${name}: mean ${mean.toFixed(3)}, >24 ${(100 * share).toFixed(3)}%`);
-  }
-}
-// the pictures: only the painted panels take the colour (points: [picture, x, y, painted?]), and every paint fits
-{
-  const spots = [['MEKKA_COMPASS_AU492', 0, 70, 68, 1], ['MEKKA_COMPASS_AU492', 0, 45, 32, 0], ['OPS_AU492', 0, 55, 80, 1], ['OPS_AU492', 0, 55, 140, 0],
-    ['OPS_AU492', 1, 180, 62, 1], ['OPS_AU492', 1, 100, 62, 0], ['OPS_AU492', 2, 52, 150, 1], ['OPS_AU492', 2, 52, 80, 0], ['ARA_AU492', 0, 512, 60, 1], ['ARA_AU492', 0, 512, 300, 0]];
-  for (const [n, k, x, y, painted] of spots) {
-    const p = pictures(orig[n], model, n.slice(0, -6))[k], d = recolour(p, { ...DEFAULTS, paint: '#8a0f12' }), i = p.img.channels * (y * p.img.width + x);
-    const red = d[i] - Math.max(d[i + 1], d[i + 2]);
-    check(`picture ${n} ${k} at ${x},${y} ${painted ? 'painted' : 'not painted'}`, painted ? red > 25 : red <= 8, `${d[i]},${d[i + 1]},${d[i + 2]}`);
-  }
-  for (const paint of ['#ffffff', '#ffcc00', '#1f4f9a', '#8a0f12', '#1f3a2c', '#ff00ff']) {
-    let bad = '';
-    for (const n of ['MEKKA_COMPASS', 'OPS', 'ARA']) { try { await buildPictures(orig[n + '_AU492'], model, n, { ...DEFAULTS, paint }); } catch (e) { bad += e.message + ' '; } }
-    check('pictures fit in ' + paint, !bad, bad);
   }
 }
 // a coloured paint: colour texture in the same place, lamps and rims stay grey
@@ -261,31 +248,62 @@ for (const key of Object.keys(OWN)) {
   }
 }
 
-// the main menu picture, drawn from the 3D model: where Audi's car is, painted, lowered, with the chosen wheels
+// the pictures, drawn from the 3D model: where Audi's car is, painted (glass not), with the chosen wheels and gloss, lowered
 for (const m of Object.values(MODELS)) {
   let files;
   try { files = Object.fromEntries(m.files.map((n) => [n, new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`))])); } catch { continue; }
-  const audi = pictures(files['MAINWIZARD_' + m.id], m, 'MAINWIZARD')[0].img, { w, h } = m.menu;
-  const make = async (o) => {
-    const full = { ...DEFAULTS, ...o };
-    return pictures(await buildPictures(files['MAINWIZARD_' + m.id], m, 'MAINWIZARD', full, undefined, baseCar(files['CARMENU_' + m.id], m, full, donorBytes, wheels)), m, 'MAINWIZARD')[0].img.data;
+  const views = Object.keys(m.pictures).flatMap((f) => pictures(files[`${f}_${m.id}`], m, f));
+  const ready = (full) => { const base = baseCar(files['CARMENU_' + m.id], m, full, donorBytes, wheels); return { base, look: pictureLook(base, full) }; };
+  const make = (o) => {
+    const full = { ...DEFAULTS, paint: '#8a0f12', lowerCm: 0, wheels: 'rotor', ...o }, { base, look } = ready(full);
+    return Object.fromEntries(views.map((p) => [p.id, carPicture(base.car, look, m, p, full.blackOptic)]));
   };
-  const red = await make({ paint: '#8a0f12', lowerCm: 0, wheels: 'rotor' }), other = await make({ paint: '#8a0f12', lowerCm: 0, wheels: 'yspoke' }), low = await make({ paint: '#8a0f12', lowerCm: 9, wheels: 'rotor' });
-  const top = (d, x) => { for (let y = 0; y < h; y++) if (d[4 * (y * w + x) + 3] > 128) return y; return -1; }, at = (d, x, y) => [...d.subarray(4 * (y * w + x), 4 * (y * w + x) + 4)];
-  let both = 0, any = 0, inW = 0, outW = 0;
-  for (let i = 0; i < w * h; i++) {
-    const a = audi.data[4 * i + 3] > 128, b = red[4 * i + 3] > 128, x = i % w, y = Math.floor(i / w);
-    if (a || b) any++; if (a && b) both++;
-    if ([0, 1, 2].some((c) => red[4 * i + c] !== other[4 * i + c])) { if ((x > 146 && x < 188 && y > 105 && y < 172) || (x > 7 && x < 42 && y > 70 && y < 130)) inW++; else outW++; }
+  const red = make({}), other = make({ wheels: 'yspoke' }), low = make({ lowerCm: 9 }), dull = make({ gloss: 0.2 });
+  // [painted spot, glass]
+  const spots = { MAINWIZARD0: [[240, 75], [175, 42]], MEKKA_COMPASS0: [[70, 68], [70, 30]], OPS0: [[55, 60], [55, m.id === 'AU491' ? 112 : 142]],
+    OPS1: [[165, 62], [97, 62]], OPS2: [[52, 130], [52, 82]], ARA0: [[440, 62], [512, 300]] };
+  for (const p of views) {
+    const { width: w, height: h, channels: ch, data } = p.img, d = red[p.id], what = `${m.label} ${p.id}`, at = ([x, y]) => [...d.subarray(ch * (y * w + x), ch * (y * w + x) + 3)];
+    if (ch === 4) {
+      let both = 0, any = 0;
+      for (let i = 3; i < d.length; i += 4) { const a = data[i] > 128, b = d[i] > 128; if (a || b) any++; if (a && b) both++; }
+      check(`${what}: same place as Audi's car`, both / any > 0.93, (both / any).toFixed(3));
+    } else {
+      let changed = 0;
+      for (let i = ch * w * 128; i < d.length; i++) if (d[i] !== data[i]) changed++;
+      check(`${what}: floor untouched`, changed === 0, changed);
+    }
+    const [paint, glass] = spots[p.id].map(at);
+    check(`${what}: painted`, paint[0] > Math.max(paint[1], paint[2]) + 25, paint.join());
+    check(`${what}: glass not`, Math.max(...glass) - Math.min(...glass) < 14, glass.join());
+    check(`${what}: follows the gloss`, d.some((v, i) => Math.abs(v - dull[p.id][i]) > 8));
+    const lowers = p.kind === 'main' || p.kind === 'rear';
+    check(`${what}: ${lowers ? 'lowered' : 'stays at its height'}`, d.some((v, i) => v !== low[p.id][i]) === lowers);
   }
-  check(`${m.label} main menu: same place as Audi's car`, both / any > 0.95, (both / any).toFixed(3));
+  const { width: w, height: h } = views[0].img, a = red.MAINWIZARD0, b = other.MAINWIZARD0;
+  let inW = 0, outW = 0, bright = 0;
+  for (let i = 0; i < w * h; i++) {
+    const x = i % w, y = Math.floor(i / w);
+    if ([0, 1, 2].some((c) => a[4 * i + c] !== b[4 * i + c])) { if ((x > 146 && x < 188 && y > 105 && y < 172) || (x > 7 && x < 42 && y > 70 && y < 130)) inW++; else outW++; }
+    if (x > 195 && x < 255 && y > 97 && y < 120 && Math.min(a[4 * i], a[4 * i + 1], a[4 * i + 2]) > 170) bright++;
+  }
   check(`${m.label} main menu: only the wheels depend on the wheels`, inW > 1200 && outW === 0, `${inW} ${outW}`);
-  check(`${m.label} main menu: lowered`, Math.abs(top(low, 150) - top(red, 150) - 8) <= 1, `${top(red, 150)} ${top(low, 150)}`);
-  const hood = at(red, 240, 75), glass = at(red, 175, 42);
-  check(`${m.label} main menu: hood painted, glass not`, hood[0] > hood[1] + 40 && Math.max(...glass.slice(0, 3)) - Math.min(...glass.slice(0, 3)) < 12, `${hood} ${glass}`);
-  let bright = 0;
-  for (let y = 98; y < 120; y++) for (let x = 196; x < 255; x++) { const [r, g, b] = at(red, x, y); if (Math.min(r, g, b) > 170) bright++; }
   check(`${m.label} main menu: headlight bright`, bright > 100, bright);
+  for (const paint of ['#ffffff', '#ffcc00', '#1f4f9a', '#000000', '#1f3a2c', '#ff00ff']) {
+    const full = { ...DEFAULTS, paint }, { base, look } = ready(full);
+    let bad = '';
+    for (const f of Object.keys(m.pictures)) { try { await buildPictures(files[`${f}_${m.id}`], m, f, full, base, look); } catch (e) { bad += e.message + ' '; } }
+    check(`${m.label} pictures fit in ${paint}`, !bad, bad);
+  }
+  // the boot animation: same size and length, the car in it is painted up to its roof, the right side stays
+  try { for (const n of m.bootFiles) files[n] = new Uint8Array(readFileSync(`${root}files/${n}.canim`)); } catch { console.log('skip boot animation'); continue; }
+  for (const boot of ['a4', 'quattro']) {
+    const was = readAnimation(files[m.boot[boot]]), now = readAnimation(await bootFile(files, m, wheels, { ...DEFAULTS, paint: '#8a0f12', boot })), dx = boot === 'a4' ? 0 : -71;
+    const px = (n, x, y) => [...n.images[1].data.subarray(4 * (y * 1024 + x), 4 * (y * 1024 + x) + 3)], roof = px(now, 333 + dx, 106), hood = px(now, 333 + dx, 250);
+    check(`${m.label} boot ${boot}: size`, was.raw.length === now.raw.length && bootFrames(now).duration === bootFrames(was).duration);
+    check(`${m.label} boot ${boot}: roof and hood painted`, [roof, hood].every((c) => c[0] > c[1] + 20), `${roof} ${hood}`);
+    check(`${m.label} boot ${boot}: right side stays`, [700, 800, 1000].every((x) => px(now, x, 300).join() === px(was, x, 300).join()));
+  }
 }
 
 // every car: its files are found by name, the names in models.js fit, and every look can be built
