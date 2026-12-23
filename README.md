@@ -6,6 +6,31 @@ yours, for example gloss black, black optic, the A5's rims and lowered:
 
 ![Screenshots from the car: main menu and drive select](screens.jpg)
 
+## 📱 Design your car on your phone, tap once, and the MMI wears it
+
+Set it up once. From then on: **no computer, no carrying SD cards around, no app.** The MMI itself opens the customizer
+on your phone, over the car's own Wi-Fi:
+
+![On the phone: enter the PIN from the MMI, design the car in 3D, tap Install, done](wifi.jpg)
+
+1. Leave the SD card in the car and start the script. The MMI shows an address and a PIN.
+2. Open the address on your phone. **The customizer comes straight from your car, with your car's own files already in it.**
+3. Pick paint, rims, ride height, tint and boot animation on the MMI's real 3D model.
+4. Tap **Install on the MMI**. Your phone builds the new files and sends them over; the MMI checks every one of them,
+   installs them and **restarts by itself, in your new look.**
+
+Changed your mind? Do it again from the driver's seat, as often as you like, or tap *Put Audi's originals back*. And when
+there is a new version of this project, the page offers it: **the phone downloads the update and puts it on the SD card in
+the car.**
+
+Tried in a car: A4 Avant, iPhone, from the PIN to the restart. It is as careful as the installer on the SD card, because it is the
+same one: nothing is written unless every file has arrived whole and the MMI's own files are safely copied. Without the PIN
+nobody gets in. [How to set it up](#the-easy-way-from-your-phone) · [How it works inside](wifi_card/README.md)
+
+*It comes with v1.3. To try it before that, make the card from this repository: `tools/make_wifi_card.sh OUTDIR`.*
+
+## What changes
+
 It changes five files of the MMI's user interface: the 3D model (car menu, Audi drive select) and the pictures
 of the car on four other screens. If you choose it, it also replaces the boot animation. Nothing else is changed: no coding, no adaptations, no other software.
 
@@ -50,7 +75,8 @@ The virtual cockpit (the screen behind the steering wheel) is a separate unit wi
 2. `web/` is the **customizer** (online at https://wrngwrld.github.io/a4-carmenu-mod/): a web page that runs in your browser. You load the original files,
    choose the look while watching a preview of the MMI's real 3D model and pictures, and it makes a zip
    for the SD card.
-3. `rescue_card/` is a second SD card that puts the original files back even if the MMI no longer starts.
+3. `wifi_card/` joins the two: installer and customizer on one SD card that stays in the car, used from your phone.
+4. `rescue_card/` is a second SD card that puts the original files back even if the MMI no longer starts.
 
 What the installer does to stay safe:
 
@@ -64,14 +90,39 @@ What the installer does to stay safe:
 - It remembers on the card what it installed (`a4carmenu_backup/installed_sha256.txt`), so you can switch
   from one look to another without restoring in between.
 
+## The easy way: from your phone
+
+You need: your M.I.B. SD card, a phone, and the car with the engine running or a battery charger connected. A computer only
+once, to prepare the two SD cards.
+
+1. From [**Releases**](https://github.com/wrngwrld/a4-carmenu-mod/releases/latest) (v1.3 or later) download
+   `a4carmenu-wifi-card-….zip`, unzip it and copy the **contents** of its `mod` folder into the `mod` folder on the M.I.B. card
+   (replace files when asked).
+2. In the car: switch on the MMI's Wi-Fi hotspot and connect your phone to it. Card in, Green Engineering Menu → **m.i.b.** →
+   **Advanced Settings** → **Run Custom Script** (older M.I.B.: *Run individual script*).
+3. The script first copies your car's original files to the card (a minute or two, only the first time). Then it shows an
+   address, `http://10.173.189.1:49152` on the car it was tried in, and a PIN. Nothing on the MMI has been changed so far.
+4. **The first time, stop here and make the [rescue card](#3-make-the-rescue-card-do-not-skip)** with the files that are now in
+   `a4carmenu_backup/`. Then start the script again.
+5. Open the address on your phone, with the `http://` and the number at the end, and enter the PIN. If the phone complains that
+   this Wi-Fi has no internet: stay connected.
+6. Choose your car and your look, tap **Install on the MMI** and leave the page open until it says *Your look is on its way*.
+   Building takes the phone a few minutes, coloured paints longest.
+7. Watch the MMI: `written and checked` for every file, 20 seconds of saving, `DONE`, restart. If it says `FAILED`, do not
+   restart; read the message (see *If something goes wrong*).
+
+The page stays open for 30 minutes at most; after that, start the script again.
+
 ## Step by step
+
+The way with a computer: the customizer in its browser makes a package for the SD card.
 
 You need: a computer (macOS, Linux or Windows) with a current **Chrome, Edge, Safari or Firefox**; your M.I.B. SD card; the car with the engine running or a battery charger connected (the MMI
 must not switch off during a run); about 30 minutes.
 
 ### 1. Download the latest release
 
-From [**Releases**](https://github.com/wrngwrld/a4-carmenu-mod/releases/latest) download both zips and
+From [**Releases**](https://github.com/wrngwrld/a4-carmenu-mod/releases/latest) download these two zips and
 unzip them:
 - `a4carmenu-sd-card-….zip`: the installer for your M.I.B. card.
 - `a4carmenu-rescue-card-….zip`: the rescue card (step 3).
@@ -166,17 +217,16 @@ needed in between.
 - **20 inch designs:** a five Y-spoke wheel (polished on black) and a five-spoke rotor (matt grey, polished ends),
   modelled for this project. They need no extra file. The rim is about 6 % larger and the tyre's side wall flatter;
   the tyre's outside and the car's height stay. They are in the 3D model and in the main menu picture.
-  The rotor is tried in a car, the five Y-spoke wheel not yet.
+  Both are tried in a car.
 - **Boot animation:** Audi's animation with your paint, black optic, ride height and window tint, with the lettering *A4* or
   *A4 quattro*. If the MMI shows no animation at the moment, it may show this one. The rescue card replaces it
   with Audi's black one.
-  Changing the start-up screen's coding can bring back Audi's. Tried in a car with the lettering *A4*.
+  Changing the start-up screen's coding can bring back Audi's. Tried in a car with both letterings.
 - The pictures (main menu, compass, parking aid, trailer assist) have their light baked in: the gloss does not change
   them. The paint only goes on the painted panels (`NOT_PAINT` in `web/js/build.js`).
 - Every paint is made the same way: it is in the body texture, so that the headlights and reflections, which share
-  its material, stay white. Coloured paints need a colour version of Audi's grey texture for that. **This has not
-  been tried in an A4 yet**; the author of a similar mod for the Q5 (same firmware) puts the paint into the texture
-  as well. Black, silver and white keep a grey one.
+  its material, stay white. Coloured paints need a colour version of Audi's grey texture for that. Tried in a car
+  in blue. Black, silver and white keep a grey one.
 - The pictures must keep their exact size in bytes (the MMI's file index is not rewritten). Busy colours
   can need slightly coarser colour steps in the small parking aid and trailer assist pictures; the build
   log says when.
@@ -214,6 +264,7 @@ modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5
 |---|---|
 | `sd_package/mod/` | the M.I.B. script (`custom.sh`; `command.sh` forwards to it for older M.I.B. releases), `a4carmenu/MODE`, `a4carmenu/sha256.py` (checksums with M.I.B.'s micropython) |
 | `web/` | the customizer (static HTML and JavaScript, no build step; uses [fflate](https://github.com/101arrowz/fflate), MIT) |
+| `wifi_card/` | the Wi-Fi card: `server.py` (runs on the MMI), `update.sh` (updates over the phone), `files.txt` (what is on the card); `tools/make_wifi_card.sh` makes it |
 | `rescue_card/` | SWDL rescue card (see its README) |
 | `files/` | `SHA256SUMS` (the original and the ready-made files), `dir_AU492.json` (file directory of the car menu file, input for the build); after setup also the `.kzb` files |
 | `make_files.sh` | builds all `.kzb` files from the firmware archive and checks them |

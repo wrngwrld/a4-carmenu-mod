@@ -1,13 +1,12 @@
-# Wi-Fi card: the customizer from the MMI on your phone (in development)
+# Wi-Fi card: the customizer from the MMI on your phone
 
 The SD card stays in the car. The script copies your car's original files, then opens a page in the car's Wi-Fi: the
 customizer with your files already loaded. Choose a look, tap *Install on the MMI*; the phone builds the files and sends
 them back, and the normal installer checks and writes them and restarts the MMI.
 
-Make it: `tools/make_wifi_card.sh OUTDIR`, copy the contents of `OUTDIR/mod` into `mod` on the M.I.B. card.
+How to use it is in the [main README](../README.md#the-easy-way-from-your-phone); this page is about how it works.
 
-Use it: hotspot on, phone in the car's Wi-Fi, Green Engineering Menu → m.i.b. → Advanced Settings → Run Custom Script,
-open the address that the MMI shows and enter the PIN.
+Make it: `tools/make_wifi_card.sh OUTDIR` (each release has it as `a4carmenu-wifi-card-….zip`), copy the contents of `OUTDIR/mod` into `mod` on the M.I.B. card.
 
 Updates: if the phone has internet in the car's Wi-Fi, the page looks for a newer release on GitHub and offers it. The phone
 downloads the files listed in `files.txt` of that release and sends them to the card; `update.sh` checks them, keeps the

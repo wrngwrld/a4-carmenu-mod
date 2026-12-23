@@ -20,7 +20,16 @@ DL=https://github.com/$REPO/releases/download/$TAG
 
 ## 📲 How to install or update
 
-**New here**
+**📱 From your phone (the easy way)**
+
+1. Download [a4carmenu-wifi-card-$TAG.zip]($DL/a4carmenu-wifi-card-$TAG.zip) and copy the contents of its \`mod\` folder into the \`mod\` folder on your M.I.B. SD card.
+2. In the car: Wi-Fi hotspot on, phone connected to it, *Run Custom Script*. It copies your car's original files, then shows an address and a PIN.
+3. The first time, make the rescue card from [a4carmenu-rescue-card-$TAG.zip]($DL/a4carmenu-rescue-card-$TAG.zip) with these files before you go on (see its README).
+4. Open the address on your phone, choose your look, tap *Install on the MMI*.
+
+The [guide](https://github.com/$REPO#the-easy-way-from-your-phone) has the details. Later updates come over the phone too.
+
+**💻 With a computer**
 
 1. Download [a4carmenu-sd-card-$TAG.zip]($DL/a4carmenu-sd-card-$TAG.zip) and copy the contents of its \`mod\` folder into the \`mod\` folder on your M.I.B. SD card. \`MODE\` says \`backup\`: running it copies your car's original files and changes nothing.
 2. Make the rescue card from [a4carmenu-rescue-card-$TAG.zip]($DL/a4carmenu-rescue-card-$TAG.zip) (see its README).
@@ -30,7 +39,7 @@ The [step-by-step guide](https://github.com/$REPO#step-by-step) explains every s
 
 **Already installed**
 
-Build a new package in the [customizer](https://wrngwrld.github.io/a4-carmenu-mod/) and install it over the one you have. Your backup stays.
+Use the Wi-Fi card, or build a new package in the [customizer](https://wrngwrld.github.io/a4-carmenu-mod/) and install it over the one you have. Your backup stays.
 
 Only for the A4 B9 (Avant or sedan) with firmware \`MHI2Q_ER_AUG22_P5092_MU1329\`. Unofficial, at your own risk.
 T

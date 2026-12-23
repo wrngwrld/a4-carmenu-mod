@@ -1,5 +1,6 @@
 #!/bin/sh
-# Makes the two release zips (no Audi files in either):
+# Makes the three release zips (no Audi files in any):
+#   a4carmenu-wifi-card-VERSION.zip    mod/ for the M.I.B. card, MODE = wifi: customizer on the phone
 #   a4carmenu-sd-card-VERSION.zip      mod/ for the M.I.B. card, MODE = backup
 #   a4carmenu-rescue-card-VERSION.zip  rescue card without the five original files
 # Usage: tools/make_release.sh VERSION OUTDIR
@@ -25,6 +26,18 @@ Then load those files in the customizer: https://wrngwrld.github.io/a4-carmenu-m
 The full guide is in the README on GitHub (link above).
 T
 
+mkdir -p "$W/wifi"
+"$ROOT/tools/make_wifi_card.sh" "$W/wifi" "$V" > /dev/null
+cat > "$W/wifi/README.txt" <<T
+A4 (B9) MMI car files, $V: the customizer on your phone, over the car's Wi-Fi
+https://github.com/wrngwrld/a4-carmenu-mod
+
+Copy the contents of the folder "mod" into the folder "mod" on your M.I.B. SD card.
+In the car: Wi-Fi hotspot on, phone connected to it, Run Custom Script, then open the
+address that the MMI shows on your phone and enter the PIN.
+Make the rescue card before you install anything. Guide: README on GitHub (link above).
+T
+
 mkdir -p "$W/rescue/Launcher" "$W/rescue/a4carmenu"
 cp "$ROOT/rescue_card/Swdlautorun.txt" "$W/rescue/"
 cp "$ROOT/rescue_card/Launcher/stuff.sh" "$W/rescue/Launcher/"
@@ -40,7 +53,8 @@ ARA_AU492.orig.kzb
 They are the files in a4carmenu_backup/ on your M.I.B. card, with ".orig" added before ".kzb".
 T
 
-rm -f "$OUT/a4carmenu-sd-card-$V.zip" "$OUT/a4carmenu-rescue-card-$V.zip"
+rm -f "$OUT/a4carmenu-wifi-card-$V.zip" "$OUT/a4carmenu-sd-card-$V.zip" "$OUT/a4carmenu-rescue-card-$V.zip"
 (cd "$W/sd" && TZ=UTC find . -exec touch -t 202601010000 {} + && zip -qrX "$OUT/a4carmenu-sd-card-$V.zip" README.txt mod)
+(cd "$W/wifi" && TZ=UTC find . -exec touch -t 202601010000 {} + && zip -qrX "$OUT/a4carmenu-wifi-card-$V.zip" README.txt mod)
 (cd "$W/rescue" && TZ=UTC find . -exec touch -t 202601010000 {} + && zip -qrX "$OUT/a4carmenu-rescue-card-$V.zip" README.md Swdlautorun.txt Launcher a4carmenu)
 ls "$OUT"/a4carmenu-*-"$V".zip

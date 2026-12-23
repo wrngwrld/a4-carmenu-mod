@@ -356,7 +356,7 @@ function syncControls() {
   markSeg('wheels', opts.wheels);
   $('wheels').querySelector('[data-v=a5]').disabled = !haveDonor && !IN_CAR;
   $('wheelsHint').textContent = OWN[opts.wheels]
-    ? `Modelled for this project: larger rim, flatter tyre, in the 3D model and the main menu picture.${opts.wheels === 'rotor' ? '' : ' Not tried in a car yet.'}`
+    ? 'Modelled for this project: larger rim, flatter tyre, in the 3D model and the main menu picture.'
     : haveDonor
     ? (opts.wheels === 'a5' ? "The A5's tyre and rim on your car, in the 3D model. Audi's main menu picture shows this rim too." : "Audi's design for this car, now in the main menu picture too (Audi shows the A5's rim there).")
     : `The A5 design needs ${DONOR.name}.kzb: backup mode copies it to a4carmenu_backup/ (backups from before ${DONOR.label} wheels existed don't have it; run backup again).`;

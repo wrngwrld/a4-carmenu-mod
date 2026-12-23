@@ -20,9 +20,12 @@ done
 mkdir -p "$T/card" "$T/rescue" "$T/unit"
 (cd "$T/card" && unzip -q "$T/out/a4carmenu-sd-card-vTEST.zip"); check "sd zip" $? 0
 (cd "$T/rescue" && unzip -q "$T/out/a4carmenu-rescue-card-vTEST.zip"); check "rescue zip" $? 0
+mkdir "$T/wifi"; (cd "$T/wifi" && unzip -q "$T/out/a4carmenu-wifi-card-vTEST.zip"); check "wifi zip" $? 0
+check "wifi zip: MODE, VERSION" "$(cat "$T/wifi/mod/a4carmenu/MODE" "$T/wifi/mod/a4carmenu/VERSION" | tr '\n' ' ')" "wifi vTEST "
+check "wifi zip: page and server" "$(ls "$T/wifi/mod/custom.sh" "$T/wifi/mod/a4carmenu/server.py" "$T/wifi/mod/a4carmenu/web/index.html" >/dev/null && echo yes)" yes
 check "MODE is backup" "$(cat "$T/card/mod/a4carmenu/MODE")" backup
 check "VERSION" "$(cat "$T/card/mod/a4carmenu/VERSION")" vTEST
-check "no kzb in zips" "$(find "$T/card" "$T/rescue" -name '*.kzb' | wc -l | tr -d ' ')" 0
+check "no kzb in zips" "$(find "$T/card" "$T/rescue" "$T/wifi" -name '*.kzb' | wc -l | tr -d ' ')" 0
 check "rescue files" "$(ls "$T/rescue/Swdlautorun.txt" "$T/rescue/Launcher/stuff.sh" >/dev/null && echo yes)" yes
 
 for n in $NAMES; do echo "not audi $n" > "$T/unit/$n.kzb"; done
