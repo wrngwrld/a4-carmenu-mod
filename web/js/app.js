@@ -1,6 +1,7 @@
 // The page: load the originals, preview while choosing, build the SD card package.
 import { atlas, baseCar, CUBE_FACES, cubeFace, DEFAULTS, doorPicture, lowerUnits, materials, pageFor, pictures, recolour, wheelsForMenu } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
+import { IN_CAR, install, online, original, restore } from './car.js';
 import { CarFile } from './kzb.js';
 import { MODELS } from './models.js';
 import { customScript, makeZip, sha256 } from './pack.js';
@@ -65,7 +66,7 @@ function showMissing(bad = {}) {
   if (!originals[DONOR.name]) lines.push(`For the ${DONOR.label} rims: ${DONOR.name}.kzb.`);
   const boot = model.bootFiles.filter((n) => !originals[n]);
   if (boot.length) lines.push(`For the boot animation: ${boot.map((n) => n + '.canim').join(' and ')}.`);
-  $('missing').hidden = !lines.length;
+  $('missing').hidden = IN_CAR || !lines.length;
   $('missingText').textContent = lines.join(' ') + ' Your other files stay loaded.';
 }
 
@@ -78,7 +79,7 @@ async function addFiles(items) {
     saveFile(known, bytes).catch(() => {});
   }
   // backup mode copies both cars' files; if only the other car's are here, that is the one
-  const other = Object.values(MODELS).find(complete);
+  const other = !IN_CAR && Object.values(MODELS).find(complete);
   if (!complete(model) && other) model = other;
   listFiles(bad);
   showMissing(bad);
@@ -91,11 +92,34 @@ function showModel() {
   localStorage.setItem('a4carmenu.car', model.id);
   markSeg('model', model.id);
   $('modelHint').hidden = model.tried;
+  if (IN_CAR && !complete(model)) { loadFromCar(); listFiles(); }
   if (complete(model)) { start(); return; }
   document.body.classList.remove('loaded');
   $('studio').classList.add('disabled');
   car = null;
   syncControls();
+}
+
+let loading = null;
+/** in the car: this model's files from the SD card, then what the boot animation and the A5's wheels need */
+async function loadFromCar() {
+  if (loading === model) return;
+  const m = loading = model, say = (s) => { $('carState').textContent = s; };
+  const need = [...m.files.map((n) => [n, '.kzb']), ...m.bootFiles.map((n) => [n, '.canim']), [DONOR.name, '.kzb']].filter(([n]) => !originals[n]);
+  try {
+    for (const [n, end] of need) {
+      if (model !== m) return;                 // another car was chosen meanwhile
+      say(`Loading from the MMI: ${n}${end}`);
+      const bytes = await original(n + end);
+      if (bytes) await addFiles([[n, bytes]]);
+      else if (m.files.includes(n)) throw new Error(`${n}${end} is not on the card`);
+    }
+    say('');
+  } catch (e) {
+    say(`Loading stopped: ${e.message}`);
+  } finally {
+    if (loading === m) loading = null;
+  }
 }
 
 async function fromRepo() {
@@ -401,7 +425,20 @@ function summary(o) {
     `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${BOOT[o.boot].label}`] : [])].join(', ');
 }
 
+/** the MMI has its order and stops answering: nothing more to do here */
+function sentToMmi(title) {
+  $('sentTitle').textContent = title;
+  $('sent').hidden = false;
+  $('build').hidden = true; $('restore').hidden = true;
+  $('sent').scrollIntoView({ block: 'center' });
+}
+async function putBack() {
+  if (!confirm(`Put Audi's original ${model.label} back on all screens? The MMI restarts by itself afterwards.`)) return;
+  try { await restore(model.id); sentToMmi("Audi's originals are on their way back"); } catch (e) { alert(e.message); }
+}
+
 async function build() {
+  if (IN_CAR && !confirm(`Install this look for the ${model.label}? Leave the ignition on until the MMI has restarted.`)) return;
   const log = $('log');
   $('logBox').hidden = false; $('logBox').open = true; log.textContent = '';
   $('build').textContent = 'Building…';
@@ -430,6 +467,14 @@ async function build() {
     }
     const bootSha = boot ? await sha256(boot) : '';
     if (boot) say(`${bootSha}  boot.canim`);
+    if (IN_CAR) {
+      const files = [...model.files.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : [])];
+      say('Sending to the MMI …');
+      await install(model.id, files, (n, all) => { $('build').textContent = `Sending ${Math.round((100 * n) / all)} %`; });
+      sentToMmi('Your look is on its way');
+      say('Sent.');
+      return;
+    }
     const get = async (p) => { const r = await fetch('../sd_package/mod/' + p); if (!r.ok) throw new Error('cannot read sd_package/mod/' + p); return r.text(); };
     const zip = makeZip({
       commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), model.id, shas, summary(o), bootSha),
@@ -447,7 +492,7 @@ async function build() {
     say('FAILED: ' + e.message);
   } finally {
     $('build').disabled = false;
-    $('build').textContent = 'Build package again';
+    $('build').textContent = IN_CAR ? 'Install on the MMI' : 'Build package again';
   }
 }
 
@@ -462,10 +507,16 @@ async function build() {
   listFiles();
   markSeg('model', model.id);
   $('modelHint').hidden = model.tried;
-  fetch('../files/CARMENU_AU492.orig.kzb', { method: 'HEAD' }).then((r) => { $('fromRepo').hidden = !r.ok; }).catch(() => {});
+  if (IN_CAR) {
+    document.body.classList.add('in-car');
+    $('build').textContent = 'Install on the MMI';
+    $('restore').onclick = putBack;
+    online().then((yes) => { $('online').textContent = yes ? 'Your phone also has internet here.' : 'Your phone has no internet in this Wi-Fi.'; });
+  } else fetch('../files/CARMENU_AU492.orig.kzb', { method: 'HEAD' }).then((r) => { $('fromRepo').hidden = !r.ok; }).catch(() => {});
   const stored = await Promise.all([...KNOWN.values()].map(async (n) => [n, await loadFile(n).catch(() => null)]));
   const have = stored.filter(([, b]) => b);
   if (have.length) await addFiles(have);
+  if (IN_CAR) { if (!complete(model)) showModel(); else loadFromCar(); }
   if (new URLSearchParams(location.search).has('repo')) await fromRepo();
   window.a4 = { clearFiles };          // a4.clearFiles() in the console forgets the stored originals
 })();

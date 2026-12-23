@@ -1,0 +1,366 @@
+# The customizer over the car's Wi-Fi: gives the phone the page and the car's original files, and takes the finished look.
+# It writes only into LOOK on the card; the installer (custom.sh) checks everything again and changes the MMI.
+# usage: micropython server.py ADDRESS PORT SECONDS WEB BACKUP LOOK     (M.I.B.'s MicroPython 1.17, and CPython for the tests)
+import sys
+try:
+    import usocket as socket
+except ImportError:
+    import socket
+try:
+    import uselect as select
+except ImportError:
+    import select
+try:
+    import utime as time
+except ImportError:
+    import time
+try:
+    import hashlib
+except ImportError:
+    import uhashlib as hashlib
+try:
+    import binascii
+except ImportError:
+    import ubinascii as binascii
+
+ADDRESS, PORT, SECONDS, WEB, BACKUP, LOOK = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5], sys.argv[6]
+CARS = ('AU492', 'AU491')
+FILES = ('MEKKA_COMPASS', 'OPS', 'ARA', 'CARMENU', 'MAINWIZARD')
+ORIGINALS = [f + '_' + c + '.kzb' for c in CARS for f in FILES] + ['CARMENU_AU493.kzb'] + [
+    n + '_NavigationPlus.canim' for n in ('A4', 'A4_quattro', 'A4_avant', 'A4_avant_quattro')]
+TYPES = {'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8', 'css': 'text/css; charset=utf-8',
+         'json': 'application/json', 'woff2': 'font/woff2'}
+CHUNK = 8192
+BOOT_MAX = 2000000
+
+
+def say(s):
+    print(s)
+
+
+def random(n):
+    f = open('/dev/urandom', 'rb')
+    r = f.read(n)
+    f.close()
+    return r
+
+
+r = random(3)
+PIN = str(1000 + (r[0] * 65536 + r[1] * 256 + r[2]) % 9000)
+TOKEN = binascii.hexlify(random(16)).decode()
+wrong = 0               # wrong PINs so far: after five nobody gets in until the script is started again
+got = {}                # files of the look that have arrived whole: name -> SHA-256
+
+# only the files in this list are given out (made with the card: tools/make_wifi_card.sh)
+PAGES = {}
+f = open(WEB + '/files.txt')
+for line in f:
+    if line.strip():
+        PAGES['/web/' + line.strip()] = WEB + '/' + line.strip()
+f.close()
+
+LOGIN = ('<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+         '<title>A4 MMI customizer</title><style>body{font:18px/1.5 system-ui;background:#17191d;color:#d9dce1;margin:0;padding:32px;'
+         'max-width:28em}h1{line-height:1.15}input,button{font:inherit;padding:13px;margin:8px 0;border-radius:10px;border:1px solid #555;'
+         'background:#202328;color:#fff;width:100%%;box-sizing:border-box}</style><h1>Connected to your MMI</h1><p>%s</p>%s</html>')
+FORM = ('<form method="post" action="/"><input name="pin" inputmode="numeric" autocomplete="off" aria-label="PIN" autofocus>'
+        '<button>Open the customizer</button></form>')
+
+
+class Gone(Exception):
+    """the phone has closed the connection, or does not answer any more"""
+
+
+def wait(sock, what, ms):
+    p = select.poll()
+    p.register(sock, what)
+    return bool(p.poll(ms))
+
+
+def again(e):
+    return bool(e.args) and e.args[0] in (11, 35)           # EAGAIN
+
+
+def recv(c, n, ms=20000):
+    while True:
+        if not wait(c, select.POLLIN, ms):
+            raise Gone()
+        try:
+            d = c.recv(n)
+        except OSError as e:
+            if again(e):
+                continue
+            raise Gone()
+        if not d:
+            raise Gone()
+        return d
+
+
+def send(c, data):
+    while data:
+        if not wait(c, select.POLLOUT, 20000):
+            raise Gone()
+        try:
+            n = c.send(data)
+        except OSError as e:
+            if again(e):
+                continue
+            raise Gone()
+        data = data[n:]
+
+
+def head(c, status, kind, size, more=''):
+    send(c, ('HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %d\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n'
+             'Connection: close\r\n%s\r\n' % (status, kind, size, more)).encode())
+
+
+def reply(c, status, text, kind='text/plain; charset=utf-8', more=''):
+    b = text.encode()
+    head(c, status, kind, len(b), more)
+    send(c, b)
+
+
+def size_of(path):
+    """size of a file, or -1"""
+    try:
+        f = open(path, 'rb')
+    except OSError:
+        return -1
+    f.seek(0, 2)
+    n = f.tell()
+    f.close()
+    return n
+
+
+def give(c, path, kind):
+    n = size_of(path)
+    if n < 0:
+        reply(c, '404 Not Found', 'not there')
+        return
+    head(c, '200 OK', kind, n)
+    f = open(path, 'rb')
+    try:
+        while True:
+            b = f.read(CHUNK)
+            if not b:
+                break
+            send(c, b)
+    finally:
+        f.close()
+
+
+def body(c, rest, size, limit=2000):
+    """a small request body as text"""
+    if size > limit:
+        raise Gone()
+    while len(rest) < size:
+        rest += recv(c, size - len(rest))
+    return rest[:size].decode()
+
+
+def refuse(c, rest, size, status, text):
+    """an answer to a request whose body is not wanted: it is read first, or the phone may not get the answer"""
+    left = min(size, 8000000) - len(rest)
+    while left > 0:
+        left -= len(recv(c, min(CHUNK, left)))
+    reply(c, status, text)
+
+
+def fields(text):
+    out = {}
+    for q in text.split('&'):
+        k, _, v = q.partition('=')
+        out[k] = v
+    return out
+
+
+def take(c, name, rest, size):
+    """one file of the look: only known names, .kzb files only in the original's size"""
+    if name == 'boot.canim':
+        good = 0 < size <= BOOT_MAX
+    elif name[-8:] == '.mod.kzb' and name[:-8] + '.kzb' in ORIGINALS[:len(CARS) * len(FILES)]:
+        good = size > 0 and size == size_of(BACKUP + '/' + name[:-8] + '.kzb')
+    else:
+        good = False
+    if not good:
+        refuse(c, rest, size, '400 Bad Request', 'unexpected file or size')
+        return
+    got.pop(name, None)
+    h = hashlib.sha256()
+    f = open(LOOK + '/' + name, 'wb')
+    try:
+        n = 0
+        d = rest[:size]
+        while True:
+            if d:
+                h.update(d)
+                f.write(d)
+                n += len(d)
+            if n >= size:
+                break
+            d = recv(c, min(CHUNK, size - n))
+    finally:
+        f.close()
+    got[name] = binascii.hexlify(h.digest()).decode()
+    say('received: %s (%d KB)' % (name, size // 1024))
+    reply(c, '200 OK', got[name])
+
+
+def order(c, what, q):
+    """install or restore: writes what the installer needs to know; True: done, the server can stop"""
+    car = q.get('car')
+    if car not in CARS:
+        reply(c, '400 Bad Request', 'unknown car')
+        return False
+    lines = ['CAR ' + car]
+    if what == 'install':
+        for f in FILES:
+            n = f + '_' + car
+            if n + '.mod.kzb' not in got:
+                reply(c, '409 Conflict', n + ' has not arrived')
+                return False
+            lines.append('MSHA %s %s' % (n, got[n + '.mod.kzb']))
+        if q.get('boot') == '1':
+            if 'boot.canim' not in got:
+                reply(c, '409 Conflict', 'the boot animation has not arrived')
+                return False
+            lines.append('BSHA boot ' + got['boot.canim'])
+    lines.append('DO ' + what + ' end')                   # last: the installer takes the order only with this line
+    f = open(LOOK + '/order.txt', 'w')
+    f.write('\n'.join(lines) + '\n')
+    f.close()
+    say('order from the phone: ' + what)
+    try:
+        reply(c, '200 OK', 'ok')
+    except Gone:
+        pass
+    return True
+
+
+def handle(c):
+    """answers one request; True: there is an order for the installer"""
+    global wrong
+    buf = b''
+    while b'\r\n\r\n' not in buf:
+        if len(buf) > 8192:
+            raise Gone()
+        buf += recv(c, 2048, 3000)
+    i = buf.find(b'\r\n\r\n')
+    lines = buf[:i].decode().split('\r\n')
+    rest = buf[i + 4:]
+    first = lines[0].split(' ')
+    if len(first) < 3:
+        raise Gone()
+    method = first[0]
+    path = first[1].split('?')[0]
+    size = 0
+    known = False
+    for h in lines[1:]:
+        k, _, v = h.partition(':')
+        k = k.lower()
+        if k == 'content-length':
+            size = int(v.strip())
+        elif k == 'cookie':
+            known = ('a4=' + TOKEN) in [x.strip() for x in v.split(';')]
+    if size < 0:
+        raise Gone()
+
+    if path == '/':
+        text = 'Enter the PIN that the MMI shows.'
+        if method == 'POST' and not known:
+            pin = fields(body(c, rest, size)).get('pin', '')
+            if wrong < 5 and pin == PIN:
+                say('phone connected')
+                known = True
+            else:
+                wrong += 1
+                say('wrong PIN')
+                text = 'Wrong PIN, please try again.'
+        if known:
+            reply(c, '303 See Other', '', more='Location: /web/index.html?car\r\nSet-Cookie: a4=%s; Path=/; HttpOnly; SameSite=Strict\r\n' % TOKEN)
+        elif wrong >= 5:
+            reply(c, '403 Forbidden', LOGIN % ('Too many wrong PINs. Start the script on the MMI again.', ''), TYPES['html'])
+        else:
+            reply(c, '200 OK', LOGIN % (text, FORM), TYPES['html'])
+        return False
+    if not known:
+        refuse(c, rest, size, '403 Forbidden', 'PIN needed')
+        return False
+    if method == 'GET' and path in PAGES:
+        give(c, PAGES[path], TYPES.get(path.split('.')[-1], 'text/plain; charset=utf-8'))
+    elif method == 'GET' and path[:10] == '/original/' and path[10:] in ORIGINALS:
+        give(c, BACKUP + '/' + path[10:], 'application/octet-stream')
+    elif method == 'PUT' and path[:6] == '/look/':
+        take(c, path[6:], rest, size)
+    elif method == 'POST' and path in ('/install', '/restore'):
+        return order(c, path[1:], fields(body(c, rest, size)))
+    else:
+        refuse(c, rest, size, '404 Not Found', 'not there')
+    return False
+
+
+def address():
+    # the MMI's getaddrinfo refuses a port number without the socket type ("addrinfo error 9")
+    try:
+        return socket.getaddrinfo(ADDRESS, PORT, socket.AF_INET, socket.SOCK_STREAM)[0][-1]
+    except OSError:
+        return bytes([16, 2, PORT >> 8, PORT & 255] + [int(x) for x in ADDRESS.split('.')] + [0] * 8)      # QNX: length, AF_INET, port, address
+
+
+# One of the MMI's own programs listens on this port on all addresses. A server on exactly the hotspot's address gets the
+# phone's connections there; the other program keeps running and has them back at the end.
+s = socket.socket()
+try:
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(address())
+    s.listen(8)
+except OSError as e:
+    say('port %d cannot be used: %r' % (PORT, e))
+    sys.exit(3)
+
+say('')
+say('  On your phone (in the car\'s Wi-Fi) open:')
+say('     http://%s:%d' % (ADDRESS, PORT))
+say('     PIN: ' + PIN)
+say('')
+say('Leave the ignition on. Stops by itself in %d minutes.' % (SECONDS // 60))
+left, last = SECONDS, time.time()
+idle = []               # open connections that have not sent anything yet (browsers open spare ones)
+done = False
+while not done and left > 0:
+    now = time.time()
+    left -= now - last if 0 <= now - last < 200 else 1       # the MMI's clock starts in 1970 and may jump to the real time
+    last = now
+    p = select.poll()
+    p.register(s, select.POLLIN)
+    for c in idle:
+        p.register(c, select.POLLIN)
+    ready = [x[0] if isinstance(x[0], int) else x[0].fileno() for x in p.poll(1000)]       # CPython: numbers, MicroPython: sockets
+    if s.fileno() in ready:
+        try:
+            c = s.accept()[0]
+            c.setblocking(False)
+            idle.append(c)
+        except OSError:
+            pass
+    for c in [c for c in idle if c.fileno() in ready]:
+        idle.remove(c)
+        try:
+            done = handle(c) or done
+        except Gone:
+            pass
+        except Exception as e:                          # one broken request must not end the session
+            say('note: %r' % e)
+        try:
+            c.close()
+        except OSError:
+            pass
+        if done:
+            break
+    while len(idle) > 12:
+        idle.pop(0).close()
+for c in idle:
+    c.close()
+s.close()
+if not done:
+    say('Time is up.')

@@ -4,6 +4,7 @@
 #
 #   mod/a4carmenu/MODE = install  -> the modified files in this package
 #   mod/a4carmenu/MODE = restore  -> Audi's original files
+#   mod/a4carmenu/MODE = wifi     -> the customizer on your phone, over the car's Wi-Fi (needs the Wi-Fi card, wifi_card/)
 #   mod/a4carmenu/MODE = backup   -> only copy the unit's original files to the card (changes nothing on the
 #                                    unit; for the customizer, works without any .kzb on the card)
 #
@@ -49,6 +50,7 @@ BOOTDIR=${A4_BOOTDIR:-/mnt/app/eso/hmi/splashscreen}
 [ -d "$BOOTDIR" ] || BOOTDIR=/eso/hmi/splashscreen
 BOOTPLAY=${A4_BOOTPLAY:-/mnt/persist/var/splash.canim}
 BSHA=
+LOOK=              # folder of a look that came from the phone (MODE wifi)
 # info NAME: sets OSHA (original), MSHA (modified), OLD (earlier modified versions that may be installed)
 info() {
     OLD=
@@ -97,12 +99,19 @@ info() {
             [ "$iname" = "$1" ] && OLD="$OLD $isha"
         done < "$INSTALLED"
     fi
+    # a look from the phone: its checksum takes the place of the ready-made one
+    if [ -n "$LOOK" ]; then
+        OLD="$OLD $MSHA"; MSHA=
+        while read -r ikey iname isha; do
+            [ "$ikey" = MSHA ] && [ "$iname" = "$1" ] && MSHA=$isha
+        done < "$LOOK/order.txt"
+    fi
     return 0
 }
 PKG=$D/a4carmenu
 CARD=${D%/mod}
 MODE=$(cat "$PKG/MODE" 2>/dev/null) || MODE=
-case $MODE in *restore*) MODE=restore ;; *install*) MODE=install ;; *backup*) MODE=backup ;; *) MODE= ;; esac
+case $MODE in *wifi*) MODE=wifi ;; *restore*) MODE=restore ;; *install*) MODE=install ;; *backup*) MODE=backup ;; *) MODE= ;; esac
 
 # The card may be mounted read-only: remount the mount point that holds it.
 # Subshell: a failed redirection prints an error (and can end the shell) otherwise.
@@ -120,7 +129,7 @@ fail() { say "FAILED: $*"; say "Nothing was changed."; exit 1; }
 
 say ""
 say "=== a4carmenu $MODE $(cat "$PKG/VERSION" 2>/dev/null) $(date 2>/dev/null)"
-[ -n "$MODE" ] || fail "mod/a4carmenu/MODE must say install, restore or backup"
+[ -n "$MODE" ] || fail "mod/a4carmenu/MODE must say install, restore, backup or wifi"
 
 # M.I.B. ships micropython; other M.I.B. scripts use it the same way.
 mp=${A4_MP:-}
@@ -140,7 +149,7 @@ INSTALLED=$BK/installed_sha256.txt      # "NAME SHA256" of every file this card 
 # source NAME: sets SRC and WANT for this MODE, non-zero if the card has no good copy
 source_for() {
     if [ "$MODE" = install ]; then
-        SRC=$PKG/$1.mod.kzb; WANT=$MSHA
+        SRC=${LOOK:-$PKG}/$1.mod.kzb; WANT=$MSHA
     else
         SRC=$PKG/$1.orig.kzb; WANT=$OSHA
         [ "$(sha "$SRC")" = "$OSHA" ] || SRC=$BK/$1.kzb
@@ -170,7 +179,7 @@ check_all() {
             *) fail "$n on this unit is not the file this package was made for (sha256 $now)" ;;
         esac
         if [ "$now" = "$OSHA" ]; then say "$n: original"; else say "$n: modified"; fi
-        [ "$MODE" = backup ] && continue
+        case $MODE in backup|wifi) continue ;; esac
         [ "$MODE" = install ] && [ -z "$MSHA" ] && fail "this package has no look for the $LABEL: make one with the customizer"
         source_for $n || fail "$SRC on the card is damaged or missing (copy the package again)"
     done
@@ -205,7 +214,7 @@ backup_car() {
     fi
 }
 
-if [ "$MODE" = backup ]; then
+if [ "$MODE" = backup ] || [ "$MODE" = wifi ]; then
     good=; bad=
     for c in $CARS; do
         car $c
@@ -236,12 +245,39 @@ if [ "$MODE" = backup ]; then
             say "note: $n.canim could not be copied (only needed for the boot animation)"
         fi
     done
-    if [ -n "$bad" ]; then
-        say "FAILED for the $bad (see above). The original files of the $good are in $BK (nothing on the unit was changed)."
-        exit 1
+    if [ "$MODE" = backup ]; then
+        if [ -n "$bad" ]; then
+            say "FAILED for the $bad (see above). The original files of the $good are in $BK (nothing on the unit was changed)."
+            exit 1
+        fi
+        say "DONE: the original files of the $good are in $BK (nothing on the unit was changed)."
+        exit 0
     fi
-    say "DONE: the original files of the $good are in $BK (nothing on the unit was changed)."
-    exit 0
+fi
+
+# MODE wifi: the phone gets the customizer and the originals from the card, and sends back a look (or asks for the
+# originals). Then this script goes on as for install or restore, with all the checks below.
+if [ "$MODE" = wifi ]; then
+    [ -f "$PKG/server.py" ] && [ -f "$PKG/web/files.txt" ] || fail "this is not the Wi-Fi card (mod/a4carmenu/web is missing)"
+    addr() { ${A4_IFCONFIG:-ifconfig} "$1" 2>/dev/null | while read -r a b rest; do [ "$a" = inet ] && { echo "$b"; break; }; done; }
+    IP=$(addr uap0)
+    [ -n "$IP" ] || fail "the MMI's Wi-Fi hotspot is off: switch it on, connect the phone and run this again"
+    L=$CARD/a4carmenu_look
+    mkdir -p "$L" && rm -f "$L"/* && can_write "$L" || fail "the card cannot be written"
+    # port 49152: the one that Audi's firewall lets in from the hotspot
+    "$mp" "$PKG/server.py" "$IP" "${A4_PORT:-49152}" "${A4_SECS:-1800}" "$PKG/web" "$BK" "$L" 2>&1 | while IFS= read -r l; do say "$l"; done
+    MODE=; new=
+    [ -f "$L/order.txt" ] && while read -r k a b; do
+        case $k in CAR) new=$a ;; DO) [ "$b" = end ] && MODE=$a ;; BSHA) BSHA=$b ;; esac
+    done < "$L/order.txt"
+    case $MODE in
+        install) LOOK=$L ;;
+        restore) ;;
+        *) say "Nothing was sent. Nothing on the MMI was changed."; exit 0 ;;
+    esac
+    case " $CARS " in *" ${new:-none} "*) ;; *) fail "unknown car in the order" ;; esac
+    CAR=$new; car "$CAR"
+    say "--- $MODE: $LABEL. Do not switch off."
 fi
 
 check_all
@@ -316,7 +352,7 @@ boot_back() {       # what was there before ours
     boot_write "$f" "$was"
 }
 boot_install() {
-    [ "$(sha "$PKG/boot.canim")" = "$BSHA" ] || { ERR="boot.canim on the card is damaged or missing"; return 1; }
+    [ "$(sha "${LOOK:-$PKG}/boot.canim")" = "$BSHA" ] || { ERR="boot.canim on the card is damaged or missing"; return 1; }
     [ -d "${BOOTPLAY%/*}" ] || { ERR="${BOOTPLAY%/*} not found"; return 1; }
     now=none
     if [ -f "$BOOTPLAY" ]; then
@@ -334,7 +370,7 @@ boot_install() {
         ( echo "BOOT_BEFORE $now" >> "$INSTALLED" ) 2>/dev/null || { ERR="the card cannot be written"; return 1; }
     fi
     ( echo "BOOT $BSHA" >> "$INSTALLED" ) 2>/dev/null || { ERR="the card cannot be written"; return 1; }
-    boot_write "$PKG/boot.canim" "$BSHA" && return 0
+    boot_write "${LOOK:-$PKG}/boot.canim" "$BSHA" && return 0
     e=$ERR
     [ "$now" != none ] && [ "$(sha "$BOOTPLAY")" = "$now" ] || boot_back
     ERR=$e

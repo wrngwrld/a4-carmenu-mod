@@ -1,7 +1,9 @@
 // SD card package: the repo's installer (sd_package/mod) with this build's checksums, as a zip.
 import { strToU8, zipSync } from '../vendor/fflate.js';
+import { sha256js } from './sha256.js';
 
 export async function sha256(bytes) {
+  if (!globalThis.crypto?.subtle) return sha256js(bytes);          // an http page
   const h = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, '0')).join('');
 }

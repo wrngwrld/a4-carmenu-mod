@@ -48,5 +48,10 @@ done
 "$ROOT/tools/release_notes.sh" v0.0-missing o/r "$T/notes" >/dev/null 2>&1; check "notes missing" $? 1
 for f in "$ROOT"/web/js/*.js; do node --check "$f" 2>/dev/null; check "node --check ${f##*/}" $? 0; done
 
+for sh in $SHELLS; do
+    command -v "$sh" >/dev/null || continue
+    python3 "$ROOT/tests/test_wifi.py" "$(command -v "$sh")"; check "$sh Wi-Fi card" $? 0
+done
+
 echo "release: $pass passed, $failn failed"
 [ "$failn" = 0 ]

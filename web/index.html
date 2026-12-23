@@ -28,17 +28,18 @@
       <div class="screen">
         <div class="intro" id="intro">
           <h2><span class="step">1</span> Load Audi's original files</h2>
-          <p>Five <code>.kzb</code> files from your car (a sixth, <code>CARMENU_AU493.kzb</code>, adds the A5 rim design). The installer copies them to <code>a4carmenu_backup/</code>
+          <p class="in-car-only">They come from the SD card in your car. This takes about a minute.</p>
+          <p class="from-pc">Five <code>.kzb</code> files from your car (a sixth, <code>CARMENU_AU493.kzb</code>, adds the A5 rim design). The installer copies them to <code>a4carmenu_backup/</code>
             on your M.I.B. card when <code>MODE</code> says <code>backup</code>, without changing the MMI
             (<a href="https://github.com/wrngwrld/a4-carmenu-mod#2-copy-the-original-files-from-your-car-backup-mode">guide, step 2</a>).</p>
-          <div id="drop" class="drop">
+          <div id="drop" class="drop from-pc">
             <input type="file" id="pick" multiple>
             <label for="pick" class="button metal">Choose files</label>
             <span class="drop-hint">or drop them here</span>
             <button id="fromRepo" class="button quiet" hidden>Load from this repo</button>
           </div>
           <ul id="fileList" class="files" aria-live="polite"></ul>
-          <p class="fine">Only for firmware <span class="fw">MHI2Q_ER_AUG22_P5092_MU1329</span> in an A4 B9 (Avant or sedan).
+          <p class="fine from-pc">Only for firmware <span class="fw">MHI2Q_ER_AUG22_P5092_MU1329</span> in an A4 B9 (Avant or sedan).
             Each file is recognised by its checksum; names do not matter.</p>
         </div>
         <canvas id="gl" aria-label="3D preview of the car"></canvas>
@@ -109,8 +110,15 @@
     <button id="reset" class="button quiet small">Reset to the defaults</button>
 
     <div class="package">
-      <h2><span class="step">3</span> Make the SD card package</h2>
+      <h2><span class="step">3</span> <span class="from-pc">Make the SD card package</span><span class="in-car-only">Install it</span></h2>
+      <p class="hint in-car-only" id="carState" aria-live="polite"></p>
       <button id="build" class="button metal wide">Build package</button>
+      <div id="sent" class="sent" hidden>
+        <h3 id="sentTitle"></h3>
+        <p>The MMI checks every file and installs it; you can follow it on its screen. Then it restarts by itself.
+          Leave the ignition on until then. If it says <code>FAILED</code>, don't restart: read the message.</p>
+      </div>
+      <button id="restore" class="button quiet small in-car-only">Put Audi's originals back</button>
       <details id="logBox" class="log" hidden><summary>Build log</summary><pre id="log"></pre></details>
       <div id="done" hidden>
         <a id="download" class="button metal wide">Download zip</a>
@@ -126,7 +134,8 @@
           file it was writing was put back. <code>MODE</code> <code>restore</code> brings Audi's car back.</p>
       </div>
     </div>
-    <button id="forget" class="button quiet small" hidden>Use other files</button>
+    <p class="hint in-car-only" id="online"></p>
+    <button id="forget" class="button quiet small from-pc" hidden>Use other files</button>
   </aside>
 </main>
 
@@ -138,8 +147,8 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'kzb', 'menuwheels', 'models', 'pack', 'pages', 'png', 'raster', 'render', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
-  await Promise.all([...files, 'vendor/fflate.js', 'data/wheels.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
+  const files = ['app', 'boot', 'build', 'car', 'kzb', 'menuwheels', 'models', 'pack', 'pages', 'png', 'raster', 'render', 'sha256', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/wheels.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>
 </body>
