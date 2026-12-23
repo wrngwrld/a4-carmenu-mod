@@ -8,6 +8,7 @@ export class Progress {
     this.label = label;
     this.done = 0; this.size = 0; this.worked = 0; this.shown = 0; this.exact = null;
     this.box = box;
+    box.classList.remove('wait');
     box.innerHTML = '<p class="what"><span></span><span></span></p><div class="track"><div class="fill"></div></div>';
     [this.text, this.percent] = box.querySelectorAll('span');
     this.fill = box.querySelector('.fill');

@@ -12,8 +12,9 @@ web/js/app.js a4carmenu/web/js/app.js
 web/js/boot.js a4carmenu/web/js/boot.js
 web/js/build.js a4carmenu/web/js/build.js
 web/js/car.js a4carmenu/web/js/car.js
+web/js/draw.js a4carmenu/web/js/draw.js
 web/js/kzb.js a4carmenu/web/js/kzb.js
-web/js/menuwheels.js a4carmenu/web/js/menuwheels.js
+web/js/menucar.js a4carmenu/web/js/menucar.js
 web/js/models.js a4carmenu/web/js/models.js
 web/js/pack.js a4carmenu/web/js/pack.js
 web/js/pages.js a4carmenu/web/js/pages.js

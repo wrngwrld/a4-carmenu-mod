@@ -75,53 +75,43 @@ export function decodePng(png) {
   return { width, height, channels: ch, colorType, data: out };
 }
 
-function filterRows(img, mode) {
-  const { width, height, channels: ch, data } = img;
-  const stride = width * ch;
-  const out = new Uint8Array((stride + 1) * height);
-  const line = new Uint8Array(stride);
+/** one row with a PNG filter: d data, i its row, u the row above (or -1), n bytes, c channels, step: only every so many
+ *  pixels. Returns how large the result is; writes it to out at o, if given. */
+function filterRow(f, d, i, u, n, c, step, out, o) {
+  let sum = 0;
+  const put = (x, r) => { r &= 0xff; if (out) out[o + x] = r; sum += r < 128 ? r : 256 - r; };
+  if (f === 0) {
+    if (out) { out.set(d.subarray(i, i + n), o); return 0; }
+    for (let x = 0; x < n; x += step) { const r = d[i + x]; sum += r < 128 ? r : 256 - r; }
+  } else if (f === 1) {
+    for (let x = 0; x < n; x += step) put(x, x >= c ? d[i + x] - d[i + x - c] : d[i + x]);
+  } else if (f === 2) {
+    for (let x = 0; x < n; x += step) put(x, u < 0 ? d[i + x] : d[i + x] - d[u + x]);
+  } else if (f === 3) {
+    for (let x = 0; x < n; x += step) put(x, d[i + x] - (((x >= c ? d[i + x - c] : 0) + (u < 0 ? 0 : d[u + x])) >> 1));
+  } else {
+    for (let x = 0; x < n; x += step) {
+      const a = x >= c ? d[i + x - c] : 0, b = u < 0 ? 0 : d[u + x], e = x >= c && u >= 0 ? d[u + x - c] : 0;
+      const pa = b > e ? b - e : e - b, pb = a > e ? a - e : e - a, pc = Math.abs(a + b - 2 * e);
+      put(x, d[i + x] - (pa <= pb && pa <= pc ? a : pb <= pc ? b : e));
+    }
+  }
+  return sum;
+}
+
+/** the picture's rows with a filter each: `mode`, or 'adaptive': for every row the one with the smallest result (on large
+ *  pictures judged by a part of the pixels) */
+function filterRows({ width, height, channels: ch, data }, mode) {
+  const stride = width * ch, out = new Uint8Array((stride + 1) * height), step = stride > 2000 ? 7 : 1;
   for (let y = 0; y < height; y++) {
-    const row = y * stride;
-    let best = -1, bestSum = Infinity;
-    for (const f of mode === 'adaptive' ? [0, 1, 2, 3, 4] : [mode]) {
-      let sum = 0;
-      for (let x = 0; x < stride; x++) {
-        const v = data[row + x];
-        const a = x >= ch ? data[row + x - ch] : 0;
-        const b = y > 0 ? data[row - stride + x] : 0;
-        const c = x >= ch && y > 0 ? data[row - stride + x - ch] : 0;
-        let p = 0;
-        if (f === 1) p = a;
-        else if (f === 2) p = b;
-        else if (f === 3) p = (a + b) >> 1;
-        else if (f === 4) {
-          const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
-          p = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-        }
-        const r = (v - p) & 0xff;
-        line[x] = r;
-        sum += r < 128 ? r : 256 - r;
-        if (sum >= bestSum) break;
-      }
-      if (sum < bestSum) { bestSum = sum; best = f; }
+    const i = y * stride, u = y ? i - stride : -1, o = y * (stride + 1);
+    let best = mode;
+    if (mode === 'adaptive') {
+      let least = Infinity;
+      for (let f = 0; f < 5; f++) { const sum = filterRow(f, data, i, u, stride, ch, step); if (sum < least) { least = sum; best = f; } }
     }
-    // write the chosen filter (recomputed: `line` holds the last tried one)
-    out[y * (stride + 1)] = best;
-    for (let x = 0; x < stride; x++) {
-      const v = data[row + x];
-      const a = x >= ch ? data[row + x - ch] : 0;
-      const b = y > 0 ? data[row - stride + x] : 0;
-      const c = x >= ch && y > 0 ? data[row - stride + x - ch] : 0;
-      let p = 0;
-      if (best === 1) p = a;
-      else if (best === 2) p = b;
-      else if (best === 3) p = (a + b) >> 1;
-      else if (best === 4) {
-        const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
-        p = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-      }
-      out[y * (stride + 1) + 1 + x] = (v - p) & 0xff;
-    }
+    out[o] = best;
+    filterRow(best, data, i, u, stride, ch, 1, out, o + 1);
   }
   return out;
 }
@@ -150,14 +140,19 @@ export function colourHeader(png) {
   return concat([Uint8Array.from(SIG), chunk('IHDR', body)]);
 }
 
+/** the browser's own packer: packs a few percent larger, but fast everywhere. Safari runs JavaScript on http pages (the
+ *  MMI's, see wifi_card/) without its compiler, there the packer in JavaScript takes minutes. */
+export const NATIVE = typeof CompressionStream !== 'undefined';
+export const zlibNative = async (bytes) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+
 const MODES = ['adaptive', 1, 4, 0, 2];      // the likeliest to fit first
 /** PNG of `img` with the IHDR of `header` (an existing PNG): the smallest this encoder can make, or with `room` the
- *  first one of at most `room` bytes (much faster), null if there is none */
-export function encodePng(img, header, room = 0) {
+ *  first one of at most `room` bytes (much faster), null if there is none. quick: with the browser's packer */
+export async function encodePng(img, header, room = 0, quick = false) {
   const ihdr = header.subarray(8, 33), frame = 8 + 25 + 12 + 12;           // signature, IHDR, IDAT's frame, IEND
   let best = null;
   for (const mode of MODES) {
-    const z = zlibSync(filterRows(img, mode), { level: 9, mem: 12 });
+    const raw = filterRows(img, mode), z = quick ? await zlibNative(raw) : zlibSync(raw, { level: 9, mem: 12 });
     if (!best || z.length < best.length) best = z;
     if (img.data.length < 4096 || (room && best.length + frame <= room - 12)) break;
     // the other modes save at most 1 % on the big textures (measured: 0.6) and 10 % on the smaller pictures
@@ -168,8 +163,8 @@ export function encodePng(img, header, room = 0) {
 }
 
 /** PNG of exactly `length` bytes, or null if it does not fit */
-export function encodePngExact(img, header, length) {
-  const png = encodePng(img, header, length);
+export async function encodePngExact(img, header, length, quick = false) {
+  const png = await encodePng(img, header, length, quick);
   if (!png) return null;
   const room = length - png.length;
   if (room < 0 || (room > 0 && room < 12)) return null;

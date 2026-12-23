@@ -2,7 +2,8 @@
 // RGBA pictures; the car's picture is recoloured and lowered, everything else stays. The format was worked out by
 // HightowerxXXx (https://github.com/HightowerxXXx/MHI2Q_Startanimation, MIT).
 import { unzlibSync, zlibSync } from '../vendor/fflate.js';
-import { clamp01, polyMask } from './raster.js';
+import { NATIVE, zlibNative } from './png.js';
+import { clamp01, gaussianBlur, polyMask } from './raster.js';
 
 /** the two letterings; model.boot has the names of the car's two animations. Both are needed: each shows the floor that
  *  the car hides in the other. */
@@ -14,8 +15,10 @@ export const BOOT = {
 const W = 1024, H = 480, SHADE = 0, CAR = 1, GLOW = 5;      // picture numbers: the dark car at the start, car with floor, light around the lamps
 const ARGS = { 17: 5, 204: 1, 201: 1, 162: 1, 161: 1, 228: 1, 202: 1, 205: 1 };      // numbers after a command
 
-export function readAnimation(bytes) {
-  const raw = unzlibSync(bytes), dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+export const readAnimation = (bytes) => parseAnimation(unzlibSync(bytes));
+/** raw: the unpacked animation */
+export function parseAnimation(raw) {
+  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   if (String.fromCharCode(...raw.subarray(0, 5)) !== 'ANIM1') throw new Error('not a boot animation');
   const cmds = [], images = [];
   for (let i = 24, op = 0; op !== 228;) {
@@ -63,11 +66,17 @@ function emptyFloor(quattro) {
 
 const rowsDown = (opts) => Math.round(Math.max(0, Math.min(11, opts.lowerCm)));
 
-/** Audi's silver (0..1, grey) -> the paint. Black keeps only the light on the panels. */
+/** Audi's silver (0..1, grey) -> the paint. Black keeps only the light on the panels; white is lifted, or it would look
+ *  like the silver that it is made from. */
 function paintOf(hex) {
-  const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255 / 0.68);
-  const light = Math.min(1, 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]);
-  return (v, ch) => v * (0.07 + 0.93 * Math.min(1.35, c[ch])) + 0.5 * (1 - light) * Math.pow(Math.max(0, v - 0.17), 1.2);
+  const n = parseInt(hex.slice(1), 16), rgb = [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255), c = rgb.map((v) => v / 0.68);
+  const light = Math.min(1, 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]), least = Math.min(...rgb);
+  const white = clamp01((least - 0.75) / 0.15);
+  /** v: Audi's picture, even: the same without its grain, which would show when lifted */
+  return (v, ch, even) => {
+    const p = v * (0.07 + 0.93 * Math.min(1.35, c[ch])) + 0.5 * (1 - light) * Math.pow(Math.max(0, v - 0.17), 1.2);
+    return p + white * (rgb[ch] * Math.min(1.08, 1.28 * Math.pow(even, 0.58)) * clamp01(even / 0.1) - p);
+  };
 }
 
 /** the animation in this look. files: {name: bytes} with both of Audi's; returns what readAnimation returns */
@@ -77,6 +86,8 @@ export function bootLook(files, model, which, opts) {
   const floor = emptyFloor(readAnimation(files[model.boot.quattro]));
   const m = areas(), down = rowsDown(opts), paint = paintOf(opts.paint), px = anim.images[CAR].data;
   const src = Uint8Array.from(px), tint = clamp01(1 - (opts.windowTint - 0.6) * 1.8), shade = 0.55 * down / 11;
+  const grain = Float32Array.from({ length: CW * CH }, (_, i) => src[4 * ((Y0 + Math.floor(i / CW)) * W + X0 + dx + (i % CW))] / 255), soft = gaussianBlur(grain, CW, CH, 2.5);
+  const even = grain.map((v, i) => { const d = v - soft[i]; return soft[i] + Math.sign(d) * Math.max(0, Math.abs(d) - 0.02); });
   for (let y = 0; y < CH; y++) {
     for (let x = 0; x < CW; x++) {
       const i = y * CW + x, X = X0 + dx + x, Y = Y0 + y, o = 4 * (Y * W + X);
@@ -88,7 +99,7 @@ export function bootLook(files, model, which, opts) {
         let p = 0;
         if (c > 0) {
           const mix = (a, b, k) => a * (1 - k) + b * k;
-          p = mix(paint(v, ch), opts.blackOptic ? v * 0.55 : v, m.roof[above]);
+          p = mix(paint(v, ch, even[above]), opts.blackOptic ? v * 0.55 : v, m.roof[above]);
           p = mix(p, v * tint, m.glass[above]);
           p = mix(p, opts.blackOptic ? v * 0.25 : v, m.fog[above]);
           p = mix(p, v, m.lamps[above]);
@@ -118,7 +129,7 @@ function lowerLights(anim, down) {
   if (moved !== 2) throw new Error('boot animation: lamps not found');
 }
 
-export const packAnimation = (anim) => zlibSync(anim.raw, { level: 9 });
+export const packAnimation = async (anim) => (NATIVE ? zlibNative(anim.raw) : zlibSync(anim.raw, { level: 9 }));
 
 /** for the preview: pictures in drawing order with their centre, and how visible each is at a time (ms) */
 export function bootFrames(anim) {

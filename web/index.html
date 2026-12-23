@@ -8,13 +8,15 @@
 <title>A4 MMI customizer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='7' width='28' height='18' rx='4' fill='%23202328' stroke='%23c9ccd1' stroke-width='2'/%3E%3Crect x='7' y='17' width='18' height='3' rx='1.5' fill='%23d0202e'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<script>if (new URLSearchParams(location.search).has('car')) document.documentElement.classList.add('in-car');</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div>
     <h1>A4 MMI customizer</h1>
-    <p class="lede">Paint, trim, rims and ride height of the car on your MMI screens. Everything happens in this
+    <p class="lede in-car-only">Connected to your MMI. Design your car here, then install it from this phone.</p>
+    <p class="lede from-pc">Paint, trim, rims and ride height of the car on your MMI screens. Everything happens in this
       browser: your files are not uploaded.</p>
   </div>
   <div class="car-pick"><div class="seg" id="model" aria-label="Your car"></div>
@@ -32,8 +34,9 @@
     <div class="bezel">
       <div class="screen">
         <div class="intro" id="intro">
-          <h2><span class="step">1</span> Load Audi's original files</h2>
-          <p class="in-car-only">They come from the SD card in your car. This takes about a minute.</p>
+          <h2 class="from-pc"><span class="step">1</span> Load Audi's original files</h2>
+          <h2 class="in-car-only"><span class="step">1</span> Your car is on its way</h2>
+          <p class="in-car-only">The MMI sends your car's files to this phone. There is nothing to do: it takes about a minute, and the car appears here.</p>
           <p class="from-pc">Five <code>.kzb</code> files from your car (a sixth, <code>CARMENU_AU493.kzb</code>, adds the A5 rim design). The installer copies them to <code>a4carmenu_backup/</code>
             on your M.I.B. card when <code>MODE</code> says <code>backup</code>, without changing the MMI
             (<a href="https://github.com/wrngwrld/mmi-car-customizer#2-copy-the-original-files-from-your-car-backup-mode">guide, step 2</a>).</p>
@@ -43,8 +46,8 @@
             <span class="drop-hint">or drop them here</span>
             <button id="fromRepo" class="button quiet" hidden>Load from this repo</button>
           </div>
-          <div id="loadBar" class="bar" hidden></div>
-          <ul id="fileList" class="files" aria-live="polite"></ul>
+          <div id="loadBar" class="bar wait in-car-only"><div class="track"><div class="fill"></div></div></div>
+          <ul id="fileList" class="files from-pc" aria-live="polite"></ul>
           <p class="fine from-pc">Only for firmware <span class="fw">MHI2Q_ER_AUG22_P5092_MU1329</span> in an A4 B9 (Avant or sedan).
             Each file is recognised by its checksum; names do not matter.</p>
         </div>
@@ -61,6 +64,7 @@
         <button id="compare" class="hold" title="Press and hold to see Audi's original">Hold for stock</button>
       </div>
     </div>
+    <p class="busy" id="busy" role="status" hidden>Painting your car …</p>
     <p class="caption" id="caption">The MMI's own 3D model, materials and lights. Drag to turn the car.</p>
 
     <h2 class="pics-title">Pictures on the other screens</h2>
@@ -155,7 +159,7 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'car', 'kzb', 'menuwheels', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'sha256', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  const files = ['app', 'boot', 'build', 'car', 'draw', 'kzb', 'menucar', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'sha256', 'store', 'wheels', 'worker'].map((f) => `js/${f}.js`);
   if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/wheels.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>

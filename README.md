@@ -37,7 +37,7 @@ of the car on four other screens. If you choose it, it also replaces the boot an
 | Screen | File on the MMI | What changes |
 |---|---|---|
 | Car menu, Audi drive select | `CARMENU_AU492.kzb` | 3D model: paint, trim, rims, ride height, glass |
-| Main menu | `MAINWIZARD_AU492.kzb` | picture: paint, rings, rims, ride height |
+| Main menu | `MAINWIZARD_AU492.kzb` | picture, drawn from the 3D model: everything as in the car menu |
 | Navigation compass | `MEKKA_COMPASS_AU492.kzb` | picture: paint |
 | Parking aid | `OPS_AU492.kzb` | 3 pictures from above: paint (the tiny cars in the parking icons stay silver) |
 | Trailer assist | `ARA_AU492.kzb` | picture: paint |
@@ -322,7 +322,7 @@ has to know about the change.
   harder edges above it; the
   flat grey haze on all glass removed.
 - **Ride height**: translation y of the Exterior, Glas and Interior nodes (left- and right-hand drive).
-- **Pictures**: recoloured; the main menu body also moved down. Every PNG is replaced by one with the same
+- **Pictures**: recoloured; the main menu's is drawn from the 3D model. Every PNG is replaced by one with the same
   header and exactly the same byte length, padded with a private PNG chunk (`paDd`) that readers skip.
 
 Format notes: material property ids (car_cubeMapShader): 0x728 Ambient, 0x72f Diffuse, 0x20 CubemapColor, 0x733 SpecularColor,
@@ -346,10 +346,11 @@ texture (no Audi data) into `web/data/wheels.json`: 1130 and 870 triangles per w
 texture is a plain front view of the wheel, so any design can be painted there. `ownWheels` puts mesh and texture in
 place, moves the tyre's inner rings outwards and keeps the hub cap's texels from the car's own file.
 
-**Wheels in the main menu picture (`web/js/menuwheels.js`).** The picture is a render of the same 3D model. Its camera
-was found by fitting the model's outline and rims to it, so the chosen wheels are drawn into it at their exact place;
-Audi's tyres and shadows around them stay. With the A5 design nothing is drawn: the picture has those rims already.
-The ready-made look keeps them too.
+**The main menu picture (`web/js/menucar.js`, `web/js/draw.js`).** Audi's picture is a render of the same 3D model. Its
+camera was found by fitting the model's outline and rims to it, so the car with its chosen look is drawn in the same
+place, with the MMI's own shading (light per vertex, reflection per pixel) but without a graphics card. Light and
+reflections are those of the car menu, placed for this view. The headlights are Audi's own, fitted into the model's.
+The ready-made look still recolours Audi's picture.
 
 **Boot animation (`web/js/boot.js`).** A `.canim` file is a zlib-packed list of drawing commands with six RGBA pictures; the
 format was worked out by HightowerxXXx (https://github.com/HightowerxXXx/MHI2Q_Startanimation, MIT). The car's

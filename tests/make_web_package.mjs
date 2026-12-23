@@ -13,11 +13,11 @@ const opts = { ...DEFAULTS, ...JSON.parse(json) };
 const wheels = JSON.parse(readFileSync(root + 'web/data/wheels.json', 'utf8'));
 const originals = {};
 for (const n of model.files) originals[n] = new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`));
-const built = buildAll(originals, model, wheels, opts);
+const built = await buildAll(originals, model, wheels, opts);
 let boot = null;
 if (BOOT[opts.boot]) {
   for (const n of model.bootFiles) originals[n] = new Uint8Array(readFileSync(`${root}files/${n}.canim`));
-  boot = packAnimation(bootLook(originals, model, opts.boot, opts));
+  boot = await packAnimation(bootLook(originals, model, opts.boot, opts));
 }
 const shas = {};
 for (const n of model.files) shas[n] = await sha256(built[n]);

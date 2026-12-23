@@ -3,9 +3,9 @@
 // `model` is the car, from models.js.
 // Everything is an in-place edit: file sizes and directories stay the same.
 import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
-import { colourHeader, encodePngExact } from './png.js';
+import { colourHeader, encodePngExact, NATIVE } from './png.js';
 import { inScene } from './render.js';
-import { menuWheels } from './menuwheels.js';
+import { menuCar } from './menucar.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
 import { carPages } from './pages.js';
 import { DONOR, OWN, ownWheels, swapWheels } from './wheels.js';
@@ -128,7 +128,7 @@ function atlasMasks(car) {
 }
 
 /** the atlas for these options: 2048x2048, one byte per texel, or three for a coloured paint.
- *  step (colour only): coarser levels to make it pack smaller, 24 = by 4 on the body, by 2 elsewhere */
+ *  step (colour only): coarser levels to make it pack smaller, 34 = by 4 on the body, by 3 elsewhere */
 export function atlas(car, img, opts, step = 1) {
   const region = atlasMasks(car);
   const { paint, rgb, white } = paintModel(opts);
@@ -222,18 +222,28 @@ export function pageFor(page, opts) {
   return { ...page, pos: inScene(page, [0, low, 0]).map((v, i) => Math.fround(page.pos[i] + v)) };
 }
 
-/** quantise the changed pixels more coarsely until the PNG fits */
-function fit(img, was, header, length, what, whole = false) {
+/** the first of `steps` (how coarse the picture is) whose PNG fits: {png, step}, or null. make(step): the picture.
+ *  The browser's fast packer first, for the first `fine` steps, which look the same; then the one that packs smallest. */
+async function firstFit(steps, fine, make, header, length) {
+  for (const quick of NATIVE ? [true, false] : [false]) {
+    for (const step of quick ? steps.slice(0, fine) : steps) {
+      const png = await encodePngExact(make(step), header, length, quick);
+      if (png) return { png, step };
+    }
+  }
+  return null;
+}
+
+/** quantise the changed pixels more coarsely until the PNG fits; whole: all pixels; fine: the others too, up to this step */
+async function fit(img, was, header, length, what, whole = false, fine = 1) {
   if (img.channels === 4) {               // fully transparent pixels: colour does not matter, zero packs best
     const d = Uint8Array.from(img.data);
     for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 0) d[i] = d[i + 1] = d[i + 2] = 0;
     img = { ...img, data: d };
   }
-  for (const step of [1, 2, 3, 4, 6, 8, 11, 16]) {
-    const data = step === 1 ? img.data : img.data.map((v, i) => ((whole ? img.channels < 4 || i % 4 < 3 : v !== was[i]) ? Math.floor(v / step) * step : v));
-    const png = encodePngExact({ ...img, data }, header, length);
-    if (png) return { png, step };
-  }
+  const coarse = (step) => ({ ...img, data: step === 1 ? img.data : img.data.map((v, i) => ((whole ? img.channels < 4 || i % 4 < 3 : v !== was[i]) ? Math.floor(v / step) * step : fine > 1 ? Math.floor(v / Math.min(step, fine)) * Math.min(step, fine) : v)) });
+  const found = await firstFit([1, 2, 3, 4, 6, 8, 11, 16], 5, coarse, header, length);
+  if (found) return found;
   throw new Error(`${what}: does not fit into ${length} bytes`);
 }
 
@@ -245,31 +255,28 @@ export function doorPng(im, name, outlines, opts) {
 /** the car menu file to start from and its body texture's pixels: Audi's, or with other wheels in it.
  *  donor: the bytes of CARMENU_AU493, needed for wheels 'a5'; own: data/wheels.json, for the keys of OWN. */
 export function baseCar(orig, model, opts, donor, own) {
-  if (OWN[opts.wheels]) return ownWheels(orig, model, own, opts.wheels);
-  if (opts.wheels !== 'a5') return { bytes: orig, atlas: null };
-  if (!donor) throw new Error(`the A5 wheels need ${DONOR.name}.kzb (from the backup)`);
-  return swapWheels(orig, model, donor);
+  if (opts.wheels === 'a5' && !donor) throw new Error(`the A5 wheels need ${DONOR.name}.kzb (from the backup)`);
+  const base = OWN[opts.wheels] ? ownWheels(orig, model, own, opts.wheels) : opts.wheels === 'a5' ? swapWheels(orig, model, donor) : { bytes: orig, atlas: null };
+  return { ...base, car: new CarFile(base.bytes, model) };
 }
 
 /** what building consists of, for the progress bar: [[what, time it takes (measured, roughly in seconds on a computer)]] */
 export function buildSteps(model, opts) {
-  const slow = Math.max(...hexToRgb(opts.paint)) > 0.1, own = OWN[opts.wheels] || opts.wheels === 'a4';
+  const colour = paintModel(opts).rgb, time = { ARA: 0.4, OPS: 0.1, MEKKA_COMPASS: 0.05, MAINWIZARD: 0.5 };
   return [
-    ...(own ? [['wheels', 0.1]] : []),
-    ...model.files.map((n) => n.slice(0, -model.id.length - 1)).flatMap((f) => (f === 'CARMENU'
-      ? [['body', slow ? 4.2 : 1.6], ['pages', 1.6]] : [[f, f === 'ARA' ? (slow ? 3.3 : 0.8) : f === 'OPS' ? 0.2 : 0.1]])),
-    ...(opts.boot === 'off' ? [] : [['boot', 0.7]]),
+    ...(OWN[opts.wheels] || opts.wheels === 'a4' ? [['wheels', 0.1]] : []),
+    ...model.files.map((n) => n.slice(0, -model.id.length - 1)).flatMap((f) => (f === 'CARMENU' ? [['body', colour ? 2.2 : 1], ['pages', 0.6]] : [[f, time[f]]])),
+    ...(opts.boot === 'off' ? [] : [['boot', 0.4]]),
   ];
 }
 
-/** the car menu file, modified (a new Uint8Array); step: told when the next of buildSteps begins */
-export function buildCarmenu(orig, model, opts, log = () => {}, donor = null, own = null, step = () => {}) {
+/** the car menu file, modified (a new Uint8Array). base: from baseCar; step: told when the next of buildSteps begins */
+export async function buildCarmenu(orig, model, opts, base, log = () => {}, step = () => {}) {
   step('body');
-  const base = baseCar(orig, model, opts, donor, own);
   if (base.atlas) log(`${OWN[opts.wheels] || 'A5'} wheels in the 3D model`);
   const out = Uint8Array.from(base.bytes);
   const car = new CarFile(out, model);
-  const src = new CarFile(base.bytes, model);
+  const src = base.car;
   for (const [id, pid, vals] of materialEdits(opts)) {
     const [off, n] = car.record('/Materials/' + MAT_NAMES[id], pid);
     if (vals.length > n) throw new Error('record too short');
@@ -294,9 +301,9 @@ export function buildCarmenu(orig, model, opts, log = () => {}, donor = null, ow
       });
     }
   }
-  const put = (name, data) => {
+  const put = async (name, data) => {
     const im = src.image(name);
-    const { png, step } = fit({ ...im.img, data }, im.img.data, im.png, im.length, name);
+    const { png, step } = await fit({ ...im.img, data }, im.img.data, im.png, im.length, name);
     out.set(png, im.off);
     log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
   };
@@ -304,22 +311,19 @@ export function buildCarmenu(orig, model, opts, log = () => {}, donor = null, ow
   if (paintModel(opts).rgb) {
     // a colour PNG in the same place: the MMI takes the format from the picture, its texture record is the same
     // for Audi's grey and colour textures
-    let png = null, step;
-    for (step of [22, 24, 28, 38, 48, 68]) {
-      png = encodePngExact({ width: 2048, height: 2048, channels: 3, data: atlas(src, base.atlas || at.img, opts, step) }, colourHeader(at.png), at.length);
-      if (png) break;
-    }
-    if (!png) throw new Error('body texture: does not fit in colour');
+    const found = await firstFit([22, 24, 34, 36, 38, 48, 68], 4, (step) => ({ width: 2048, height: 2048, channels: 3, data: atlas(src, base.atlas || at.img, opts, step) }), colourHeader(at.png), at.length);
+    if (!found) throw new Error('body texture: does not fit in colour');
+    const { png, step } = found;
     out.set(png, at.off);
     log(`body texture: ${at.length} bytes, in colour${step > 1 ? ', step ' + step : ''}`);
-  } else put('ATLAS', atlas(src, base.atlas || at.img, opts));
+  } else await put('ATLAS', atlas(src, base.atlas || at.img, opts));
   for (const name of CUBE_FACES) {
     const im = src.image(name), data = cubeFace(im.img, name, opts);
-    if (data.some((v, i) => v !== im.img.data[i])) put(name, data);
+    if (data.some((v, i) => v !== im.img.data[i])) await put(name, data);
   }
   step('pages');
   for (const [name, outlines] of Object.entries(model.doors)) {
-    const im = src.image(name), { png, step } = doorPng(im, name, outlines, opts);
+    const im = src.image(name), { png, step } = await doorPng(im, name, outlines, opts);
     out.set(png, im.off);
     log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
   }
@@ -329,23 +333,9 @@ export function buildCarmenu(orig, model, opts, log = () => {}, donor = null, ow
 
 // ------------------------------------------------------------------ pictures
 
-// main menu picture of the A4 Avant, coordinates at 4x (from tools/build_images_mod.py); model.menu places them in
-// another car's picture
-const REAR_WHEEL = [[46, 360], [60, 325], [90, 304], [120, 310], [150, 345], [170, 390], [185, 430], [205, 455],
-  [228, 468], [230, 520], [180, 545], [110, 550], [40, 530], [20, 440]];
-const FRONT_WHEEL = [[605, 490], [640, 445], [690, 432], [730, 455], [760, 510], [780, 580], [795, 620], [806, 645],
-  [790, 692], [700, 692], [620, 692], [585, 620], [594, 540]];
-// the wheel arches' openings up to the fender's edge: what is dark in there lies behind the wheel
-const ARCHES = [[[47, 349], [52, 320], [62, 298], [77, 286], [95, 283], [117, 291], [135, 309], [150, 334], [161, 364], [172, 392],
-  [181, 426], [190, 454], [120, 470], [60, 420]],
-[[589, 528], [591, 492], [600, 448], [618, 426], [644, 415], [668, 417], [694, 430], [716, 455], [738, 488], [756, 524], [767, 560],
-  [774, 596], [782, 616], [700, 640], [610, 600]]];
-const HEADLIGHTS = [[[805, 410], [1015, 424], [985, 472], [835, 470]], [[1245, 385], [1324, 350], [1324, 420], [1270, 425]]];
-const RINGS = [[1112, 419], [1250, 411], [1250, 452], [1114, 468]];
-const place = (polys, { scale, dx, dy }) => polys.map((q) => q.map(([x, y]) => [scale * x + 4 * dx, scale * y + 4 * dy]));
 const ARA_CAR = [[285, -5], [735, -5], [722, 60], [706, 100], [660, 122], [530, 130], [490, 130], [365, 120], [318, 95], [300, 50]];
 const RECIPE = {   // gain, gamma, lo, hi, shine, edge
-  main: [0.20, 4.0, 0.62, 0.92, 0.27, 0.4], rear: [0.18, 3.0, 0.55, 0.85, 0.30, 0.9],
+  rear: [0.18, 3.0, 0.55, 0.85, 0.30, 0.9],
   top: [0.10, 3.0, 0.72, 1.00, 0.20, 0.9], ara: [0.25, 3.0, 0.35, 0.75, 0.30, 0.7],
 };
 
@@ -372,7 +362,6 @@ function paintPixels(rgb, w, h, kind, opts, notPaint) {
   const q = v.map((x) => Math.floor(x * 255) / 255);
   const soft = gaussianBlur(q, w, h, 5);
   const mask = paintMask(w, h, v, notPaint);
-  const lamp = kind === 'main' ? 0.75 : 1.35;
   const tint = [0.97, 0.985, 1.03];
   for (let i = 0; i < n; i++) {
     const r = rgb[3 * i], g = rgb[3 * i + 1], b = rgb[3 * i + 2], x = v[i];
@@ -390,23 +379,25 @@ function paintPixels(rgb, w, h, kind, opts, notPaint) {
     const red = clamp01((sat - 0.25) / 0.25) * (r >= x - 1e-6 ? 1 : 0);
     for (let c = 0; c < 3; c++) {
       const paint = base * tint[c] + 0.06 * Math.min(x, 0.25) * (1 - own) + C[c] * col;
-      out[3 * i + c] = paint * (1 - red) + lamp * rgb[3 * i + c] * red;
+      out[3 * i + c] = paint * (1 - red) + 1.35 * rgb[3 * i + c] * red;
     }
   }
   return out;
 }
 
-/** the chosen wheels for the main menu picture (see menuwheels.js); null for the A5's: Audi's picture shows those,
- *  although the A4 has others in the 3D model. base: from baseCar */
-export function wheelsForMenu(base, model, opts) {
-  if (opts.wheels === 'a5') return null;
-  const car = new CarFile(base.bytes, model), atlas = base.atlas || car.image('ATLAS').img;
-  return menuWheels(car.mesh('Tires'), atlas.data, MAT.RIM, model.menu, !OWN[opts.wheels]);
+const grey = ({ width, height, channels, data }) => Uint8Array.from({ length: width * height }, (_, i) => data[i * channels]);
+/** the reflection images for these options (null: Audi's): {cube: [side, up, down], cubeWindow: [side, up]}, grey */
+export function reflections(car, opts) {
+  const face = (name) => {
+    const { img } = car.image(name);
+    return grey(opts && CUBE_FACES.includes(name) ? { ...img, data: cubeFace(img, name, opts) } : img);
+  };
+  return { cube: ['Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap/minus_y.png'].map(face),
+    cubeWindow: ['Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png'].map(face) };
 }
 
-/** recoloured pixels (Uint8Array, same channels as the picture: RGB or RGBA) of one of pictures();
- *  own: wheelsForMenu, for the main menu picture */
-export function recolour({ img, kind, notPaint, menu }, opts, own = null) {
+/** recoloured pixels (Uint8Array, same channels as the picture: RGB or RGBA) of one of pictures(), except the main menu's (menuCar) */
+export function recolour({ img, kind, notPaint }, opts) {
   const { width: w, height: h, data, channels: ch } = img;
   if (ch !== 3 && ch !== 4) throw new Error('pictures are RGB or RGBA');
   const n = w * h;
@@ -423,42 +414,11 @@ export function recolour({ img, kind, notPaint, menu }, opts, own = null) {
       for (let c = 0; c < 3; c++) res[4 * i + c] = rgb[3 * i + c] * (1 - car[i]) + p[3 * i + c] * car[i];
       res[4 * i + 3] = alpha[i];
     }
-  } else if (kind !== 'main') {
+  } else {
     const p = paintPixels(rgb, w, h, kind, opts, notPaint);
     for (let i = 0; i < n; i++) {
       for (let c = 0; c < 3; c++) res[4 * i + c] = p[3 * i + c];
       res[4 * i + 3] = alpha[i];
-    }
-  } else {
-    const rings = polyMask(w, h, place([RINGS], menu));
-    const heads = polyMask(w, h, place(HEADLIGHTS, menu));
-    const wheels = polyMask(w, h, place([REAR_WHEEL, FRONT_WHEEL], menu)), arches = polyMask(w, h, place(ARCHES, menu));
-    const src = Float32Array.from(rgb), rims = Float32Array.from(rgb);
-    if (own) for (let i = 0; i < 3 * n; i++) { const m = own.mask[Math.floor(i / 3)]; rims[i] = rims[i] * (1 - m) + own.value[Math.floor(i / 3)] * m; }
-    if (opts.blackOptic) {                                   // black rings: darker, highlights stay
-      for (let i = 0; i < n; i++) {
-        for (let c = 0; c < 3; c++) src[3 * i + c] = rgb[3 * i + c] * (1 - rings[i]) + Math.pow(rgb[3 * i + c], 1.6) * 0.6 * rings[i];
-      }
-    }
-    const p = paintPixels(src, w, h, kind, opts, notPaint);
-    const L = Math.round(Math.max(0, Math.min(11, opts.lowerCm)));
-    const body = new Float32Array(n * 3), ba = new Float32Array(n), well = new Float32Array(n);     // well: in the arch, behind the wheel
-    for (let i = 0; i < n; i++) {
-      const y = Math.floor(i / w);
-      const j = i - L * w;                                    // body moved down by L rows, over the wheels
-      if (y >= L) {
-        const keepJ = Math.max(heads[j], rings[j] * 0.8);
-        for (let c = 0; c < 3; c++) body[3 * i + c] = p[3 * j + c] * (1 - keepJ) + src[3 * j + c] * keepJ;
-        ba[i] = alpha[j] * (1 - wheels[j]);
-        well[i] = arches[j];
-      }
-    }
-    for (let i = 0; i < n; i++) {
-      const wa = alpha[i] * wheels[i];
-      const front = ba[i] * (1 - well[i] * wa);                // the wheel covers the arch's inside, the fender covers the wheel
-      const oa = front + wa * (1 - front);
-      for (let c = 0; c < 3; c++) res[4 * i + c] = (body[3 * i + c] * front + rims[3 * i + c] * wa * (1 - front)) / Math.max(oa, 1e-4);
-      res[4 * i + 3] = oa;
     }
   }
   const out = new Uint8Array(n * ch);
@@ -466,37 +426,43 @@ export function recolour({ img, kind, notPaint, menu }, opts, own = null) {
   return out;
 }
 
-/** the pictures of one file ('MAINWIZARD', 'OPS' ...): [{off, length, png, img, kind, notPaint, menu}] */
+/** the pictures of one file ('MAINWIZARD', 'OPS' ...): [{off, length, png, img, kind, notPaint}] */
 export function pictures(bytes, model, file) {
   const car = new CarFile(bytes, model);
   return model.pictures[file].map(({ name, size, kind, notPaint }) => {
     const im = car.image(name);
     if (im.img.width !== size[0] || im.img.height !== size[1]) throw new Error(name + ': unexpected picture size');
-    return { ...im, name, kind, notPaint, menu: model.menu };
+    return { ...im, name, kind, notPaint };
   });
 }
 
-export function buildPictures(orig, model, file, opts, log = () => {}, own = null) {
+/** base: from baseCar, for the main menu picture, which is drawn from the 3D model */
+export async function buildPictures(orig, model, file, opts, log = () => {}, base = null) {
   const out = Uint8Array.from(orig);
   for (const p of pictures(orig, model, file)) {
-    const { png, step } = fit({ ...p.img, data: recolour(p, opts, own) }, p.img.data, p.png, p.length, p.name);
+    const { png, step } = await fit({ ...p.img, data: p.kind === 'main' ? menuPicture(base, model, p, opts) : recolour(p, opts) }, p.img.data, p.png, p.length, p.name, false, p.kind === 'ara' ? 2 : 1);
     out.set(png, p.off);
     log(`${p.name} ${p.img.width}x${p.img.height}: ${p.length} bytes${step > 1 ? ', step ' + step : ''}`);
   }
   return out;
 }
 
+function menuPicture({ car, ...base }, model, { img }, opts) {
+  const look = { materials: materials(car, opts), atlasBW: atlas(car, base.atlas || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts) };
+  return menuCar(car, look, model.menu, img, opts.blackOptic, 3);
+}
+
 /** all five files; originals: {NAME: Uint8Array}, wheels: data/wheels.json */
-export function buildAll(originals, model, wheels, opts, log = () => {}, step = () => {}) {
+export async function buildAll(originals, model, wheels, opts, log = () => {}, step = () => {}) {
   if (opts.wheels !== 'a5') step('wheels');
   const out = {}, carmenu = originals['CARMENU_' + model.id];
-  const own = opts.wheels === 'a5' ? null : wheelsForMenu(baseCar(carmenu, model, opts, null, wheels), model, opts);
+  const base = baseCar(carmenu, model, opts, originals[DONOR.name], wheels);
   for (const name of model.files) {
     log(name);
     const file = name.slice(0, -model.id.length - 1);
     if (file !== 'CARMENU') step(file);
-    out[name] = file === 'CARMENU' ? buildCarmenu(carmenu, model, opts, log, originals[DONOR.name], wheels, step)
-      : buildPictures(originals[name], model, file, opts, log, own);
+    out[name] = file === 'CARMENU' ? await buildCarmenu(carmenu, model, opts, base, log, step)
+      : await buildPictures(originals[name], model, file, opts, log, base);
   }
   return out;
 }
