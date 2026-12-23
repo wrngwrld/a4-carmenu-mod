@@ -302,7 +302,6 @@ export function buildCarmenu(orig, entries, opts, log = () => {}, donor = null, 
       throw new Error(node + ': unexpected transform');
     }
     car.dv.setFloat32(off + 32, -lower, true);
-    car.dv.setFloat32(car.record(node, P.TRANS_Y)[0], -lower, true);
   }
   for (const page of pages) {
     for (const p of [page, page.rhd]) {

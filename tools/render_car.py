@@ -34,7 +34,7 @@ GLASS = {344, 345}
 UNLIT = {298: 'bw', 299: 'rgb'}
 P_AMBIENT, P_DIFFUSE, P_CUBE, P_SPEC, P_SPECEXP = 0x728, 0x72F, 0x20, 0x733, 0x734
 P_BLEND, P_LC0, P_LC1 = 0x729, 0x98, 0x99
-P_LIGHT_COLOR, P_LIGHT_ATT, P_SRT, P_TY = 0x714, 0x715, 0x6B2, 0x6BB
+P_LIGHT_COLOR, P_LIGHT_ATT, P_SRT = 0x714, 0x715, 0x6B2
 MESHES = r'AU492_(Exterior|Glas|Interior|Tires)'
 
 
@@ -84,7 +84,7 @@ class Kzb:
         return out
 
     def ride_height(self):
-        return float(self.prop('/Prefabs/AU492/b9/Au492/Exterior', P_TY)[0])
+        return float(self.prop('/Prefabs/AU492/b9/Au492/Exterior', P_SRT)[8])
 
 
 class Scene:

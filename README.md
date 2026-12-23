@@ -266,9 +266,9 @@ has to know about the change.
 - **Pictures**: recoloured; the main menu body also moved down. Every PNG is replaced by one with the same
   header and exactly the same byte length, padded with a private PNG chunk (`paDd`) that readers skip.
 
-Format notes: material property ids (car_cubeMapShader): 0x728 Diffuse, 0x20 Ambient, 0x733 SpecularColor,
-0x734 SpecularExponent, 0x72f CubemapColor, 0x97 ReflectionAdjustment; GlassShader 0x729 BlendIntensity.
-Node transform: 0x6b2 = [flags, sx, sy, sz, rx, ry, rz, tx, ty, tz]; 0x6ba/0x6bb/0x6bc = translation x/y/z.
+Format notes: material property ids (car_cubeMapShader): 0x728 Ambient, 0x72f Diffuse, 0x20 CubemapColor, 0x733 SpecularColor,
+0x734 SpecularExponent, 0x97 ReflectionAdjustment; GlassShader 0x729 BlendIntensity.
+Node transform: 0x6b2 = [flags, sx, sy, sz, rx, ry, rz, tx, ty, tz]; 0x6b4/5/6 = TranslateX/Y/Z, 0x6ba/b/c = RotateX/Y/Z.
 Meshes: half-float positions, normals and UVs, one index list per material.
 KZB format and tools: Toprr's database,
 https://github.com/Toprr/audi-a6-a7-c7-mib2-high-diy-info-database-carplay-cockpit-overlay-vehicle-data-3d-car-model-kzb-mods (GPL-3.0).

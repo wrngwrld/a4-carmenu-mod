@@ -5,7 +5,7 @@ export const P = {
   AMBIENT: 0x728, DIFFUSE: 0x72f, CUBEMAP: 0x20,       // which is which: measured on screenshots of the MMI
   SPECULAR: 0x733, SPEC_EXP: 0x734,
   GLASS_OPACITY: 0x729, GLASS_LC0: 0x98, GLASS_LC1: 0x99,
-  LIGHT_COLOR: 0x714, LIGHT_ATT: 0x715, SRT: 0x6b2, TRANS_Y: 0x6bb,
+  LIGHT_COLOR: 0x714, LIGHT_ATT: 0x715, SRT: 0x6b2,
 };
 // material numbers used in the meshes (directory index of the material)
 export const MAT = { ALU: 335, PAINT: 336, PLASTIC: 337, PLASTIC_DARK: 338, REAR: 339, RIM: 340, RUBBER: 341,
@@ -80,7 +80,7 @@ export class CarFile {
       att: this.prop(n, P.LIGHT_ATT)[0] }));
   }
 
-  rideHeight() { return this.prop('/Prefabs/AU492/b9/Au492/Exterior', P.TRANS_Y)[0]; }
+  rideHeight() { return this.prop('/Prefabs/AU492/b9/Au492/Exterior', P.SRT)[8]; }
 
   /** {off, length, png (subarray), img} of an image entry; the PNG starts 4 bytes into the entry */
   image(name) {

@@ -51,7 +51,7 @@ info() {
         ARA_AU492) OSHA=855f1ce3c4d5dc0600aed4f1ee63fd1bc5c0d8cb9e9ea0d71cb2c2e1b175c46b
             MSHA=d71a3b17765f4328c6d1b7506cd47dc4b31436bb41abf16549776c7e21cacc32 ;;
         CARMENU_AU492) OSHA=9f218ed70c5608857b677989610db9e411e436a54948cbcba6bf65e8e34be91f
-            MSHA=c4dd37fd0f2f1a4cfb88e99b9f735e3cfda3a60610562fed4866079648ea3ef9 ;;
+            MSHA=ebeae056ac8de21d5be0f2bca353ce7dde359cd67c72bc11f2e2752e0ffb44ce ;;
         MAINWIZARD_AU492) OSHA=68d312736968af37d683f37d8df040ec48a9ad389e3752c6422eb9f6b2d999af
             MSHA=ae936fe8da56e3791e894ea240c59786fab2114fdd28e3ad1e5de62a0021cc7a ;;
     esac

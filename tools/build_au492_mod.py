@@ -26,8 +26,8 @@ LOWER = 0.136          # mesh units (~0.66 m per unit) = about 9 cm
 # property ids in this file (car_cubeMapShader materials)
 AMBIENT, DIFFUSE, CUBEMAP, SPECULAR, SPEC_EXP = 0x728, 0x72F, 0x20, 0x733, 0x734
 GLASS_OPACITY = 0x729     # GlassShader BlendIntensity
-# node transform: 0x6B2 = [?, sx, sy, sz, rx, ry, rz, tx, ty, tz]; 0x6BB = translation y field
-SRT, TRANS_Y = 0x6B2, 0x6BB
+# node transform: 0x6B2 = [?, sx, sy, sz, rx, ry, rz, tx, ty, tz]
+SRT = 0x6B2
 
 GLOSS = 0.75           # DEFAULTS.gloss
 SHARP = min(1, max(0, (GLOSS - 0.55) / 0.35))           # above 0.55: hard edges in the reflection images
@@ -209,8 +209,6 @@ def main():
         if [abs(x) for x in srt[1:4]] != [1.0, 1.0, 1.0] or srt[7:10] != (0.0, 0.0, 0.0):
             raise SystemExit('%s: unexpected transform %s' % (node, srt))
         put(off + 8 * 4, [-LOWER], node + ' SRT ty')
-        off, n = find_record(buf, s, e, TRANS_Y)
-        put(off, [-LOWER], node + ' TranslationY')
 
     mesh = orig[slice(*entry('/Mesh Data/AU492_Exterior'))]
     for name, fn in (('Car_Tex/AU492_Atlas_BW.png', lambda v: atlas(v, mesh)),
