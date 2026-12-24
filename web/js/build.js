@@ -10,13 +10,14 @@ import { carPicture, cpuCamera, viewsFor } from './carpics.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
 import { carPages } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
-import { DONOR, OWN, ownWheels, swapWheels } from './wheels.js';
+import { DONOR, OWN, ownWheels, resize, rimSize, swapWheels } from './wheels.js';
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
   gloss: 0.75,             // the paint's reflections (3D): strength, and below 0.55 softness
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
-  wheels: 'rotor',           // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493) | 'yspoke' | 'rotor', see wheels.js
+  wheels: 'rotor',           // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493) | 'yspoke' | 'rotor' | 'blade' | 'fork', see wheels.js
+  rimSize: 20,             // inches, 17..21
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4', see bumpers.js
   lowerCm: 9,              // 0..11
   windowTint: 0.82,        // glass opacity, stock 0.6
@@ -267,8 +268,8 @@ export function doorPng(im, name, outlines, opts) {
  *  data/sline.json and data/rs4.json as its `sline` and `rs4`, for the bumpers. */
 export function baseCar(orig, model, opts, donor, own) {
   if (opts.wheels === 'a5' && !donor) throw new Error(`the A5 wheels need ${DONOR.name}.kzb (from the backup)`);
-  const base = OWN[opts.wheels] ? ownWheels(orig, model, own, opts.wheels) : opts.wheels === 'a5' ? swapWheels(orig, model, donor) : { bytes: orig, atlas: null };
-  const car = new CarFile(base.bytes, model);
+  const made = OWN[opts.wheels] ? ownWheels(orig, model, own, opts.wheels) : opts.wheels === 'a5' ? swapWheels(orig, model, donor) : { bytes: orig, atlas: null };
+  const base = { ...made, bytes: resize(made.bytes, model, opts) }, car = new CarFile(base.bytes, model);
   if (!BUMPERS[opts.bumpers] || opts.bumpers === 'a4') return { ...base, car };
   const { bytes, atlas: px, region } = otherBumpers(base.bytes, model, base.atlas || car.image('ATLAS').img, atlasMasks(car), own[opts.bumpers]);
   const changed = new CarFile(bytes, model);
@@ -289,7 +290,7 @@ export function buildSteps(model, opts) {
 /** the car menu file, modified (a new Uint8Array). base: from baseCar; step: told when the next of buildSteps begins */
 export async function buildCarmenu(orig, model, opts, base, log = () => {}, step = () => {}) {
   step('body');
-  if (opts.wheels !== 'a4') log(`${OWN[opts.wheels] || 'A5'} wheels in the 3D model`);
+  log(`${OWN[opts.wheels] || opts.wheels.toUpperCase()} wheels, ${rimSize(opts)} inch, in the 3D model`);
   if (opts.bumpers !== 'a4') log(`${BUMPERS[opts.bumpers]} bumpers in the 3D model`);
   const out = Uint8Array.from(base.bytes);
   const car = new CarFile(out, model);

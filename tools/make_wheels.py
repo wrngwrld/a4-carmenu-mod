@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The customizer's own 20 inch wheels (web/data/wheels.json): meshes and textures modelled here from measurements.
+"""The customizer's own wheels (web/data/wheels.json): meshes and textures modelled here from measurements.
 
     python3 tools/make_wheels.py [PREVIEW_DIR]        needs numpy and Pillow
 
@@ -113,9 +113,9 @@ class Wheel:
             for t in ([p0, q0, q1], [p0, q1, p1]):
                 self.add(t, 202, ring, (*polar(1, (b + c) / 2), .4))
 
-    def bolts(self, at, r, z, n):
+    def bolts(self, at, r, z, n, turn=D):
         for s in range(5):
-            x, y = polar(at, (2 * s + 1) * D)
+            x, y = polar(at, 2 * s * D + turn)
             q = [(x + r * sin(2 * pi * k / n), y + r * cos(2 * pi * k / n), z) for k in range(n)]
             for k in range(1, n - 1):
                 self.add([q[0], q[k], q[k + 1]], 203, 'bolt', UP)
@@ -169,11 +169,11 @@ class Paint:
                 d.line([self.pix(rot(p, 2 * D * s)) for p in pts], fill=v, width=width, joint='curve')
         self.a = np.asarray(im).astype(float)
 
-    def discs(self, at, items):
+    def discs(self, at, items, turn=D):
         im = Image.fromarray(np.clip(self.a, 0, 255).astype('uint8'))
         d = ImageDraw.Draw(im)
         for s in range(5):
-            x, y = self.pix(polar(at, (2 * s + 1) * D))
+            x, y = self.pix(polar(at, 2 * s * D + turn))
             for r, v in items:
                 d.ellipse([x - r * self.R, y - r * self.R, x + r * self.R, y + r * self.R], fill=v)
         self.a = np.asarray(im).astype(float)
@@ -340,9 +340,159 @@ def rotor():
     return w, p.picture(3)
 
 
+# ------------------------------------------------------------------ five pairs: a polished blade that widens to the rim, a grey spoke beside it
+
+def blade():
+    """measured on a photo from the side; the bolts sit at the pairs' angles"""
+    left = [(.102, .165), (.127, .320), (.158, .500), (.194, .752), (-.063, .936)]                 # the blade's edges
+    right = [(.142, .152), (.180, .320), (.218, .500), (.260, .720), (.300, .913)]
+    grey_l = [(-.140, .205), (-.130, .304), (-.130, .450), (-.138, .680), (-.158, .905)]           # the grey spoke's
+    grey_r = [(-.040, .250), (-.036, .385), (-.046, .560), (-.060, .760), (-.074, .915)]
+    plate, low = -.170, -.052
+
+    def z(x, y):
+        return float(np.interp(np.hypot(x, y), [.15, .30, .55, .82, .97], [-.142, -.104, -.058, -.022, -.004]))
+
+    sector = []
+
+    def strip(a, b, group, kind, want):
+        for i in range(len(a) - 1):
+            sector.append(([a[i], b[i], b[i + 1]], group, kind, want))
+            sector.append(([a[i], b[i + 1], a[i + 1]], group, kind, want))
+
+    def flat(poly, group, kind, h):
+        for t in earclip(poly):
+            sector.append(([(*poly[i], h(*poly[i])) for i in t], group, kind, UP))
+
+    flat(left + right[::-1], 0, 'polish', z)
+    a_l, a_r = np.arctan2(*left[-1]), np.arctan2(*right[-1])
+    arc = [-D + 2 * D * i / 14 for i in range(15)]
+    outer = [polar(.985, a) for a in arc]
+    flat([polar(.955, -D + (a_l + D) * i / 4) for i in range(4)] + [left[-1], right[-1]]
+         + [polar(.955, a_r + (D - a_r) * i / 5) for i in range(1, 6)] + outer[::-1], 1, 'polish', z)
+    strip([(*p, z(*p)) for p in outer], [(*polar(1, a), -.022) for a in arc], 2, 'lip', UP)
+    # the blade's sides: a grey bevel towards the narrow opening, steep towards the wide one
+    bevel = [(.062, .176), (.086, .330), (.118, .508), (.151, .734), (-.066, .893)]
+    lo = [(x, y, z(x, y) - .040) for x, y in bevel]
+    strip([(*p, z(*p)) for p in left], lo, 3, 'bevel', (-.5, -.3, .8))
+    strip(lo, [(x - .006, y - .004, z(x, y) - .16) for x, y in bevel], 5, 'wall', (-1, -.4, 0))
+    strip([(*p, z(*p)) for p in right], [(x + .010, y, z(x, y) - .17) for x, y in right], 4, 'wall', (1, 0, 0))
+    # the grey spoke, deeper than the blade
+    def zg(x, y):
+        return z(x, y) + low * float(np.interp(np.hypot(x, y), [.2, .4, .9, .96], [.6, 1, .8, .5]))
+    flat(grey_l + grey_r[::-1], 6, 'grey', zg)
+    strip([(*p, zg(*p)) for p in grey_l], [(x - .010, y, zg(x, y) - .13) for x, y in grey_l], 7, 'wall', (-1, 0, 0))
+    strip([(*p, zg(*p)) for p in grey_r], [(x + .006, y, zg(x, y) - .13) for x, y in grey_r], 8, 'wall', (1, 0, 0))
+    hub = [polar(.292, -D + 2 * D * i / 4) for i in range(5)]
+    flat([(0, 0)] + hub, 9, 'plate', lambda x, y: plate)
+    strip([(*p, plate) for p in hub], [(p[0] * 1.03, p[1] * 1.03, -.27) for p in hub], 10, 'wall', (0, 1, .1))
+
+    w = Wheel()
+    for s in range(5):
+        a = 2 * D * s
+        for q, group, kind, want in sector:
+            uv = None
+            if kind == 'wall':                                # a plain spot of the barrel, darker towards the back
+                top = max(p[2] for p in q)
+                uv = [polar(.875 if p[2] > top - .06 else .80, D + a) for p in q]
+            w.add([rot(p, a) for p in q], group if group in (1, 2, 9) else group + 20 * (s + 1), kind, rot(want, a), uv)
+    w.barrel([(.972, -.016, .945), (.905, -.20, .90), (.875, -.88, .80)], pi * 14 / 180)
+    w.cap(.112, -.118, .126, -.170, 'ring')
+    w.bolts(.232, .046, plate + .006, 10, 0)
+    w.finish('blade')
+
+    p = Paint(lambda r, th: np.interp(r, [0, .76, .80, .86, .895, .915, .955, 1], [3, 3, 16, 28, 44, 62, 70, 70])
+              * (.75 + .35 * np.cos(th - pi) * (r > .7)))
+    order = ['plate', 'grey', 'bevel', 'bolt', 'polish', 'lip', 'ring', 'cap']
+    base = {'polish': .78, 'lip': .86, 'grey': .25, 'bevel': .15, 'plate': .17, 'cap': .08, 'ring': .62, 'bolt': .05}
+    p.faces(w, order, lambda k, n: base[k] * (1 if k in ('polish', 'plate', 'grey') else .55 + .95 * light(n, -.45, .62, .64)))
+    m = (p.kind == 5) | (p.kind == 6)
+    p.a[m] *= .88 + .18 * np.cos(2 * (p.th[m] - .5))          # turned metal
+    m = p.kind == 2
+    p.a[m] *= .75 + .40 * np.clip((p.r[m] - .2) / .7, 0, 1)
+    p.lines([(bevel, 112, 5), (grey_l[1:], 92, 5), (grey_r[1:], 74, 4), (right, 40, 5), (left, 48, 4)])
+    p.discs(.232, ((.066, 62), (.057, 9), (.036, 34), (.020, 14)), 0)
+    return w, p.picture(3)
+
+
+# ------------------------------------------------------------------ five arms that fork twice, matt silver
+
+def fork():
+    """half an arm (x >= 0, the arm's axis up), read from the averaged front view of a photo; the bolts sit between the arms"""
+    # openings (o) and the face's edges beside them (e): on the arm's axis, between its two forks, between two arms
+    o1 = [(0, .332), (.036, .335), (.092, .420), (.102, .500), (.105, .935)]
+    e1 = [(0, .262), (.060, .276), (.124, .386), (.133, .470), (.126, .946)]                # narrow: the spokes come to a ridge
+    o2 = [(.160, .930), (.173, .780), (.202, .586), (.226, .572), (.365, .715), (.468, .822)]
+    e2 = [(.146, .942), (.155, .780), (.170, .560), (.205, .522), (.380, .709), (.4805, .815)]
+    o3 = [polar(.338, D), (.180, .287), (.170, .315), (.200, .375), (.300, .530), (.410, .690), (.507, .797)]
+    e3 = [(.052, .150), (.060, .190), (.096, .250), (.172, .396), (.273, .547), (.395, .696), (.4945, .804)]
+    plate = -.165
+
+    def z(x, y):
+        return float(np.interp(np.hypot(x, y), [0, .2, .35, .6, .9, 1], [-.105, -.100, -.078, -.046, -.014, -.004]))
+
+    half = []
+
+    def strip(a, b, group, kind):
+        for i in range(len(a) - 1):
+            half.append(([a[i], b[i], b[i + 1]], group, kind))
+            half.append(([a[i], b[i + 1], a[i + 1]], group, kind))
+
+    def flat(poly, group, kind, h):
+        for t in earclip(poly):
+            half.append(([(*poly[i], h(*poly[i])) for i in t], group, kind))
+
+    flat([(0, 0), polar(.14, D)] + e3 + e2[::-1] + e1[::-1], 0, 'face', z)
+    inner = [polar(.950, 0), e1[-1], e2[0], polar(.950, .36), e2[-1], e3[-1], polar(.950, D)]
+    outer = [polar(.985, D * i / 6) for i in range(7)]
+    flat(inner + outer[::-1], 0, 'face', z)
+    strip([(*p, z(*p)) for p in outer], [(*polar(1, D * i / 6), -.022) for i in range(7)], 5, 'lip')
+    sides = []
+    for group, e, o, drop in ((1, e1, o1, .070), (2, e2, o2, .070), (3, e3[2:], o3[2:], .080)):
+        low = [(*p, z(*p) - drop * (1 if np.hypot(*p) < .9 else .4)) for p in o]
+        strip([(*p, z(*p)) for p in e], low, group, 'side')
+        sides.append((group, low))
+    for group, low in sides:
+        strip(low, [(x, y, h - .13 if np.hypot(x, y) < .88 else -.10) for x, y, h in low], group + 5, 'wall')
+    # the bolts' pocket, down to the opening between two arms
+    flat([polar(.14, D)] + e3[:3] + [o3[2], o3[1], o3[0]], 4, 'plate', lambda x, y: plate)
+
+    w = Wheel()
+    for s in range(5):
+        a, spot = 2 * D * s, polar(.60, D * (2 * s + 1))
+        for m in (1, -1):
+            middle = {1: polar(.60, a), 2: rot((.225 * m, .74), a), 3: polar(.60, a + m * D)}
+            for tri, group, kind in half:
+                q = [rot((p[0] * m, *p[1:]), a) for p in tri]
+                c = np.mean(q, 0)
+                want = UP
+                if kind in ('side', 'wall'):                  # towards the middle of its opening
+                    to = np.array(middle[group if kind == 'side' else group - 5]) - c[:2]
+                    want = (*(to / np.linalg.norm(to)), .5 if kind == 'side' else 0)
+                w.add(q, group if group in (0, 4, 5) else group + 10 * (2 * s + (m > 0) + 1), kind, want, [spot] * 3 if kind == 'wall' else None)
+    w.barrel([(.955, -.05, .905), (.895, -.25, .87), (.870, -.88, .80)], pi * 4.5 / 180, 30)
+    w.cap(.112, -.088, .128, -.104, 'ring', 14)
+    w.bolts(.204, .044, plate + .006, 8)
+    w.finish('fork')
+
+    p = Paint(lambda r, th: np.interp(r, [0, .70, .80, .84, .90, .94, 1], [14, 14, 40, 66, 92, 118, 130]) * (.86 + .2 * np.cos(th - .5)))
+    order = ['plate', 'side', 'bolt', 'face', 'lip', 'ring', 'cap']
+    base = {'face': .84, 'lip': .84, 'side': .50, 'plate': .34, 'cap': .1, 'ring': .30, 'bolt': .07}
+    p.faces(w, order, lambda k, n: base[k] * (1 if k in ('face', 'plate') else .30 + 1.15 * light(n, -.45, .62, .64)))
+    m = (p.kind == 4) | (p.kind == 5)
+    p.a[m] *= .93 + .10 * np.cos(p.th[m] + .6)                # matt: hardly any play of light
+    edges = []
+    for m in (1, -1):
+        for e, v in ((e1, 240), (e2, 240), (e3[2:], 232)):
+            edges.append(([(x * m, y) for x, y in e], v, 5))
+    p.lines(edges)
+    p.discs(.204, ((.064, 70), (.055, 12), (.034, 60), (.020, 18)))
+    return w, p.picture(3)
+
+
 def main():
     out = {'size': SIZE, 'px': PX}
-    for key, make in (('yspoke', y_spoke), ('rotor', rotor)):
+    for key, make in (('yspoke', y_spoke), ('rotor', rotor), ('blade', blade), ('fork', fork)):
         w, im = make()
         f = io.BytesIO()
         im.save(f, 'PNG', optimize=True)

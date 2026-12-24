@@ -170,7 +170,7 @@ unzip `a4carmenu-rescue-card-….zip` and follow its `README.md` (also here:
    two `.canim` for the boot animation.
    Each one gets a ✓ when it is recognised (by its checksum; names do not matter). They stay on your
    computer: the page does not upload anything. The browser keeps them for the next visit.
-4. **2 Look:** paint (presets or any colour), gloss, black optic, rim design (A4, A5 or two 20 inch designs), how
+4. **2 Look:** paint (presets or any colour), gloss, black optic, rim design (A4, A5 or four own ones) and size, how
    much lower, window tint, boot animation (left as it is unless you choose one). The 3D preview shows the drive select and car menu views, or turn the car freely; hold
    **Hold: stock** to compare with Audi's original. Below are the pictures of the other screens.
 5. **3 SD card package:** *Build package* (a few seconds on a computer, about half a minute on a phone), then *Download zip*.
@@ -208,10 +208,10 @@ needed in between.
 - **Rim designs:** Audi's A4 rim or the A5's (tyre and rim taken from the A5 Sportback's file of the same
   firmware). Audi's main menu picture shows the A5 rim on the A4 as well; the customizer puts the chosen design there. The Q models'
   rims do not fit the wheel mesh.
-- **20 inch designs:** a five Y-spoke wheel (polished on black) and a five-spoke rotor (matt grey, polished ends),
-  modelled for this project. They need no extra file. The rim is about 6 % larger and the tyre's side wall flatter;
-  the tyre's outside and the car's height stay. They are in the 3D model and in the main menu picture.
-  Both are tried in a car.
+- **Own designs:** a five Y-spoke wheel (polished on black), a five-spoke rotor (matt grey, polished ends), five twin
+  spokes (polished and grey) and ten Y-spokes (matt silver), modelled for this project. They need no extra file.
+- **Rim size:** 17 to 21 inch for every design, Audi's too (as they come, those are about 19 inch in the model). The
+  tyre's side wall gets taller or flatter; its outside stays, so the car keeps its height.
 - **Boot animation:** Audi's animation with your paint, black optic, ride height and window tint, with the lettering *A4* or
   *A4 quattro*. If the MMI shows no animation at the moment, it may show this one. The rescue card replaces it
   with Audi's black one.
@@ -335,8 +335,9 @@ else in that texture uses (the overlaps are parts drawn with the colour texture 
 texels are copied over and the A4 wheel's leftover texels set to black, which keeps the texture within its
 size. The Q rims have 1420 to 1620 triangles per wheel against 1315 and do not fit without simplifying.
 
-The 20 inch wheels come from `tools/make_wheels.py`, which models them from measured outlines and paints their
-texture (no Audi data) into `web/data/wheels.json`: 1130 and 870 triangles per wheel. The rim's texture in the body
+The own wheels come from `tools/make_wheels.py`, which models them from measured outlines and paints their
+texture (no Audi data) into `web/data/wheels.json`: 860 to 1182 triangles per wheel. `resize` scales any rim around its hub and
+lets the tyre's side wall give way. The rim's texture in the body
 texture is a plain front view of the wheel, so any design can be painted there. `ownWheels` puts mesh and texture in
 place, moves the tyre's inner rings outwards and keeps the hub cap's texels from the car's own file.
 

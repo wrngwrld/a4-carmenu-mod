@@ -3,7 +3,7 @@
 // than the A4 one, so the rest is filled with copies of its last vertex and empty triangles. In the body texture
 // the A5 wheel only uses the A4 wheel's own area and texels nothing else uses, so its texture coordinates stay
 // as they are and its texels are copied over. The main menu picture shows the A5 rim already.
-// Or one of the own 20 inch wheels (data/wheels.json, made by tools/make_wheels.py): see ownWheels below.
+// Or one of the own wheels (data/wheels.json, made by tools/make_wheels.py): see ownWheels below. Every design in every size: resize.
 import { CarFile, HALF, MAT } from './kzb.js';
 import { decodePng } from './png.js';
 import { fillTriangles, maxFilter } from './raster.js';
@@ -13,7 +13,10 @@ export const DONOR = {
   meshes: { Tires: 'AU493_Wheels' }, images: { ATLAS: 'Car_Tex/AU493_Atlas_BW.png' },
 };
 /** the wheels modelled for this project: key in data/wheels.json -> name */
-export const OWN = { yspoke: '5-Y-spoke 20″', rotor: 'Rotor 20″' };
+export const OWN = { yspoke: '5-Y-spoke', rotor: 'Rotor', blade: '5-twin-spoke', fork: '10-Y-spoke' };
+/** rim sizes in inches: the smallest and the largest, and how large a design is as it comes: Audi's in the model, and the own ones */
+export const SIZES = { min: 17, max: 21, audi: 19, own: 20 };
+export const rimSize = (opts) => opts.rimSize || (OWN[opts.wheels] ? SIZES.own : SIZES.audi);
 const TIRES = 'Tires', ATLAS = 'ATLAS';
 
 const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
@@ -163,6 +166,23 @@ export function ownWheels(orig, model, set, key) {
     }
   }
   return { bytes: out, atlas: { ...a4, data } };
+}
+
+const INCH = 0.0127 / 0.6684;                                  // radius per inch of diameter, in the model's units
+/** the car menu file with its rims in another size: they grow around the hub, the tyre's side wall gives way and its outside
+ *  stays, so the car keeps its height. bytes: from ownWheels, swapWheels or Audi's; wheels: which design it has */
+export function resize(bytes, model, opts) {
+  const step = rimSize(opts) - (OWN[opts.wheels] ? SIZES.own : SIZES.audi);
+  if (!step) return bytes;
+  const out = Uint8Array.from(bytes), dv = new DataView(out.buffer), src = new CarFile(bytes, model), L = src.meshLayout(TIRES), m = src.mesh(TIRES);
+  const centre = wheelCentres(m, MAT.RUBBER), used = (mat) => new Set(m.subs.find((s) => s.mat === mat).indices);
+  const place = (i) => { const c = centre[`${Math.sign(m.positions[3 * i])}${Math.sign(m.positions[3 * i + 2])}`], dx = m.positions[3 * i] - c[0], dy = m.positions[3 * i + 1] - c[1]; return [c, dx, dy, Math.hypot(dx, dy)]; };
+  const rim = used(MAT.RIM), rubber = used(MAT.RUBBER), far = (ids) => [...ids].reduce((q, i) => Math.max(q, place(i)[3]), 0);
+  const from = far(rim), to = from + step * INCH, end = far(rubber);
+  const move = (i, scale) => { const [c, dx, dy, r] = place(i), k = scale(r); [c[0] + dx * k, c[1] + dy * k].forEach((v, a) => dv.setUint16(L.base + i * L.stride + 2 * a, toHalf(v), true)); };
+  for (const i of rim) move(i, () => to / from);
+  for (const i of rubber) if (!rim.has(i)) move(i, (r) => (r <= from ? to / from : r >= end ? 1 : (to + ((r - from) * (end - to)) / (end - from)) / r));
+  return out;
 }
 
 /** quick check that a value written as half float reads back (used by the tests) */

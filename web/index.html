@@ -101,9 +101,14 @@
     <div class="field"><div class="label"><span>Rims</span></div>
       <div class="seg two" id="wheels">
         <button data-v="a4">A4 (stock)</button><button data-v="a5">A5</button>
-        <button data-v="yspoke">5-Y-spoke 20″</button><button data-v="rotor">Rotor 20″</button>
+        <button data-v="yspoke">5-Y-spoke</button><button data-v="rotor">Rotor</button>
+        <button data-v="blade">5-twin-spoke</button><button data-v="fork">10-Y-spoke</button>
       </div>
       <p class="hint" id="wheelsHint"></p></div>
+
+    <label class="field"><span class="label"><span>Rim size</span><output id="rimOut"></output></span>
+      <input type="range" id="rimSize" min="17" max="21" step="1">
+      <span class="hint">The tyre gets flatter or taller, the car keeps its height.</span></label>
 
     <div class="field"><div class="label"><span>Bumpers</span></div>
       <div class="seg" id="bumpers">

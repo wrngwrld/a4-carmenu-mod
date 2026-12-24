@@ -10,7 +10,7 @@ import { CarFile } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { carPages, driveModes } from '../web/js/pages.js';
 import { decodePng } from '../web/js/png.js';
-import { DONOR, halfRoundTrip, OWN, ownWheels, swapWheels } from '../web/js/wheels.js';
+import { DONOR, halfRoundTrip, OWN, ownWheels, resize, rimSize, SIZES, swapWheels } from '../web/js/wheels.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const model = MODELS.AU492, NAMES = model.files, DOORS = model.doors;
@@ -24,7 +24,7 @@ let pass = 0, fail = 0;
 const check = (what, ok, info = '') => { if (ok) pass++; else { fail++; console.log('FAIL:', what, info); } };
 
 const t0 = Date.now();
-const READY = { ...DEFAULTS, wheels: 'a4' };              // the Python build has no 20 inch wheels
+const READY = { ...DEFAULTS, wheels: 'a4', rimSize: SIZES.audi };              // the Python build has Audi's wheels as they are
 const built = await buildAll(orig, model, wheels, READY);
 console.log(`built in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 
@@ -209,7 +209,20 @@ if (donorBytes) {
   try { await buildAll({ ...orig, [DONOR.name]: undefined }, model, wheels, { ...DEFAULTS, wheels: 'a5' }); } catch (e) { threw = e.message; }
   check('A5 without the file: clear error', /CARMENU_AU493/.test(threw), threw);
 }
-// the own 20 inch wheels (data/wheels.json)
+// every design in every size: the rim grows with the inches, the tyre's outside, the width and the rest stay
+{
+  const inch = 0.0127 / 0.6684;
+  for (const w of ['a4', ...(donorBytes ? ['a5'] : []), ...Object.keys(OWN)]) {
+    const sizes = [], made = (rimSize) => baseCar(orig.CARMENU_AU492, model, { ...DEFAULTS, wheels: w, rimSize }, donorBytes, wheels).car;
+    const wheel = (mesh, mat) => { let r = 0, lo = 9, hi = -9; for (const i of mesh.subs.find((x) => x.mat === mat).indices) { const [x, y, z] = mesh.positions.subarray(3 * i, 3 * i + 3); if (x > 0 || z < 0) continue; r = Math.max(r, Math.hypot(x + 2.223, y - 0.49)); lo = Math.min(lo, z); hi = Math.max(hi, z); } return [r, lo, hi]; };
+    for (let n = SIZES.min; n <= SIZES.max; n++) { const m = made(n).mesh('Tires'); sizes.push([wheel(m, 340), wheel(m, 341)]); }
+    const near = (a, b, e) => Math.abs(a - b) < e;
+    check(`${w} rim: an inch more each`, sizes.every((s, i) => !i || near(s[0][0] - sizes[i - 1][0][0], inch, 0.0012)), sizes.map((s) => s[0][0].toFixed(4)).join());
+    check(`${w} sizes: width and tyre's outside stay`, sizes.every((s) => near(s[1][0], sizes[0][1][0], 0.0008) && near(s[0][1], sizes[0][0][1], 1e-6) && near(s[0][2], sizes[0][0][2], 1e-6) && s[1][0] - s[0][0] > 0.04), JSON.stringify(sizes));
+  }
+  check('no size given: as the design comes', rimSize({ wheels: 'a4' }) === SIZES.audi && rimSize({ wheels: 'rotor' }) === SIZES.own && resize(orig.CARMENU_AU492, model, { wheels: 'a4' }) === orig.CARMENU_AU492);
+}
+// the own wheels (data/wheels.json), 20 inch
 for (const key of Object.keys(OWN)) {
   const a4 = new CarFile(orig.CARMENU_AU492, model), b4 = a4.mesh('Tires'), w = wheels[key];
   const own = ownWheels(orig.CARMENU_AU492, model, wheels, key);

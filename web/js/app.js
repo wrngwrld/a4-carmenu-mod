@@ -11,7 +11,7 @@ import { Progress } from './progress.js';
 import { Preview } from './render.js';
 import { clearFiles, loadFile, saveFile } from './store.js';
 import { BUMPERS } from './bumpers.js';
-import { DONOR, OWN } from './wheels.js';
+import { DONOR, OWN, rimSize } from './wheels.js';
 
 const $ = (id) => document.getElementById(id);
 const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#e9e9e6'],
@@ -44,7 +44,8 @@ const complete = (m) => m.files.every((n) => originals[n]);
 function saveOpts() { localStorage.setItem('a4carmenu.opts', JSON.stringify(opts)); }
 function loadOpts() {
   try {
-    const o = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('a4carmenu.opts') || '{}') };
+    const kept = JSON.parse(localStorage.getItem('a4carmenu.opts') || '{}'), o = { ...DEFAULTS, ...kept };
+    if (kept.wheels && !kept.rimSize) o.rimSize = rimSize({ wheels: kept.wheels });      // from before sizes could be chosen: as it was
     if (!BUMPERS[o.bumpers]) o.bumpers = DEFAULTS.bumpers;
     delete o.rims; delete o.rearLights;  // options of v1.0 and v1.1
     return o;
@@ -194,12 +195,12 @@ let cubes = {};                    // the reflection images by gloss: only it ch
 const cubesFor = (o) => cubes[o ? o.gloss : 'stock'] ||= reflections(car, o);
 
 let shape = {}, shown = '';        // the meshes with the chosen wheels and bumpers, and which the graphics card has
-const shapeOf = (o) => `${o.wheels} ${o.bumpers}`;
+const shapeOf = (o) => `${o.wheels} ${o.rimSize} ${o.bumpers}`;
 /** asks the worker for the chosen wheels and bumpers, if the preview does not have them yet */
 function askShape() {
   if (shown === shapeOf(opts)) return;
   $('busy').hidden = false;
-  worker.postMessage({ prepare: { id: ++asked, car: model.id, opts: { wheels: opts.wheels, bumpers: opts.bumpers } } });
+  worker.postMessage({ prepare: { id: ++asked, car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers } } });
 }
 function shapeReady({ shape: of, tires, exterior, body, region }) {
   $('busy').hidden = true;
@@ -372,10 +373,11 @@ function syncControls() {
   markSeg('wheels', opts.wheels);
   $('wheels').querySelector('[data-v=a5]').disabled = !haveDonor && !IN_CAR;
   $('wheelsHint').textContent = OWN[opts.wheels]
-    ? 'Modelled for this project: larger rim, flatter tyre, in the 3D model and the main menu picture.'
+    ? 'Modelled for this project, on all screens.'
     : haveDonor
     ? (opts.wheels === 'a5' ? "The A5's tyre and rim on your car, in the 3D model. Audi's main menu picture shows this rim too." : "Audi's design for this car, now in the main menu picture too (Audi shows the A5's rim there).")
     : `The A5 design needs ${DONOR.name}.kzb: backup mode copies it to a4carmenu_backup/ (backups from before ${DONOR.label} wheels existed don't have it; run backup again).`;
+  $('rimSize').value = opts.rimSize; $('rimOut').textContent = `${opts.rimSize}″`;
   if (car && !haveBoot()) opts.boot = 'off';
   markSeg('bumpers', opts.bumpers);
   $('bumpersHint').textContent = { a4: "Audi's, as in the MMI's 3D model.", sline: "Front and rear of model year 2019, modelled for this project. The grille stays Audi's.",
@@ -403,7 +405,7 @@ function controls() {
     $('swatches').insertBefore(b, $('swatches').querySelector('.custom'));
   }
   $('paint').oninput = (e) => { opts.paint = e.target.value; update(); };
-  for (const id of ['gloss', 'lowerCm', 'windowTint']) {
+  for (const id of ['gloss', 'rimSize', 'lowerCm', 'windowTint']) {
     $(id).oninput = (e) => { opts[id] = +e.target.value; update(); };
   }
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
@@ -464,7 +466,7 @@ function controls() {
 
 function summary(o) {
   return [model.label, `paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
-    `${OWN[o.wheels] ? OWN[o.wheels].replace('″', ' inch') : o.wheels.toUpperCase()} rims`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
+    `${OWN[o.wheels] || o.wheels.toUpperCase()} rims, ${rimSize(o)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
     `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${BOOT[o.boot].label}`] : [])].join(', ');
 }
 
