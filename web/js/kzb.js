@@ -128,9 +128,9 @@ export class CarFile {
   }
 
   lights(scene) {
-    const names = scene === 'driveSelect'
-      ? ['/Scenes/B9_driveSelect/Point Light1', '/Scenes/B9_driveSelect/Point Light']
-      : ['/Scenes/B9/CarmenueObjects/Point Light_1', '/Scenes/B9/CarmenueObjects/Point Light_2'];
+    const at = '/Scenes/' + (this.model.scene || 'B9'), names = scene === 'driveSelect'
+      ? [at + '_driveSelect/Point Light1', at + '_driveSelect/Point Light']
+      : [at + '/CarmenueObjects/Point Light_1', at + '/CarmenueObjects/Point Light_2'];
     return names.map((n) => ({ pos: this.prop(n, P.SRT).slice(7, 10), color: this.prop(n, P.LIGHT_COLOR).slice(0, 3),
       att: this.prop(n, P.LIGHT_ATT)[0] }));
   }

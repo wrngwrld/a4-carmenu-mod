@@ -44,7 +44,7 @@ export const PAGES = [
 // pages whose picture does not touch the car: icons, things on the road, pictures that cover everything
 const APART = new Set(['0_Default_Position', 'Tempowarnung', 'Fahrzeuginfo', 'Datum_Uhrzeit', 'PEA', 'Lane_Assist', 'Audi_Pre_Sense',
   'HUD', 'Garagentor_Anlernen_Innenspiegel']);
-const ROOT = '/Layers/carMenu_B9_root/', LAYERS = ROOT + 'carMenue_complete_offscreen/overlays/';
+const root = (car) => `/Layers/carMenu_${car.model.scene || 'B9'}_root/`, OVERLAYS = 'carMenue_complete_offscreen/overlays/';
 const CHANNEL = { TRANSLATION_X: 'tx', TRANSLATION_Y: 'ty', TRANSLATION_Z: 'tz', ROTATION_X: 'rx', ROTATION_Y: 'ry', ROTATION_Z: 'rz', VectorX: 'att' };
 const round = (v) => Math.round(v * 1e4) / 1e4 + 0;
 
@@ -87,7 +87,7 @@ export function carPages(car) {
     const page = { id, label, pos: vec(v, 'CarmenueObjects'), rot: vec(v, 'CarmenueObjects', R),
       lights: [0, 1].map((k) => ({ pos: vec(v, 'Point Light' + k), att: v[`Point Light${k}.att`] })),
       body: vec(v, 'ReflectionAdjustmentNode'), glass: vec(v, 'WindowReflectionAdjustmentNode'),
-      overlays: layers.map((n) => layer(car, LAYERS + n)) };
+      overlays: layers.map((n) => layer(car, root(car) + OVERLAYS + (car.model.layers?.[n] || n))) };
     if (!APART.has(id)) {                    // file offsets of pos: a lowered car is raised there
       page.at = vec(where, 'CarmenueObjects');
       // some pages have a second clip for right-hand drive. The seats page is a mix of both on every car (seen on
@@ -106,14 +106,14 @@ export function carPages(car) {
   });
 }
 
-const DRIVE = ROOT + 'driveSelect_complete_offscreen/driveSelect_shift/';
+const DRIVE = 'driveSelect_complete_offscreen/driveSelect_shift/';
 const MODES = { comfort: ['overlays/Comfort', 'overlays/Shadow'], efficiency: ['overlays/Efficiency', 'overlays/Shadow'],
   dynamic: ['overlays/Dynamic', 'overlays/Shadow', 'overlays_x1/Dynamic_top'] };
 /** Audi drive select: for each mode [picture, x, y, kind], x and y in the group of the pictures */
 export function driveModes(car) {
   const cents = (v) => Math.round(v * 100) / 100;
   return Object.fromEntries(Object.entries(MODES).map(([mode, layers]) => [mode, layers.map((n) => {
-    const { img, x, y } = layer(car, DRIVE + n);
+    const { img, x, y } = layer(car, root(car) + DRIVE + n);
     return [img, cents(x), cents(y), n.includes('Shadow') ? 'shadow' : n.includes('_top') ? 'top' : 'floor'];
   })]));
 }

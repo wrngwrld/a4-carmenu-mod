@@ -122,7 +122,7 @@ export function atlasMasks(car) {
   const paint = maxFilter(uvMask(ext, new Set([MAT.PAINT])), S, S, 7);
   const keep = boxMask(S, S, car.model.keep);
   const alu = uvMask(ext, new Set([MAT.ALU]));
-  const frameBox = boxMask(S, S, [GRILLE_FRAME]), rails = boxMask(S, S, [ROOF_RAILS]);
+  const frameBox = boxMask(S, S, [car.model.frame || GRILLE_FRAME]), rails = boxMask(S, S, car.model.rails || [ROOF_RAILS]);
   const region = new Uint8Array(S * S);
   for (let i = 0; i < S * S; i++) {
     if (paint[i] && !others[i] && !keep[i]) region[i] = 1;
@@ -263,10 +263,20 @@ export function doorPng(im, name, outlines, opts) {
   return fit({ ...im.img, data: doorPicture(im.img, outlines, opts) }, im.img.data, im.png, im.length, name, true);
 }
 
+/** In Audi's A5 Coupé the windows have the headlights' glass and the other way round (they are quite clear on the MMI):
+ *  the two materials' numbers in the mesh change places, so that the tint works as in the other cars. */
+function swapGlass(orig, model) {
+  const out = Uint8Array.from(orig), dv = new DataView(out.buffer), subs = new CarFile(orig, model).meshLayout('Glas').subs;
+  const at = (mat) => subs.find((s) => s.mat === mat).off - 12, [a, b] = [at(MAT.GLASS), at(MAT.HEADLIGHT_GLASS)], no = dv.getUint32(a, true);
+  dv.setUint32(a, dv.getUint32(b, true), true); dv.setUint32(b, no, true);
+  return out;
+}
+
 /** the car menu file to start from and its body texture's pixels: Audi's, or with other wheels in it.
  *  donor: the bytes of CARMENU_AU493, needed for wheels 'a5'; own: data/wheels.json, for the keys of OWN, with
  *  data/sline.json and data/rs4.json as its `sline` and `rs4`, for the bumpers. */
 export function baseCar(orig, model, opts, donor, own) {
+  if (model.glassSwapped) orig = swapGlass(orig, model);
   if (opts.wheels === 'a5' && !donor) throw new Error(`the A5 wheels need ${DONOR.name}.kzb (from the backup)`);
   const made = OWN[opts.wheels] ? ownWheels(orig, model, own, opts.wheels) : opts.wheels === 'a5' ? swapWheels(orig, model, donor) : { bytes: orig, atlas: null };
   const base = { ...made, bytes: resize(made.bytes, model, opts) }, car = new CarFile(base.bytes, model);
