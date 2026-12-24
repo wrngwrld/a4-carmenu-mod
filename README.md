@@ -23,6 +23,9 @@ Changed your mind? Do it again from the driver's seat, as often as you like, or 
 there is a new version of this project, the page offers it: **the phone downloads the update and puts it on the SD card in
 the car.**
 
+The **Tools** page (link at the top) takes screenshots of the MMI, shows and downloads them and the logs, says what is
+installed, makes a report for an issue, and restarts the MMI.
+
 Tried in a car: A4 Avant, iPhone, from the PIN to the restart. It is as careful as the installer on the SD card, because it is the
 same one: nothing is written unless every file has arrived whole and the MMI's own files are safely copied. Without the PIN
 nobody gets in. [How to set it up](#the-easy-way-from-your-phone) · [How it works inside](wifi_card/README.md)
@@ -258,7 +261,7 @@ modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in step 5
 |---|---|
 | `sd_package/mod/` | the M.I.B. script (`custom.sh`; `command.sh` forwards to it for older M.I.B. releases), `a4carmenu/MODE`, `a4carmenu/sha256.py` (checksums with M.I.B.'s micropython) |
 | `web/` | the customizer (static HTML and JavaScript, no build step; uses [fflate](https://github.com/101arrowz/fflate), MIT) |
-| `wifi_card/` | the Wi-Fi card: `server.py` (runs on the MMI), `update.sh` (updates over the phone), `files.txt` (what is on the card); `tools/make_wifi_card.sh` makes it |
+| `wifi_card/` | the Wi-Fi card: `server.py` (runs on the MMI), `update.sh` (updates over the phone), `web/tools.html` and `web/shots.sh` (Tools page and its screenshots), `files.txt` (what is on the card); `tools/make_wifi_card.sh` makes it |
 | `rescue_card/` | SWDL rescue card (see its README) |
 | `files/` | `SHA256SUMS` (the original and the ready-made files), `dir_AU492.json` (file directory of the car menu file, input for the build); after setup also the `.kzb` files |
 | `make_files.sh` | builds all `.kzb` files from the firmware archive and checks them |

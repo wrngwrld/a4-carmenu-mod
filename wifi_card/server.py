@@ -22,6 +22,10 @@ try:
     import binascii
 except ImportError:
     import ubinascii as binascii
+try:
+    import uos as os
+except ImportError:
+    import os
 
 ADDRESS, PORT, SECONDS, WEB, BACKUP, LOOK = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5], sys.argv[6]
 CARS = ('AU492', 'AU491')
@@ -30,6 +34,9 @@ ORIGINALS = [f + '_' + c + '.kzb' for c in CARS for f in FILES] + ['CARMENU_AU49
     n + '_NavigationPlus.canim' for n in ('A4', 'A4_quattro', 'A4_avant', 'A4_avant_quattro')]
 TYPES = {'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8', 'css': 'text/css; charset=utf-8',
          'json': 'application/json', 'woff2': 'font/woff2'}
+CARD = LOOK + '/..'
+SHOTS = CARD + '/a4screens'
+LOGS = {'installer.txt': CARD + '/a4carmenu_log.txt', 'wifi-test.txt': CARD + '/a4wifi_log.txt', 'screenshots.txt': SHOTS + '/dmdt.txt'}
 CHUNK = 8192
 BOOT_MAX = 2000000
 
@@ -140,11 +147,12 @@ def give(c, path, kind):
     head(c, '200 OK', kind, n)
     f = open(path, 'rb')
     try:
-        while True:
-            b = f.read(CHUNK)
+        while n > 0:                                      # a log may grow meanwhile: not more than announced
+            b = f.read(min(CHUNK, n))
             if not b:
                 break
             send(c, b)
+            n -= len(b)
     finally:
         f.close()
 
@@ -269,6 +277,81 @@ def update(c, text):
     return True
 
 
+def text_of(path):
+    try:
+        f = open(path)
+    except OSError:
+        return ''
+    t = f.read(4000)
+    f.close()
+    return t
+
+
+def note(name, text):
+    f = open(LOOK + '/' + name, 'w')
+    f.write(text)
+    f.close()
+
+
+def is_shot(name):
+    return len(name) == 8 and name[4:] == '.png' and all([x in '0123456789' for x in name[:4]])
+
+
+def tools(c, method, path, rest, size):
+    """the Tools page: what is installed, logs, screenshots (web/shots.sh takes them), restart; True: there is an order"""
+    if method == 'GET' and path == '':
+        out = ['version ' + text_of(WEB + '/../VERSION').strip(), 'left %d' % max(0, left)]
+        out += ['file ' + x for x in text_of(LOOK + '/status.txt').split('\n') if x]
+        state = text_of(LOOK + '/shots.txt').split()
+        out.append('shots ' + (' '.join(state[:3]) if len(state) == 4 else 'none 0 0'))
+        try:
+            names = [x for x in os.listdir(SHOTS) if is_shot(x)]
+        except OSError:
+            names = []
+        out += ['shot %s %d' % (x, size_of(SHOTS + '/' + x)) for x in sorted(names)]
+        out += ['log %s %d' % (x, size_of(LOGS[x])) for x in sorted(LOGS) if size_of(LOGS[x]) > 0]
+        reply(c, '200 OK', '\n'.join(out) + '\n')
+    elif method == 'GET' and path[:5] == '/log/' and path[5:] in LOGS:
+        give(c, LOGS[path[5:]], 'text/plain; charset=utf-8')
+    elif method == 'GET' and path[:6] == '/shot/' and is_shot(path[6:]):
+        give(c, SHOTS + '/' + path[6:], 'image/png')
+    elif method == 'DELETE' and path[:6] == '/shot/' and is_shot(path[6:]):
+        try:
+            os.remove(SHOTS + '/' + path[6:])
+            reply(c, '200 OK', 'ok')
+        except OSError:
+            reply(c, '404 Not Found', 'not there')
+    elif method == 'POST' and path == '/shoot':
+        q = fields(body(c, rest, size))
+        try:
+            count, pause = int(q.get('count', '1')), int(q.get('pause', '3'))
+        except ValueError:
+            count = pause = 0
+        if not (1 <= count <= 90 and 1 <= pause <= 30):
+            reply(c, '400 Bad Request', 'unexpected number')
+        elif text_of(LOOK + '/shots.txt')[:4] in ('', 'none'):
+            reply(c, '409 Conflict', 'this MMI cannot take screenshots')
+        elif text_of(LOOK + '/shots.txt')[:7] == 'running' or size_of(LOOK + '/shoot.txt') > 0:
+            reply(c, '409 Conflict', 'already running')
+        else:
+            note('shoot.txt', '%d %d end\n' % (count, pause))
+            reply(c, '200 OK', 'ok')
+    elif method == 'POST' and path == '/stop':
+        note('stop.txt', 'stop\n')
+        reply(c, '200 OK', 'ok')
+    elif method == 'POST' and path == '/restart':
+        note('order.txt', 'DO reboot end\n')
+        say('order from the phone: restart the MMI')
+        try:
+            reply(c, '200 OK', 'ok')
+        except Gone:
+            pass
+        return True
+    else:
+        refuse(c, rest, size, '404 Not Found', 'not there')
+    return False
+
+
 def handle(c):
     """answers one request; True: there is an order for the installer"""
     global wrong
@@ -330,6 +413,8 @@ def handle(c):
         take(c, path[7:], rest, size)
     elif method == 'POST' and path == '/update':
         return update(c, body(c, rest, size, 20000))
+    elif path == '/tools' or path[:7] == '/tools/':
+        return tools(c, method, path[6:], rest, size)
     elif method == 'POST' and path in ('/install', '/restore'):
         return order(c, path[1:], fields(body(c, rest, size)))
     else:

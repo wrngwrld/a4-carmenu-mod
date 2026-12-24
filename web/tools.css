@@ -1,0 +1,34 @@
+/* The Tools page in the car (tools.html): one column, the MMI's screenshots first. */
+.tools .top, .tools main, .tools > .block { max-width: 760px; }
+.tools main { margin: 0 auto 60px; }
+.tools .top { padding-bottom: 12px; }
+.tools > .block { margin: 0 auto; }
+.block { padding: 26px 0; border-top: 1px solid var(--line); }
+.block h2 { margin-bottom: 6px; }
+.block .hint { max-width: 62ch; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.row a.button { text-decoration: none; }
+
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 16px 0 0; }
+.shots button { padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #000; cursor: pointer; aspect-ratio: 5 / 3; }
+.shots img { width: 100%; height: 100%; object-fit: contain; display: block; }
+#more { margin-top: 12px; }
+
+#files { width: 100%; border-collapse: collapse; margin: 10px 0 0; font-size: 15px; }
+#files td { padding: 9px 0; border-top: 1px solid var(--line); }
+#files tr:first-child td { border-top: 0; }
+#files td:last-child { text-align: right; color: var(--dim); }
+#files .ours { color: var(--ok); }
+#files .odd { color: #f0a0a0; }
+#state { margin: 6px 0 0; }
+
+#logs details { border-top: 1px solid var(--line); }
+#logs details:first-child { border-top: 0; }
+#logs summary { padding: 12px 0; cursor: pointer; }
+#logs pre { max-height: 50vh; overflow: auto; margin: 0 0 12px; padding: 12px; border-radius: 8px; background: #101215; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.tick { display: flex; gap: 10px; align-items: center; margin-top: 14px; min-height: 28px; }
+.tick input { width: 20px; height: 20px; accent-color: var(--red); }
+
+dialog { width: min(860px, calc(100vw - 24px)); max-width: none; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--dash); color: var(--alu); }
+dialog::backdrop { background: rgba(0, 0, 0, 0.75); }
+dialog img { width: 100%; display: block; border-radius: 6px; background: #000; }

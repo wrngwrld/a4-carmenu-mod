@@ -143,7 +143,25 @@ sha() { "$mp" "$PKG/sha256.py" "$1" 2>/dev/null; }
 # Flush to disk if the unit has sync (the RCC has none, the MMX is not confirmed): never a reason to stop.
 flush() { ${A4_SYNC:-sync} 2>/dev/null; return 0; }      # A4_SYNC: host tests only
 
+# restart_mmi: the clean way (the same command as the CarPlay mod of luka-dev/mib2q-carplay-rgi)
+restart_mmi() {
+    RESTART=${A4_RESTART:-}         # host tests only
+    if [ -z "$RESTART" ] && [ -z "${A4_TDIR:-}" ] && [ -f /net/rcc/usr/apps/mib2_ioc_flash ]; then
+        RESTART="on -f rcc /usr/apps/mib2_ioc_flash reboot"
+    fi
+    if [ -n "$RESTART" ]; then
+        say "The MMI restarts by itself now. If it does not within a minute: hold the volume knob until it does."
+        flush; sleep "${A4_WAIT:-3}"
+        $RESTART >/dev/null 2>&1 || say "It could not be restarted from here: hold the volume knob until it restarts."
+    else
+        say "Restart the MMI${1:-}: hold the volume knob until it restarts."
+    fi
+}
+
 BK=$CARD/a4carmenu_backup
+STAT=$CARD/a4carmenu_status.txt         # MODE wifi: which file is Audi's and which is ours, for the Tools page
+[ "$MODE" = wifi ] && ( : > "$STAT" ) 2>/dev/null
+stat() { [ "$MODE" = wifi ] && ( echo "$*" >> "$STAT" ) 2>/dev/null; return 0; }
 INSTALLED=$BK/installed_sha256.txt      # "NAME SHA256" of every file this card installed
 
 # source NAME: sets SRC and WANT for this MODE, non-zero if the card has no good copy
@@ -176,9 +194,9 @@ check_all() {
         now=$(sha "$TDIR/$n.kzb")
         case " $OSHA $MSHA $OLD " in
             *" ${now:-none} "*) ;;
-            *) fail "$n on this unit is not the file this package was made for (sha256 $now)" ;;
+            *) stat "$n unknown"; fail "$n on this unit is not the file this package was made for (sha256 $now)" ;;
         esac
-        if [ "$now" = "$OSHA" ]; then say "$n: original"; else say "$n: modified"; fi
+        if [ "$now" = "$OSHA" ]; then say "$n: original"; stat "$n original"; else say "$n: modified"; stat "$n modified"; fi
         case $MODE in backup|wifi) continue ;; esac
         [ "$MODE" = install ] && [ -z "$MSHA" ] && fail "this package has no look for the $LABEL: make one with the customizer"
         source_for $n || fail "$SRC on the card is damaged or missing (copy the package again)"
@@ -264,8 +282,20 @@ if [ "$MODE" = wifi ]; then
     [ -n "$IP" ] || fail "the MMI's Wi-Fi hotspot is off: switch it on, connect the phone and run this again"
     L=$CARD/a4carmenu_look
     mkdir -p "$L" && rm -f "$L"/* && can_write "$L" || fail "the card cannot be written"
+    b=none
+    if [ -f "$BOOTPLAY" ]; then
+        b=$(sha "$BOOTPLAY")
+        if [ -f "$INSTALLED" ] && grep "^BOOT $b\$" "$INSTALLED" >/dev/null 2>&1; then b=modified; else b=original; fi
+    fi
+    stat "BOOT $b"; mv -f "$STAT" "$L/status.txt" 2>/dev/null
+    # screenshots for the Tools page, beside the server; it ends when shots.on is gone
+    if [ -f "$PKG/web/shots.sh" ]; then
+        echo $$ > "$L/shots.on"
+        /bin/sh "$PKG/web/shots.sh" "$CARD" "$L" $$ < /dev/null > /dev/null 2>&1 &
+    fi
     # port 49152: the one that Audi's firewall lets in from the hotspot
     "$mp" "$PKG/server.py" "$IP" "${A4_PORT:-49152}" "${A4_SECS:-1800}" "$PKG/web" "$BK" "$L" 2>&1 | while IFS= read -r l; do say "$l"; done
+    rm -f "$L/shots.on"
     MODE=; new=
     [ -f "$L/order.txt" ] && while read -r k a b; do
         case $k in CAR) new=$a ;; DO) [ "$b" = end ] && MODE=$a ;; BSHA) BSHA=$b ;; esac
@@ -277,6 +307,7 @@ if [ "$MODE" = wifi ]; then
             cp "$PKG/update.sh" "$L/update.sh" 2>/dev/null || fail "the card cannot be written"
             # one line: the shell must not read on in this file once it has been replaced
             say "--- update of the card"; if /bin/sh "$L/update.sh" "$CARD" "$mp"; then flush; exec /bin/sh "$D/custom.sh"; else exit 1; fi ;;
+        reboot) flush; restart_mmi; exit 0 ;;
         *) say "Nothing was sent. Nothing on the MMI was changed."; exit 0 ;;
     esac
     case " $CARS " in *" ${new:-none} "*) ;; *) fail "unknown car in the order" ;; esac
@@ -388,8 +419,7 @@ elif [ "$MODE" = restore ] && [ -f "$BOOTPLAY" ] && boot_ours "$(sha "$BOOTPLAY"
     if boot_back; then say "boot animation: the one from before is back"; else say "boot animation: not changed ($ERR)"; fi
 fi
 
-# 5. Give the unit time to write everything to its flash memory, then restart it the clean way (the same command as the
-# CarPlay mod of luka-dev/mib2q-carplay-rgi). Only here, after success: after FAILED the MMI must not restart.
+# 5. Give the unit time to write everything to its flash memory, then restart it. Only here, after success: after FAILED the MMI must not restart.
 SAVE=${A4_WAIT:-20}
 say "Saving: please wait $SAVE seconds, do not restart yet."
 flush; sleep "$SAVE"; flush
@@ -398,15 +428,5 @@ if [ "$MODE" = install ]; then
 else
     say "DONE: original $LABEL in place on all screens."
 fi
-RESTART=${A4_RESTART:-}         # host tests only
-if [ -z "$RESTART" ] && [ -z "${A4_TDIR:-}" ] && [ -f /net/rcc/usr/apps/mib2_ioc_flash ]; then
-    RESTART="on -f rcc /usr/apps/mib2_ioc_flash reboot"
-fi
-if [ -n "$RESTART" ]; then
-    say "The MMI restarts by itself now. If it does not within a minute: hold the volume knob until it does."
-    flush; sleep "${A4_WAIT:-3}"
-    $RESTART >/dev/null 2>&1 || say "It could not be restarted from here: hold the volume knob until it restarts."
-else
-    say "Restart the MMI to see it: hold the volume knob until it restarts."
-fi
+restart_mmi " to see it"
 exit 0

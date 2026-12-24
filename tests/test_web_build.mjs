@@ -10,6 +10,7 @@ import { CarFile } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { carPages, driveModes } from '../web/js/pages.js';
 import { decodePng } from '../web/js/png.js';
+import { installed, read } from '../web/js/tools.js';
 import { choose, isBeta, newer } from '../web/js/versions.js';
 import { DONOR, halfRoundTrip, OWN, ownWheels, resize, rimSize, SIZES, swapWheels } from '../web/js/wheels.js';
 
@@ -111,7 +112,7 @@ if (built) {
 // index.html asks for the current version of every script before it starts them
 if (built) {
   const { readdirSync } = await import('node:fs'), html = readFileSync(root + 'web/index.html', 'utf8');
-  const missing = readdirSync(root + 'web/js').filter((f) => f.endsWith('.js') && !html.includes(`'${f.slice(0, -3)}'`));
+  const missing = readdirSync(root + 'web/js').filter((f) => f.endsWith('.js') && f !== 'tools.js' && !html.includes(`'${f.slice(0, -3)}'`));
   check('index.html refreshes all scripts', !missing.length, missing.join());
 }
 // the car's own door on two pages of the car menu
@@ -214,6 +215,16 @@ if (donorBytes && part('rims')) {
   let threw = '';
   try { await buildAll({ ...orig, [DONOR.name]: undefined }, model, wheels, { ...DEFAULTS, wheels: 'a5' }); } catch (e) { threw = e.message; }
   check('A5 without the file: clear error', /CARMENU_AU493/.test(threw), threw);
+}
+// the Tools page: what the server says, in words
+if (part('basics')) {
+  const set = (id, st) => ['MAINWIZARD', 'CARMENU', 'OPS'].map((n, i) => [`${n}_${id}`, Array.isArray(st) ? st[i] : st]);
+  const r = read('version v1.5\nleft 1700\nfile OPS_AU492 modified\nfile BOOT none\nshots running 3 20\nshot 0001.png 292352\nlog installer.txt 900\n');
+  check('tools: answer read', r.version === 'v1.5' && r.files.length === 2 && r.state === 'running' && r.done === 3 && r.count === 20 && r.shots[0].size === 292352 && r.logs[0].name === 'installer.txt');
+  check('tools: originals', /originals are in place/.test(installed([...set('AU492', 'original'), ...set('AU491', 'original')])));
+  check('tools: a look', installed([...set('AU492', 'modified'), ...set('AU491', 'original')]) === 'Your look is installed: A4 Avant.');
+  check('tools: half a look', /only partly/.test(installed(set('AU492', ['modified', 'original', 'modified']))));
+  check('tools: unknown files', /neither/.test(installed(set('AU492', ['unknown', 'original', 'original']))));
 }
 // which release a card is offered
 if (part('basics')) {

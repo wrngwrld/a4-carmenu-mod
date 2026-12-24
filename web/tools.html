@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#17191d">
+<title>Tools: A4 MMI customizer</title>
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tools.css">
+</head>
+<body class="tools">
+<header class="top">
+  <div>
+    <h1>Tools</h1>
+    <p class="lede" id="lede">Screenshots, logs and what is installed on your MMI.</p>
+  </div>
+  <a class="guide" href="index.html?car">Back to the customizer</a>
+</header>
+
+<p id="away" class="block" hidden>This page works in the car: open the address that the MMI shows when you run the Wi-Fi card.</p>
+<main id="tools" hidden>
+  <section class="block" aria-labelledby="hShots">
+    <h2 id="hShots">Screenshots</h2>
+    <p class="hint">Tap a button, then go through the menus on the MMI. The pictures are kept on the SD card. They show what is on
+      the screen: look for names, phone numbers and places before you share one.</p>
+    <div class="row">
+      <button id="one" class="button metal">Take one now</button>
+      <button id="many" class="button">Take 20, one every 5 seconds</button>
+      <button id="stop" class="button" hidden>Stop</button>
+    </div>
+    <p class="hint" id="shotState" role="status" aria-live="polite"></p>
+    <div id="shots" class="shots"></div>
+    <button id="more" class="button quiet small" hidden>Show older ones</button>
+  </section>
+
+  <section class="block" aria-labelledby="hState">
+    <h2 id="hState">On the MMI</h2>
+    <p id="state"></p>
+    <table id="files"></table>
+    <p class="hint" id="card"></p>
+  </section>
+
+  <section class="block" aria-labelledby="hLogs">
+    <h2 id="hLogs">Logs</h2>
+    <div id="logs"></div>
+  </section>
+
+  <section class="block" aria-labelledby="hReport">
+    <h2 id="hReport">Something wrong?</h2>
+    <p class="hint">Status and logs in one file, to attach to an <a href="https://github.com/wrngwrld/mmi-car-customizer/issues" target="_blank" rel="noopener">issue on GitHub</a>.</p>
+    <label class="tick"><input type="checkbox" id="withShots"> <span>With the screenshots</span></label>
+    <div class="row"><button id="report" class="button">Download report</button></div>
+    <p class="hint" id="reportState" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="block" aria-labelledby="hRestart">
+    <h2 id="hRestart">Restart the MMI</h2>
+    <p class="hint">Sound and navigation are gone for about a minute. This page ends; to come back, run the script again.</p>
+    <div class="row"><button id="restart" class="button">Restart the MMI</button><button id="no" class="button quiet" hidden>Cancel</button></div>
+    <p class="hint" id="restartState" role="status" aria-live="polite"></p>
+  </section>
+</main>
+
+<dialog id="view" aria-label="Screenshot">
+  <img id="viewImg" alt="">
+  <div class="row"><a id="save" class="button metal">Download</a><button id="del" class="button">Delete</button><button id="close" class="button quiet">Close</button></div>
+</dialog>
+<script type="module" src="js/tools.js"></script>
+</body>
+</html>

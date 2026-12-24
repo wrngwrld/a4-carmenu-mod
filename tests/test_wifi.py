@@ -179,6 +179,64 @@ now = tree(UP + '/mod')
 check('update: in place', rc == 0 and all(now[p] == d for p, d in newer.items()) and now['a4carmenu/VERSION'] == b'v9.9\n' and now['a4carmenu/MODE'] == b'wifi\n', said)
 check('update: the old version is kept', {k: v for k, v in first.items() if k != 'a4carmenu/MODE'} == tree(UP + '/a4carmenu_previous'))
 
+# the Tools page: status, logs, screenshots (with a stand-in for the MMI's display tool), restart
+shutil.rmtree(T + '/a4screens', ignore_errors=True)
+s = Server()
+for m, p in (('GET', '/tools'), ('GET', '/tools/log/installer.txt'), ('GET', '/tools/shot/0001.png'), ('DELETE', '/tools/shot/0001.png'), ('POST', '/tools/shoot'), ('POST', '/tools/restart')):
+    check('tools need the PIN: %s %s' % (m, p), s.ask(m, p, 'x' if m == 'POST' else None)[0] == 403)
+s.login()
+open(LOOK + '/status.txt', 'w').write('OPS_AU492 modified\nBOOT none\n')
+open(T + '/a4carmenu_log.txt', 'w').write('a line\n')
+info = lambda: s.ask('GET', '/tools')[1].decode().split('\n')
+got = info()
+check('tools: status', 'file OPS_AU492 modified' in got and 'file BOOT none' in got and 'log installer.txt 7' in got and got[0].startswith('version ') and 'shots none 0 0' in got, got)
+check('tools: log', s.ask('GET', '/tools/log/installer.txt')[1] == b'a line\n')
+check('tools: no helper, no pictures', s.ask('POST', '/tools/shoot', 'count=1')[0] == 409)
+for p in ('/tools/log/../secret.txt', '/tools/log/secret.txt', '/tools/shot/../log.txt', '/tools/shot/00a1.png', '/tools/shot/00001.png', '/tools/x'):
+    check('tools: not given out: ' + p, s.ask('GET', p)[0] == 404)
+open(T + '/dmdt', 'w').write('#!/bin/sh\n[ "$1" = ts ] && echo picture > "$3"\nexit 0\n')
+os.chmod(T + '/dmdt', 0o755)
+os.makedirs(T + '/tmp')
+
+
+def helper(dmdt, number):
+    open(LOOK + '/shots.on', 'w').write(str(number) + '\n')
+    return subprocess.Popen([SHELL, ROOT + '/web/shots.sh', T, LOOK, str(number)], env=dict(os.environ, A4_DMDT=T + dmdt, A4_TMP=T + '/tmp'))
+
+
+def until(what, seconds=20):
+    end = time.time() + seconds
+    while time.time() < end:
+        if what():
+            return True
+        time.sleep(0.2)
+    return False
+
+
+shots = lambda: [x.split()[1] for x in info() if x.startswith('shot ')]
+h = helper('/dmdt', 1)
+check('shots: ready', until(lambda: 'shots idle 0 0' in info()))
+for q in ('count=0', 'count=91', 'count=x', 'count=1&pause=0', 'count=1;reboot'):
+    check('shots: refused ' + q, s.ask('POST', '/tools/shoot', q)[0] == 400)
+check('shots: one', s.ask('POST', '/tools/shoot', 'count=1&pause=1')[0] == 200 and until(lambda: shots() == ['0001.png'] and 'shots idle 1 1' in info()), info())
+check('shots: not two at a time', s.ask('POST', '/tools/shoot', 'count=30&pause=1')[0] == 200 and s.ask('POST', '/tools/shoot', 'count=1')[0] == 409)
+check('shots: running', until(lambda: len(shots()) >= 2) and any(x.startswith('shots running ') for x in info()), info())
+s.ask('POST', '/tools/stop', '')
+check('shots: stopped', until(lambda: any(x.startswith('shots idle ') for x in info())), info())
+n = len(shots())
+check('shots: picture', s.ask('GET', '/tools/shot/0001.png')[1] == b'picture\n' and s.ask('GET', '/tools/shot/0001.png')[2]['Content-Type'] == 'image/png')
+check('shots: deleted', s.ask('DELETE', '/tools/shot/0001.png')[0] == 200 and s.ask('GET', '/tools/shot/0001.png')[0] == 404 and s.ask('DELETE', '/tools/shot/0001.png')[0] == 404 and len(shots()) == n - 1)
+for f in shots():
+    s.ask('DELETE', '/tools/shot/' + f)
+open(T + '/a4screens/0089.png', 'w').write('x')           # numbers go on after the highest, 0089 is not octal
+s.ask('POST', '/tools/shoot', 'count=1')
+check('shots: numbers go on', until(lambda: '0090.png' in shots()), shots())
+os.remove(LOOK + '/shots.on')
+check('shots: helper ends with the server', h.wait(10) == 0)
+h = helper('/nothing', 2)
+check('shots: no display tool', h.wait(10) == 1 and 'shots none 0 0' in info() and s.ask('POST', '/tools/shoot', 'count=1')[0] == 409)
+check('restart', s.ask('POST', '/tools/restart', '')[0] == 200 and s.p.wait(5) == 0 and open(LOOK + '/order.txt').read() == 'DO reboot end\n')
+
 s = Server()
 check('version', s.login()[0] == 303 and s.ask('GET', '/version')[1] == open(T + '/card/mod/a4carmenu/VERSION', 'rb').read())
 s.stop()
@@ -201,6 +259,26 @@ os.chmod(T + '/ifconfig', 0o755)
 env = dict(os.environ, A4_TDIR=unit, A4_MP=sys.executable, A4_IFCONFIG=T + '/ifconfig', A4_PORT=str(free_port()), A4_SECS='1', A4_WAIT='0', A4_SYNC='true')
 r = subprocess.run([SHELL, T + '/card/mod/custom.sh'], env=env, capture_output=True, text=True)
 check('installer: unknown files', r.returncode == 1 and 'PIN' not in r.stdout and open(unit + '/OPS_AU492.kzb').read() == 'not audi', r.stdout + r.stderr)
+# the whole script: status for the Tools page, the helper beside the server, and a restart from the phone
+AUDI = ROOT + '/files/'
+if os.path.exists(AUDI + 'OPS_AU492.orig.kzb'):
+    for f in FILES:
+        shutil.copy('%s%s_AU492.orig.kzb' % (AUDI, f), '%s/%s_AU492.kzb' % (unit, f))
+    open(T + '/again', 'w').write('#!/bin/sh\necho x >> "%s/restarts"\n' % T)
+    os.chmod(T + '/again', 0o755)
+    shutil.rmtree(BK)
+    env.update(A4_SECS='60', A4_RESTART=T + '/again', A4_DMDT=T + '/dmdt', A4_TMP=T + '/tmp', PYTHONUNBUFFERED='1', A4_BOOTPLAY=T + '/none/splash.canim')
+    p = subprocess.Popen([SHELL, T + '/card/mod/custom.sh'], env=env, stdout=open(T + '/said', 'w'), stderr=subprocess.STDOUT)
+    until(lambda: 'Stops by itself' in open(T + '/said').read(), 60)
+    s = Server.__new__(Server)
+    s.port, s.cookie, s.pin = int(env['A4_PORT']), '', re.search(r'PIN: (\d{4})', open(T + '/said').read())[1]
+    s.login()
+    until(lambda: 'shots idle 0 0' in info())
+    got = info()
+    check('script: status', sum(x.endswith('_AU492 original') for x in got) == 5 and 'file BOOT none' in got and 'shots idle 0 0' in got, got)
+    s.ask('POST', '/tools/restart', '')
+    check('script: restart', p.wait(20) == 0 and open(T + '/restarts').read() == 'x\n' and 'Nothing was sent' not in open(T + '/said').read(), open(T + '/said').read()[-500:])
+    check('script: files as before', all(open('%s/%s_AU492.kzb' % (unit, f), 'rb').read() == open('%s%s_AU492.orig.kzb' % (AUDI, f), 'rb').read() for f in FILES))
 shutil.rmtree(T)
 print('%s: wifi %d passed, %d failed' % (SHELL, passed, failed))
 sys.exit(1 if failed else 0)
