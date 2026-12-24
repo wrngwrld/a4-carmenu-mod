@@ -413,6 +413,7 @@ python3 tools/render_screens.py OBJ_DIR out.png
 ### Tests
 
 ```sh
+tests/all.sh                         # all of these at the same time, one line per test
 tests/test_custom_sh.sh /bin/ksh     # the M.I.B. script against a fake card and MMI (also /bin/dash)
 tests/test_rescue_block.sh           # the rescue card block against a fake /net/mmx
 node tests/test_web_build.mjs        # customizer build (defaults) against the Python build

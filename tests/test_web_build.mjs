@@ -20,15 +20,20 @@ for (const n of NAMES) {
   orig[n] = new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`));
   py[n] = new Uint8Array(readFileSync(`${root}files/${n}.mod.kzb`));
 }
+// the parts can run side by side: node tests/test_web_build.mjs PART (tests/all.sh does); without a name, all of them
+const PARTS = ['basics', 'rims', 'cars', ...Object.keys(MODELS).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id))], ONLY = process.argv[2];
+if (ONLY === 'parts') { console.log(PARTS.join('\n')); process.exit(0); }
+if (ONLY && !PARTS.includes(ONLY)) { console.log('no such part, there are: ' + PARTS.join(', ')); process.exit(1); }
+const part = (name) => { if (!PARTS.includes(name)) throw new Error('unknown part ' + name); return !ONLY || ONLY === name; };
 let pass = 0, fail = 0;
 const check = (what, ok, info = '') => { if (ok) pass++; else { fail++; console.log('FAIL:', what, info); } };
 
 const t0 = Date.now();
 const READY = { ...DEFAULTS, wheels: 'a4', rimSize: SIZES.audi };              // the Python build has Audi's wheels as they are
-const built = await buildAll(orig, model, wheels, READY);
-console.log(`built in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+const built = part('basics') && await buildAll(orig, model, wheels, READY);
+if (built) console.log(`built in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 
-for (const n of NAMES) {
+if (built) for (const n of NAMES) {
   const a = built[n], b = py[n];
   check(n + ' size', a.length === b.length);
   // replaced PNG ranges
@@ -65,7 +70,7 @@ for (const n of NAMES) {
   }
 }
 // a coloured paint: colour texture in the same place, lamps and rims stay grey
-{
+if (built) {
   const log = [], blue = (await buildAll(orig, model, wheels, { ...DEFAULTS, paint: '#1f4f9a' }, (l) => log.push(l))).CARMENU_AU492;
   const car = new CarFile(blue, model), im = car.image('ATLAS').img, was = new CarFile(orig.CARMENU_AU492, model).image('ATLAS').img;
   check('colour: file size', blue.length === orig.CARMENU_AU492.length);
@@ -82,7 +87,7 @@ for (const n of NAMES) {
   check('colour: material stays neutral', Math.abs(car.material(336).cube[0] - car.material(336).cube[2]) < 0.05);
 }
 // gloss: Audi's reflection images from the default on, blurred below it; they must fit at every setting
-{
+if (built) {
   const { cubeFace } = await import('../web/js/build.js'), { encodePngExact } = await import('../web/js/png.js');
   const car = new CarFile(orig.CARMENU_AU492, model);
   for (const name of ['Cubemap/minus_z.png', 'Cubemap/plus_y.png']) {
@@ -95,7 +100,7 @@ for (const n of NAMES) {
   }
 }
 // white: brighter than Audi's silver, still a grey texture; the headlights stay
-{
+if (built) {
   const car = new CarFile((await buildAll(orig, model, wheels, { ...DEFAULTS, paint: '#ffffff' })).CARMENU_AU492, model), im = car.image('ATLAS').img;
   const was = new CarFile(orig.CARMENU_AU492, model).image('ATLAS').img;
   let up = 0; for (let i = 0; i < im.data.length; i++) if (im.data[i] > 1.5 * was.data[i] && im.data[i] > 100) up++;
@@ -103,13 +108,13 @@ for (const n of NAMES) {
   check('white: body brighter than stock', up > 0.08 * im.data.length, up);
 }
 // index.html asks for the current version of every script before it starts them
-{
+if (built) {
   const { readdirSync } = await import('node:fs'), html = readFileSync(root + 'web/index.html', 'utf8');
   const missing = readdirSync(root + 'web/js').filter((f) => f.endsWith('.js') && !html.includes(`'${f.slice(0, -3)}'`));
   check('index.html refreshes all scripts', !missing.length, missing.join());
 }
 // the car's own door on two pages of the car menu
-{
+if (built) {
   const car = new CarFile(orig.CARMENU_AU492, model), now = new CarFile(built.CARMENU_AU492, model);
   const spots = { 'Overlays_AU491/HUD.png': [[400, 450], [560, 210]], 'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [[560, 425], [545, 330]],
     'Overlays_AU492/SideAssist_492.png': [[270, 139], [165, 300]], 'Overlays_AU491/laneAssist.png': null, 'Overlays_AU491/umluft.png': [[6, 38], [90, 80]],
@@ -136,7 +141,7 @@ for (const n of NAMES) {
   }
 }
 // the car menu's pages (web/js/pages.js)
-{
+if (built) {
   const car = new CarFile(orig.CARMENU_AU492, model), pages = carPages(car);
   check('35 pages', pages.length === 35);
   const start = pages[0], lights = car.lights('carMenu');
@@ -163,8 +168,8 @@ for (const n of NAMES) {
 const donorPath = `${root}files/${DONOR.name}.orig.kzb`;
 let donorBytes = null;
 try { donorBytes = new Uint8Array(readFileSync(donorPath)); } catch { console.log('skip A5 wheels: no ' + donorPath); }
-if (donorBytes) {
-  orig[DONOR.name] = donorBytes;
+if (donorBytes) orig[DONOR.name] = donorBytes;
+if (donorBytes && part('rims')) {
   check('half floats', [0.49, -2.224, 1.165, 0.0001, 3.5].every((v) => Math.abs(halfRoundTrip(v) - v) <= Math.abs(v) * 1e-3 + 1e-4));
   const sw = swapWheels(orig.CARMENU_AU492, model, donorBytes);
   check('A5 swap size', sw.bytes.length === orig.CARMENU_AU492.length);
@@ -210,7 +215,7 @@ if (donorBytes) {
   check('A5 without the file: clear error', /CARMENU_AU493/.test(threw), threw);
 }
 // every design in every size: the rim grows with the inches, the tyre's outside, the width and the rest stay
-{
+if (part('rims')) {
   const inch = 0.0127 / 0.6684;
   for (const w of ['a4', ...(donorBytes ? ['a5'] : []), ...Object.keys(OWN)]) {
     const sizes = [], made = (rimSize) => baseCar(orig.CARMENU_AU492, model, { ...DEFAULTS, wheels: w, rimSize }, donorBytes, wheels).car;
@@ -223,7 +228,7 @@ if (donorBytes) {
   check('no size given: as the design comes', rimSize({ wheels: 'a4' }) === SIZES.audi && rimSize({ wheels: 'rotor' }) === SIZES.own && resize(orig.CARMENU_AU492, model, { wheels: 'a4' }) === orig.CARMENU_AU492);
 }
 // the own wheels (data/wheels.json), 20 inch
-for (const key of Object.keys(OWN)) {
+if (part('rims')) for (const [nr, key] of Object.keys(OWN).entries()) {
   const a4 = new CarFile(orig.CARMENU_AU492, model), b4 = a4.mesh('Tires'), w = wheels[key];
   const own = ownWheels(orig.CARMENU_AU492, model, wheels, key);
   check(`${key} size`, own.bytes.length === orig.CARMENU_AU492.length);
@@ -252,7 +257,7 @@ for (const key of Object.keys(OWN)) {
   let outside = 0, inside = 0;
   for (let y = 0; y < 2048; y++) for (let x = 0; x < 2048; x++) if (own.atlas.data[y * 2048 + x] !== t4[y * 2048 + x]) { if (Math.hypot(x - 339.8, y - 1446.7) < 262) inside++; else outside++; }
   check(`${key} texture: only the rim`, outside === 0 && inside > 50000, `${inside} ${outside}`);
-  for (const paint of ['#000000', '#e9e9e6']) {
+  for (const paint of [['#000000', '#e9e9e6'][nr % 2]]) {              // one paint each: the paints are tested with the cars
     const b = await buildAll(orig, model, wheels, { ...DEFAULTS, wheels: key, paint });
     const car = new CarFile(b.CARMENU_AU492, model);
     check(`${key} build ${paint}`, b.CARMENU_AU492.length === orig.CARMENU_AU492.length && car.image('ATLAS').img.width === 2048
@@ -262,7 +267,7 @@ for (const key of Object.keys(OWN)) {
 }
 
 // the pictures, drawn from the 3D model: where Audi's car is, painted (glass not), with the chosen wheels and gloss, lowered
-for (const m of Object.values(MODELS)) {
+for (const m of Object.values(MODELS)) if (part('pictures-' + m.id)) {
   let files;
   try { files = Object.fromEntries(m.files.map((n) => [n, new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`))])); } catch { continue; }
   const views = Object.keys(m.pictures).flatMap((f) => pictures(files[`${f}_${m.id}`], m, f));
@@ -320,7 +325,7 @@ for (const m of Object.values(MODELS)) {
 }
 
 // every car: its files are found by name, the names in models.js fit, and every look can be built
-{
+if (part('cars')) {
   const { createHash } = await import('node:crypto');
   for (const m of Object.values(MODELS)) {
     let files;
@@ -363,7 +368,7 @@ for (const m of Object.values(MODELS)) {
 }
 
 // the other bumpers (web/js/bumpers.js, data/sline.json and data/rs4.json)
-for (const m of Object.values(MODELS)) for (const kind of ['sline', 'rs4']) {
+for (const m of Object.values(MODELS)) for (const kind of ['sline', 'rs4']) if (part(`${kind}-${m.id}`)) {
   let files;
   try { files = Object.fromEntries(m.files.map((n) => [n, new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`))])); } catch { console.log('skip bumpers: no files of the ' + m.label); continue; }
   const name = 'CARMENU_' + m.id, was = new CarFile(files[name], m), E = was.mesh('Exterior'), what = `${m.label} ${kind}`, wide = kind === 'rs4';
@@ -397,5 +402,6 @@ for (const m of Object.values(MODELS)) for (const kind of ['sline', 'rs4']) {
   }
 }
 
-console.log(`web build: ${pass} passed, ${fail} failed`);
+if (!pass) { console.log('nothing was tested'); fail++; }
+console.log(`web build${ONLY ? ' ' + ONLY : ''}: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

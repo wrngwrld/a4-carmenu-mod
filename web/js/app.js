@@ -380,7 +380,7 @@ function syncControls() {
   $('rimSize').value = opts.rimSize; $('rimOut').textContent = `${opts.rimSize}″`;
   if (car && !haveBoot()) opts.boot = 'off';
   markSeg('bumpers', opts.bumpers);
-  $('bumpersHint').textContent = { a4: "Audi's, as in the MMI's 3D model.", sline: "Front and rear of model year 2019, modelled for this project. The grille stays Audi's.",
+  $('bumpersHint').textContent = { a4: "Audi's, as in the MMI's 3D model.", sline: "Front, grille and rear of model year 2019, modelled for this project.",
     rs4: 'Honeycomb grille, large intakes, oval tailpipes and wider wheel arches, modelled for this project.' }[opts.bumpers];
   markSeg('boot', opts.boot);
   for (const b of $('boot').querySelectorAll('button')) b.disabled = b.dataset.v !== 'off' && !haveBoot();
