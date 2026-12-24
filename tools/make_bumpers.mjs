@@ -1,6 +1,6 @@
 // The other bumpers for the A4's 3D model, modelled here from outlines measured on photos: S line (web/data/sline.json)
 // and RS4 (web/data/rs4.json, with a wider body).
-//   node tools/make_bumpers.mjs files
+//   node tools/make_bumpers.mjs files [sline | rs4]
 // files: folder with CARMENU_AU492.orig.kzb and CARMENU_AU491.orig.kzb. A mesh's size in the file is fixed, so the new
 // parts take the place of the old bumpers' triangles and of ones that are saved where the body is nearly flat.
 // What is written has no Audi data in it: which triangles change, the new parts' own points, and for points on the old
@@ -9,7 +9,7 @@
 import { deflateSync } from 'node:zlib';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { atlasMasks } from '../web/js/build.js';
-import { between } from '../web/js/bumpers.js';
+import { between, evened } from '../web/js/bumpers.js';
 import { CarFile, HALF } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { toHalf } from '../web/js/wheels.js';
@@ -27,18 +27,19 @@ const px = ([x, y, w, h], parts) => parts.map(([a, b, c, d]) => [Math.ceil(x + a
 /** per kind: the mesh, how bright the old openings' shadow becomes, pictures in the body texture [place, what draws them], and
  *  which parts of them are trim or paint */
 const KINDS = {
-  sline: { lift: LIFT, make: (m, E, img, region, id) => grille(buildRear(build(m, img, region, id), E, id), E),
-    pics: (id) => [[SPOT[id], opening], [SPOTR[id], rearPicture]], trims: (id) => [...px(SPOT[id], TRIMS), ...px(SPOTR[id], TRIMSR)], paint: () => [] },
+  sline: { lift: LIFT, even: true, make: (m, E, img, region, id) => grille(buildRear(build(m, img, region, id), E, id), E),
+    pics: (id) => [[SPOT[id], opening], [SPOTR[id], rearPicture], [rs4.RAMP[id], rs4.ramp]], trims: (id) => [...px(SPOT[id], TRIMS), ...px(SPOTR[id], TRIMSR)], paint: (id) => px(rs4.RAMP[id], [[0, 0, 1, 1]]) },
   rs4: { lift: LIFT, track: rs4.TRACK, make: (E, img, region, id, tires) => rs4.build(E, img, region, id, tires),
     pics: (id) => [...['g', 't'].map((k) => [rs4.PLACE[id][k], (w, h) => rs4.picture(k, w, h)]), [rs4.RAMP[id], rs4.ramp]],
     trims: () => [], paint: (id) => px(rs4.RAMP[id], [[0, 0, 1, 1]]), titan: (id) => px(rs4.PLACE[id].t, [[5 / 8, 0, 6 / 8, 1]]) },
 };
 for (const [kind, K] of Object.entries(KINDS)) {
-const out = { lift: K.lift, ...(K.track ? { track: K.track } : {}) };
+if (process.argv[3] && process.argv[3] !== kind) continue;            // only one of them
+const out = { lift: K.lift, ...(K.even ? { even: true } : {}), ...(K.track ? { track: K.track } : {}) };
 for (const id of ['AU492', 'AU491']) {
   const car = new CarFile(new Uint8Array(readFileSync(`${dir}/CARMENU_${id}.orig.kzb`)), MODELS[id]);
   const E = car.mesh('Exterior'), img = car.image('ATLAS').img, region = atlasMasks(car), room = sizes(E);
-  const runs = shadow(E, img.data, region, K.lift), lit = Uint8Array.from(img.data);
+  const runs = K.even ? [] : shadow(E, img.data, region, K.lift), lit = K.even ? evened(E, img.data, region, K.lift) : Uint8Array.from(img.data);
   if (K.track) for (let i = 0; i < runs.length; i += 3) for (let o = runs[i] * 2048 + runs[i + 1]; o < runs[i] * 2048 + runs[i + 2]; o++) lit[o] = Math.max(lit[o], K.lift);
   const thinned = (m, t) => ({ ...m, subs: m.subs.map((s) => (s.mat === PAINT ? { ...s, indices: t.indices } : s)) });
   let r, t;
@@ -117,7 +118,7 @@ for (const id of ['AU492', 'AU491']) {
     return { box, grey: pack(draw(w, h)) };
   });
   pics.forEach(({ box: [x, y, w, h] }, i) => { if (pics.slice(0, i).some(({ box: [a, b, c, d] }) => x < a + c && a < x + w && y < b + d && b < y + h)) throw new Error(id + ': two pictures in one place'); });
-  out[id] = { tris, own: pack(Uint16Array.from(own)), cut: pack(Uint16Array.from(cut)), ...(moved.length ? { moved: pack(Uint16Array.from(moved)) } : {}), shadow: pack(Uint16Array.from(runs)), pics, trims: K.trims(id), ...(r.pics ? { plain: r.pics.map(({ box: [x, y, w, h] }) => [x, y, x + w, y + h]) } : {}), ...(K.titan ? { paint: [...K.paint(id), ...(baked ? px(baked.box, [[0, 0, 1, 1]]) : [])], titan: K.titan(id) } : {}) };
+  out[id] = { tris, own: pack(Uint16Array.from(own)), cut: pack(Uint16Array.from(cut)), ...(moved.length ? { moved: pack(Uint16Array.from(moved)) } : {}), shadow: pack(Uint16Array.from(runs)), pics, trims: K.trims(id), ...(r.pics ? { plain: r.pics.map(({ box: [x, y, w, h] }) => [x, y, x + w, y + h]) } : {}), paint: [...K.paint(id), ...(baked ? px(baked.box, [[0, 0, 1, 1]]) : [])], ...(K.titan ? { titan: K.titan(id) } : {}) };
   console.log(kind, id, 'triangles', JSON.stringify(now), 'of', JSON.stringify(room), 'own points', own.length / 9, 'on the old surface', cut.length / 6, 'moved', moved.length / 12, 'spare', spare.length,
     'merged', t.gone, 'worst', t.curve.at(-1)?.[1], 'shadow runs', runs.length / 3);
 }

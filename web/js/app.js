@@ -650,5 +650,5 @@ async function build() {
   if (have.length) await addFiles(have);
   if (IN_CAR) { if (!complete(model)) showModel(); else loadFromCar(); }
   if (new URLSearchParams(location.search).has('repo')) await fromRepo();
-  window.a4 = { clearFiles };          // a4.clearFiles() in the console forgets the stored originals
+  window.a4 = { clearFiles, get preview() { return preview; } };          // for the console: a4.clearFiles() forgets the stored originals
 })();

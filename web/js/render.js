@@ -497,7 +497,7 @@ export class Preview {
   camera() {
     const W = this.canvas.width, H = this.canvas.height, aspect = W / H, n = 0.5, f = 100;
     if (this.viewName === 'orbit') {
-      const o = this.orbit, target = [0, 0.8, 0];
+      const o = this.orbit, target = o.target || [0, 0.8, 0];
       const cy = Math.cos(deg(o.pitch));
       const eye = [target[0] + o.dist * cy * Math.sin(deg(o.yaw)), target[1] + o.dist * Math.sin(deg(o.pitch)), target[2] + o.dist * cy * Math.cos(deg(o.yaw))];
       const t = Math.tan(deg(11)) * n;

@@ -3,6 +3,7 @@
 // place of the old bumpers', and of triangles saved where the body is nearly flat.
 import { unzlibSync } from '../vendor/fflate.js';
 import { CarFile, HALF } from './kzb.js';
+import { fillTriangles, maxFilter } from './raster.js';
 import { toHalf } from './wheels.js';
 
 export const BUMPERS = { a4: 'Standard', sline: 'S line', rs4: 'RS4' };
@@ -10,6 +11,43 @@ const S = 2048;
 
 const bytes = (s) => unzlibSync(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
 const words = (s) => { const b = bytes(s); return new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+
+/** the old openings throw a shadow that is painted into the body texture around them. It is evened out: what is darker than `lift` in
+ *  its surroundings becomes as bright as that; the gaps and lids are further up and stay. m: the mesh as it was; returns the texels */
+export function evened(m, grey, region, lift, wide = 9) {
+  const t = [], ids = m.subs.find((s) => s.mat === 336).indices;
+  for (let k = 0; k < ids.length; k += 3) {
+    const I = [ids[k], ids[k + 1], ids[k + 2]];
+    if (!I.every((i) => m.positions[3 * i] < -2.62 && Math.abs(m.positions[3 * i + 2]) > 0.45 && m.positions[3 * i + 1] > 0.4 && m.positions[3 * i + 1] < 0.8)) continue;
+    const mu = Math.floor(Math.min(...I.map((i) => m.uvs[2 * i]))), mv = Math.floor(Math.min(...I.map((i) => m.uvs[2 * i + 1])));
+    for (const i of I) t.push((m.uvs[2 * i] - mu) * S, (1 - (m.uvs[2 * i + 1] - mv)) * S);
+  }
+  const mask = maxFilter(fillTriangles(new Uint8Array(S * S), S, S, t), S, S, 3), out = Uint8Array.from(grey), box = [S, S, 0, 0];
+  for (let i = 0; i < S * S; i++) if (mask[i] && region[i] === 1) { const x = i % S, y = (i / S) | 0; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); }
+  // the brightness around each texel (a wide mean over the paint, taken twice so that it is smooth)
+  for (const k of [0, 1]) { box[k] = Math.max(0, box[k] - wide); box[k + 2] = Math.min(S - 1, box[k + 2] + wide); }
+  const [bx, by] = box, w = box[2] - bx + 1, h = box[3] - by + 1, on = new Float32Array(w * h), v = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y + by) * S + x + bx; if (region[o] === 1) { on[y * w + x] = 1; v[y * w + x] = Math.min(lift, grey[o]); } }
+  const mean = (a) => {
+    const sum = (g) => { const q = new Float64Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) for (let x = 0, r = 0; x < w; x++) { r += g[y * w + x]; q[(y + 1) * (w + 1) + x + 1] = q[y * (w + 1) + x + 1] + r; } return q; };
+    const A = sum(a), N = sum(on), o = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - wide), x1 = Math.min(w, x + wide + 1), y0 = Math.max(0, y - wide) * (w + 1), y1 = Math.min(h, y + wide + 1) * (w + 1), at = (q) => q[y1 + x1] - q[y0 + x1] - q[y1 + x0] + q[y0 + x0], n = at(N);
+      o[y * w + x] = on[y * w + x] && n ? at(A) / n : 0;
+    }
+    return o;
+  };
+  const around = mean(mean(v)), here = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) here[y * w + x] = mask[(y + by) * S + x + bx] ? 1 : 0;
+  const part = mean(here);                                  // fades out where the lower part of the bumper ends
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const o = (y + by) * S + x + bx, k = around[y * w + x], full = part[y * w + x];
+    if (region[o] !== 1 || full <= 0 || k >= lift) continue;
+    const calm = lift - 3 + Math.max(-4, Math.min(4, (grey[o] - k) * 0.4));       // the metal's fine grain stays
+    out[o] = Math.round(Math.max(grey[o], grey[o] + (calm - grey[o]) * Math.min(1, full * 1.6)));
+  }
+  return out;
+}
 
 /** a point on Audi's surface, by [slot, three points of the mesh, two weights]: its eight values */
 export function between(m, [, a, b, c, w0, w1]) {
@@ -47,7 +85,7 @@ export function otherBumpers(from, model, img, region, set) {
   }
 
   // texture: the shadow around the old openings evened out, the new parts' pictures where nothing else is
-  const data = Uint8Array.from(img.data), what = Uint8Array.from(region), runs = words(d.shadow);
+  const data = set.even ? evened(m, img.data, region, set.lift) : Uint8Array.from(img.data), what = Uint8Array.from(region), runs = set.even ? [] : words(d.shadow);
   for (let i = 0; i < runs.length; i += 3) for (let o = runs[i] * S + runs[i + 1]; o < runs[i] * S + runs[i + 2]; o++) data[o] = Math.max(data[o], set.lift);
   for (const { box: [x, y, w, h], grey } of d.pics) {
     const px = bytes(grey);
