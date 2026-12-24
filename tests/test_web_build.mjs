@@ -10,6 +10,7 @@ import { CarFile } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { carPages, driveModes } from '../web/js/pages.js';
 import { decodePng } from '../web/js/png.js';
+import { choose, isBeta, newer } from '../web/js/versions.js';
 import { DONOR, halfRoundTrip, OWN, ownWheels, resize, rimSize, SIZES, swapWheels } from '../web/js/wheels.js';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -213,6 +214,18 @@ if (donorBytes && part('rims')) {
   let threw = '';
   try { await buildAll({ ...orig, [DONOR.name]: undefined }, model, wheels, { ...DEFAULTS, wheels: 'a5' }); } catch (e) { threw = e.message; }
   check('A5 without the file: clear error', /CARMENU_AU493/.test(threw), threw);
+}
+// which release a card is offered
+if (part('basics')) {
+  const order = ['v1.3', 'v1.4', 'v1.5-beta1', 'v1.5-beta2', 'v1.5-beta10', 'v1.5', 'v1.10-beta1', 'v1.10', 'v2.0'];
+  check('versions in order', order.every((a, i) => order.every((b, j) => newer(a, b) === i > j)));
+  check('odd versions', newer('v1.4', '') && !newer('nonsense', '') && !newer('v1.4', 'v1.4-3-gabc1234') && newer('v1.5-beta1', 'v1.4-3-gabc1234') && !newer('v1.5-beta1', 'v1.5-beta1-2-gabc1234'));
+  check('betas known', isBeta('v1.5-beta1') && !isBeta('v1.5') && !isBeta('v1.4-3-gabc1234') && !isBeta(''));
+  const R = (tag_name, o) => ({ tag_name, prerelease: isBeta(tag_name), draft: false, ...o }), all = [R('v1.6-beta1', { draft: true }), R('v1.5-beta2'), R('v1.5-beta1'), R('v1.4'), R('v1.3')];
+  check('finished versions only', choose(all, 'v1.3', false) === 'v1.4' && choose(all, 'v1.4', false) === null);
+  check('test versions with the switch', choose(all, 'v1.4', true) === 'v1.5-beta2' && choose(all, 'v1.5-beta2', true) === null);
+  check('from a test version to the finished one', choose([R('v1.5'), ...all], 'v1.5-beta2', false) === 'v1.5' && choose([R('v1.5'), ...all], 'v1.5-beta2', true) === 'v1.5');
+  check('a beta that was not marked as one', choose([R('v1.5-beta1', { prerelease: false })], 'v1.4', false) === null);
 }
 // every design in every size: the rim grows with the inches, the tyre's outside, the width and the rest stay
 if (part('rims')) {

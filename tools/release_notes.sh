@@ -6,15 +6,17 @@
 set -eu
 TAG=${1:?tag}; REPO=${2:?owner/name}; OUT=${3:?output folder}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-F=$ROOT/release_notes/$TAG.md
-[ -f "$F" ] || { echo "release_notes/$TAG.md is missing: write the notes before tagging" >&2; exit 1; }
+V=${TAG%-beta*}                         # a test version (v1.5-beta1) has the notes of what it will be
+F=$ROOT/release_notes/$V.md
+[ -f "$F" ] || { echo "release_notes/$V.md is missing: write the notes before tagging" >&2; exit 1; }
 SUMMARY=$(head -n 1 "$F")
-[ -n "$SUMMARY" ] || { echo "release_notes/$TAG.md: the first line must be the one-line summary" >&2; exit 1; }
+[ -n "$SUMMARY" ] || { echo "release_notes/$V.md: the first line must be the one-line summary" >&2; exit 1; }
 mkdir -p "$OUT"
 printf 'A4 MMI %s - %s\n' "$TAG" "$SUMMARY" > "$OUT/title.txt"
-prev=$(git -C "$ROOT" describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)
+prev=$(git -C "$ROOT" describe --tags --abbrev=0 --exclude '*-beta*' "$TAG^" 2>/dev/null || true)      # the last finished one
 DL=https://github.com/$REPO/releases/download/$TAG
 {
+    [ "$V" = "$TAG" ] || printf '\n> **A test version** of what will be %s. Not tried much yet. The page offers it only with *Offer test versions* switched on.\n' "$V"
     tail -n +2 "$F"
     cat <<T
 

@@ -1,6 +1,7 @@
 // The customizer opened from the MMI over the car's Wi-Fi (wifi_card/): the originals come from the SD card in the car,
 // and the finished look goes back to it, where the installer takes over.
 
+import { choose } from './versions.js';
 import { sha256 } from './pack.js';
 
 /** opened from the MMI? */
@@ -60,19 +61,19 @@ function put(path, bytes, progress) {            // XMLHttpRequest: fetch does n
 }
 
 const REPO = 'wrngwrld/mmi-car-customizer';
-const numbers = (v) => (/^v(\d+)\.(\d+)/.exec(v) || [0, 0, 0]).slice(1, 3).map(Number);
 
-/** {online, card, latest}: is there a newer release than the one on the card? latest: its version, or null */
-export async function findUpdate() {
-  const card = await fetch('/version').then((r) => (r.ok ? r.text() : '')).then((t) => t.trim()).catch(() => '');
+export const cardVersion = () => fetch('/version').then((r) => (r.ok ? r.text() : '')).then((t) => t.trim()).catch(() => '');
+
+/** {online, card, latest}: is there a newer release than the one on the card? latest: its version, or null. betas: test versions count too */
+export async function findUpdate(betas) {
+  const card = await cardVersion();
   for (let attempt = 0; attempt < 3; attempt++) {                          // the internet in a car comes and goes
     if (attempt) await new Promise((ok) => setTimeout(ok, 5000));
     const stop = new AbortController(), t = setTimeout(() => stop.abort(), 10000);
     try {
-      const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: 'no-store', signal: stop.signal });
+      const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { cache: 'no-store', signal: stop.signal });
       if (!r.ok) continue;
-      const { tag_name: tag } = await r.json(), [a, b] = [numbers(tag), numbers(card)];
-      return { online: true, card, latest: a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]) ? tag : null };
+      return { online: true, card, latest: choose(await r.json(), card, betas) };
     } catch { /* once more */ } finally { clearTimeout(t); }
   }
   return { online: false, card, latest: null };

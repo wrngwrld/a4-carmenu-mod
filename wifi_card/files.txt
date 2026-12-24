@@ -27,6 +27,7 @@ web/js/raster.js a4carmenu/web/js/raster.js
 web/js/render.js a4carmenu/web/js/render.js
 web/js/sha256.js a4carmenu/web/js/sha256.js
 web/js/store.js a4carmenu/web/js/store.js
+web/js/versions.js a4carmenu/web/js/versions.js
 web/js/wheels.js a4carmenu/web/js/wheels.js
 web/js/worker.js a4carmenu/web/js/worker.js
 web/style.css a4carmenu/web/style.css

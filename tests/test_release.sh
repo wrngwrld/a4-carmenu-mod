@@ -48,6 +48,9 @@ for f in "$ROOT"/release_notes/*.md; do
     "$ROOT/tools/release_notes.sh" "$t" o/r "$T/notes" >/dev/null 2>&1; check "notes $t" $? 0
     check "notes $t: install section" "$(grep -c "a4carmenu-sd-card-$t.zip" "$T/notes/notes.md")" 1
 done
+"$ROOT/tools/release_notes.sh" v1.4-beta2 o/r "$T/notes" >/dev/null 2>&1; check "test version: notes of the finished one" $? 0
+check "test version: says so" "$(grep -c 'A test version' "$T/notes/notes.md")" 1
+check "test version: its own zips" "$(grep -c 'a4carmenu-sd-card-v1.4-beta2.zip' "$T/notes/notes.md")" 1
 "$ROOT/tools/release_notes.sh" v0.0-missing o/r "$T/notes" >/dev/null 2>&1; check "notes missing" $? 1
 for f in "$ROOT"/web/js/*.js; do node --check "$f" 2>/dev/null; check "node --check ${f##*/}" $? 0; done
 

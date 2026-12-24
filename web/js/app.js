@@ -2,7 +2,7 @@
 import { buildSteps, DEFAULTS, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, viewsFor } from './carpics.js';
-import { findUpdate, IN_CAR, install, original, restore, update as updateCard } from './car.js';
+import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard } from './car.js';
 import { CarFile } from './kzb.js';
 import { MODELS } from './models.js';
 import { customScript, makeZip } from './pack.js';
@@ -11,6 +11,7 @@ import { Progress } from './progress.js';
 import { Preview } from './render.js';
 import { clearFiles, loadFile, saveFile } from './store.js';
 import { BUMPERS } from './bumpers.js';
+import { isBeta } from './versions.js';
 import { DONOR, OWN, rimSize } from './wheels.js';
 
 const $ = (id) => document.getElementById(id);
@@ -482,12 +483,17 @@ async function putBack() {
   try { await restore(model.id); sentToMmi("Audi's originals are on their way back"); } catch (e) { alert(e.message); }
 }
 
-/** a newer release on GitHub? The phone can put it on the card. */
+let looked = 0;
+/** a newer release on GitHub? The phone can put it on the card. Test versions only with the switch on (a card with one has it on) */
 async function lookForUpdate() {
-  const { online, card, latest } = await findUpdate();
+  const kept = localStorage.getItem('a4carmenu.betas'), n = ++looked;
+  $('online').textContent = 'Looking for updates …'; $('update').hidden = true;
+  const { online, card, latest } = await findUpdate(kept ? kept === 'yes' : isBeta(await cardVersion()));
+  if (n !== looked) return;                 // the switch was used meanwhile
+  $('betas').checked = kept ? kept === 'yes' : isBeta(card);
   $('online').textContent = `Version on the card: ${card}. ` + (!online ? 'GitHub was not reached to look for updates (no internet on this phone?).' : latest ? '' : 'It is up to date.');
   if (!latest) return;
-  $('updateText').textContent = `${latest} is there, this card has ${card}. Your phone downloads it and puts it on the SD card in the car. Your look on the MMI stays as it is.`;
+  $('updateText').textContent = `${latest}${isBeta(latest) ? ', a test version,' : ''} is there, this card has ${card}. Your phone downloads it and puts it on the SD card in the car. Your look on the MMI stays as it is.`;
   $('updateNotes').href = `https://github.com/wrngwrld/mmi-car-customizer/releases/tag/${latest}`;
   $('update').hidden = false;
   $('updateGo').onclick = async () => {
@@ -578,6 +584,7 @@ async function build() {
   if (IN_CAR) {
     $('build').textContent = 'Install on the MMI';
     $('restore').onclick = putBack;
+    $('betas').onchange = (e) => { localStorage.setItem('a4carmenu.betas', e.target.checked ? 'yes' : 'no'); lookForUpdate(); };
     lookForUpdate();
   } else fetch('../files/CARMENU_AU492.orig.kzb', { method: 'HEAD' }).then((r) => { $('fromRepo').hidden = !r.ok; }).catch(() => {});
   const stored = await Promise.all([...KNOWN.values()].map(async (n) => [n, await loadFile(n).catch(() => null)]));
