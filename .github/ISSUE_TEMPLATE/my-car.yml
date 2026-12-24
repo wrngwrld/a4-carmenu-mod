@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Run only the **backup step** from the README (step 2: `mod/a4carmenu/MODE` = `backup`). It changes nothing
+        Run only the [backup step](https://github.com/wrngwrld/mmi-car-customizer/blob/main/docs/install.md#2-copy-the-original-files-from-your-car-backup-mode) (`mod/a4carmenu/MODE` = `backup`). It changes nothing
         on the MMI. Then open `a4carmenu_log.txt` on the SD card and paste the lines below.
         Please do not attach Audi's `.kzb` files: the checksums are enough.
   - type: input

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""preview.png: stock against modified on the MMI screens (main menu, drive select, car menu).
+"""docs/img/ready-made.png: stock against modified on the MMI screens (main menu, drive select, car menu).
 
 Main menu: the pictures themselves. The 3D screens are drawn with render_car.py, but with the camera, lights and
 car position of the MMI scenes. The MMI moves the point the reflections are calculated from while running
