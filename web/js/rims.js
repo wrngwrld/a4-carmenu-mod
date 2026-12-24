@@ -65,10 +65,11 @@ function simplify(P, T, fits) {
 const cache = new WeakMap();
 /**
  * the rim `key` as {p, n, uv, t, pixels}, like an entry of data/wheels.json: radius 1, seen from outside. bytes: the car menu file it
- * comes from; model: that car; room: {tris, verts} for one wheel. size, px: of the picture (as in data/wheels.json)
+ * comes from; model: that car; room: {tris, verts} for one wheel, disc: the car keeps its own brake disc, so the rim comes without
+ * one. size, px: of the picture (as in data/wheels.json)
  */
 export function borrowed(key, bytes, model, room, { size, px }) {
-  const mine = cache.get(bytes) || {}, id = `${key} ${room.tris} ${room.verts}`;
+  const mine = cache.get(bytes) || {}, id = `${key} ${room.tris} ${room.verts} ${!!room.disc}`;
   if (mine[id]) return mine[id];
   const { front, ppu, gain } = RIMS[key], car = new CarFile(bytes, model), g = car.mesh('Tires'), img = car.image('ATLAS').img, S = img.width;
   const rim = g.subs.find((s) => s.mat === MAT.RIM).indices, rubber = g.subs.find((s) => s.mat === MAT.RUBBER).indices;
@@ -90,8 +91,17 @@ export function borrowed(key, bytes, model, room, { size, px }) {
     let tone = null;
     if (!seen) { const [x, y] = [0, 1].map((a) => (uv[0][a] + uv[1][a] + uv[2][a]) / 3); tone = img.data[Math.min(S - 1, Math.max(0, Math.floor(y))) * S + Math.min(S - 1, Math.max(0, Math.floor(x)))]; }
     const t = [...v.map(point), tone, v.map((x) => [g.normals[3 * x], g.normals[3 * x + 1], g.normals[3 * x + 2]])];
-    if (t[0] !== t[1] && t[1] !== t[2] && t[2] !== t[0]) T.push(t);
+    const disc = tone !== null && t.slice(0, 3).every((k) => Math.hypot(P[k][0], P[k][1]) < 0.7 && P[k][2] < -0.2 && Math.abs(P[k][2] - P[t[0]][2]) < 0.01);
+    if (!(disc && room.disc) && t[0] !== t[1] && t[1] !== t[2] && t[2] !== t[0]) T.push(t);
   }
+  // the disc and the drum: one spot of their picture for each triangle would give a patchwork. All that lie at the same radius and
+  // depth and face the same way get their mean
+  const rings = new Map(), ring = (t) => {
+    const [a, b, d] = t.slice(0, 3).map((i) => P[i]), m = [0, 1, 2].map((k) => (a[k] + b[k] + d[k]) / 3), n = cross(sub3(b, a), sub3(d, a)), l = Math.hypot(...n) || 1;
+    return [`${Math.round(Math.hypot(m[0], m[1]) * 7)} ${Math.round(m[2] * 7)} ${Math.round(Math.abs(n[2] / l))}`, l];
+  };
+  for (const t of T) if (t[3] !== null) { const [k, l] = ring(t), q = rings.get(k) || [0, 0]; rings.set(k, [q[0] + l * t[3], q[1] + l]); }
+  for (const t of T) if (t[3] !== null) { const [q, l] = rings.get(ring(t)[0]); t[3] = Math.round(q / l); }
   // the picture, seen from the front at this project's size
   const pixels = new Uint8Array(size * size), mid = size / 2;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {

@@ -137,7 +137,8 @@ export function ownWheels(orig, model, set, key, from) {
   if (rimSub.width !== 2) throw new Error('wheels: triangles not understood');
   const slots = {};                                             // the A4 rim's vertices, by wheel
   for (const i of new Set(rim.indices)) (slots[at(i)] ||= []).push(i);
-  const w = OWN[key] ? set[key] : borrowed(key, from.bytes, from.model, { tris: Math.floor(rimSub.cnt / 12), verts: Math.min(...Object.values(slots).map((s) => s.length)) }, set), nv = w.p.length / 3;
+  const disc = rubber.indices.some((i) => { const c = centre[at(i)]; return Math.hypot(m.positions[3 * i] - c[0], m.positions[3 * i + 1] - c[1]) < c[1] / 2; });      // some cars have it with the tyre: it stays
+  const w = OWN[key] ? set[key] : borrowed(key, from.bytes, from.model, { tris: Math.floor(rimSub.cnt / 12), verts: Math.min(...Object.values(slots).map((s) => s.length)), disc }, set), nv = w.p.length / 3;
   if (4 * w.t.length > rimSub.cnt) throw new Error('wheels: too many triangles');
   // The A4's wheel is where it was measured; the other cars' (model.front) are a little different, and drawn to another scale
   const a4 = src.image(ATLAS).img, S = a4.width, z = S / 2048, front = model.front || FRONT, k = model.unit ? UNIT / model.unit : 1, rimR = RIM_R * k;
