@@ -10,7 +10,8 @@ Make it: `tools/make_wifi_card.sh OUTDIR` (each release has it as `a4carmenu-wif
 
 Updates: if the phone has internet in the car's Wi-Fi, the page looks for a newer release on GitHub and offers it. The phone
 downloads the files listed in `files.txt` of that release and sends them to the card; `update.sh` checks them, keeps the
-version before in `a4carmenu_previous/` and puts the new one in place. The MMI itself is not touched. If a new version should
+version before in `a4carmenu_previous/` and puts the new one in place. The MMI itself is not touched. Without internet in the car,
+the Tools page does the same with a release's `a4carmenu-wifi-card-….zip` from the phone. If a new version should
 not start: copy the contents of `a4carmenu_previous/` over `mod/` on a computer.
 
 - `server.py` runs in M.I.B.'s MicroPython for at most 30 minutes, on the hotspot's address only. Without the PIN it gives

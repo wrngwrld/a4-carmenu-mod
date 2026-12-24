@@ -42,6 +42,15 @@
     <p class="hint" id="card"></p>
   </section>
 
+  <section class="block" aria-labelledby="hUpdate">
+    <h2 id="hUpdate">Update from a file</h2>
+    <p class="hint">For a garage without internet: download <b>a4carmenu-wifi-card-….zip</b> from the <a href="https://github.com/wrngwrld/mmi-car-customizer/releases" target="_blank" rel="noopener">releases on GitHub</a>
+      at home, and choose it here. Your look on the MMI stays as it is.</p>
+    <input type="file" id="zip" accept=".zip,application/zip" hidden>
+    <div class="row"><button id="pick" class="button">Choose the file</button><button id="put" class="button metal" hidden></button></div>
+    <p class="hint" id="putState" role="status" aria-live="polite"></p>
+  </section>
+
   <section class="block" aria-labelledby="hLogs">
     <h2 id="hLogs">Logs</h2>
     <div id="logs"></div>

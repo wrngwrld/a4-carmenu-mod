@@ -3,6 +3,7 @@
 
 import { choose } from './versions.js';
 import { sha256 } from './pack.js';
+import { strFromU8, unzipSync } from '../vendor/fflate.js';
 
 /** opened from the MMI? */
 export const IN_CAR = typeof location !== 'undefined' && new URLSearchParams(location.search).has('car');
@@ -88,15 +89,32 @@ export async function update(version, progress) {
   };
   const list = new TextDecoder().decode(await get('wifi_card/files.txt')).split('\n').filter((l) => l && l[0] !== '#').map((l) => l.split(' '));
   const files = [];
-  for (const [from] of list) { progress(`Downloading ${files.length + 1} of ${list.length}`); files.push(await get(from)); }
-  for (const [i, bytes] of files.entries()) {
+  for (const [from, to] of list) { progress(`Downloading ${files.length + 1} of ${list.length}`); files.push([to, await get(from)]); }
+  await send(version, files, progress);
+}
+
+/** a release's a4carmenu-wifi-card-VERSION.zip, downloaded before: {version, files: [[place in mod/, bytes]]}. For garages without internet */
+export function readCard(zip) {
+  let all;
+  try { all = unzipSync(zip, { filter: (f) => /(^|\/)(mod|Launcher)\//.test(f.name) && !/(^|\/)(__MACOSX\/|\._|\.DS_Store)|\/$/.test(f.name) && f.originalSize < 4e6 }); } catch { throw new Error('This is not a whole zip file. Download it again.'); }
+  const names = Object.keys(all), at = names.find((n) => /(^|\/)mod\/a4carmenu\/VERSION$/.test(n)), root = at && at.slice(0, -'a4carmenu/VERSION'.length);
+  const text = (n) => (all[root + n] ? strFromU8(all[root + n]).trim() : '');
+  if (!at || text('a4carmenu/MODE') !== 'wifi') throw new Error('This is not the Wi-Fi card. The right file is called a4carmenu-wifi-card-… .zip.');
+  const files = names.filter((n) => n.startsWith(root)).map((n) => [n.slice(root.length), all[n]]).filter(([to]) => !/^a4carmenu\/(MODE|VERSION)$/.test(to));
+  for (const n of ['custom.sh', 'command.sh', 'a4carmenu/server.py', 'a4carmenu/update.sh', 'a4carmenu/web/index.html']) if (!files.some(([to]) => to === n)) throw new Error(`${n} is missing in this file. Download it again.`);
+  return { version: text('a4carmenu/VERSION'), files };
+}
+
+/** sends a version to the card and has it put in place. files: [[place in mod/, bytes]] */
+export async function send(version, files, progress) {
+  for (const [i, [to, bytes]] of files.entries()) {
     progress(`Sending ${i + 1} of ${files.length} to the MMI`);
     const sha = await sha256(bytes);
     let answer;
     for (let attempt = 0; answer !== sha; attempt++) {
-      if (attempt === 3) throw new Error(`${list[i][0]} did not arrive (${answer}). The card is unchanged.`);
+      if (attempt === 3) throw new Error(`${to} did not arrive (${answer}). The card is unchanged.`);
       answer = await put('/update/' + i, bytes, () => {}).catch((e) => e.message);
     }
   }
-  await order('/update', [version, ...list.map(([, to], i) => `${i} ${to}`)].join('\n'));
+  await order('/update', [version, ...files.map(([to], i) => `${i} ${to}`)].join('\n'));
 }

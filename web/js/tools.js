@@ -1,6 +1,8 @@
 // The Tools page in the car (tools.html): what is installed, screenshots, logs, a report to share, restart. It stands on its
 // own, so that it also works when the customizer does not. The other side is tools() in wifi_card/server.py.
 import { strToU8, zipSync } from '../vendor/fflate.js';
+import { readCard, send } from './car.js';
+import { newer } from './versions.js';
 
 const $ = (id) => document.getElementById(id);
 const PICTURES = { MAINWIZARD: 'Main menu', CARMENU: 'Car menu and drive select', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist' };
@@ -127,6 +129,27 @@ async function report() {
   $('report').disabled = false;
 }
 
+async function choose() {
+  const file = $('zip').files[0], say = (t) => { $('putState').textContent = t; };
+  $('zip').value = ''; $('put').hidden = true;
+  if (!file) return;
+  try {
+    if (file.size > 3e7) throw new Error('This file is too large to be the Wi-Fi card.');
+    const { version, files } = readCard(new Uint8Array(await file.arrayBuffer())), has = now ? now.version : '';
+    say(version === has ? `This is ${version}, the version that is on the card already.` : `This is ${version}, the card has ${has}.${newer(has, version) ? ' That is a step back to an older version.' : ''}`);
+    Object.assign($('put'), { hidden: false, disabled: false, textContent: `Put ${version} on the card` });
+    $('put').onclick = async () => {
+      $('put').disabled = $('pick').disabled = true;
+      clearTimeout(timer);
+      try {
+        await send(version, files, say);
+        $('put').hidden = true;
+        say(`${version} is on its way to the card. The MMI then shows a new PIN: open the same address again.`);
+      } catch (e) { say(`No update: ${e.message}`); $('put').disabled = $('pick').disabled = false; }
+    };
+  } catch (e) { say(e.message); }
+}
+
 let sure = false;
 async function restart() {
   if (!sure) { sure = true; $('restart').textContent = 'Yes, restart now'; $('no').hidden = false; return; }
@@ -144,6 +167,7 @@ if (typeof document !== 'undefined') {
   $('stop').onclick = async () => { $('stop').disabled = true; await ask('POST', '/stop').catch(() => {}); $('stop').disabled = false; refresh().catch(lost); };
   $('more').onclick = () => { shown += 24; showShots(); };
   $('close').onclick = () => $('view').close();
+  $('pick').onclick = () => $('zip').click(); $('zip').onchange = choose;
   $('report').onclick = report; $('restart').onclick = restart; $('no').onclick = calm;
   fetch('/version').then((r) => { if (r.status === 403) location.href = '/'; else if (!r.ok) throw new Error(); $('tools').hidden = false; return refresh(); }).catch(() => { if ($('tools').hidden) $('away').hidden = false; else lost(); });
 }

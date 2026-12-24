@@ -491,7 +491,7 @@ async function lookForUpdate() {
   const { online, card, latest } = await findUpdate(kept ? kept === 'yes' : isBeta(await cardVersion()));
   if (n !== looked) return;                 // the switch was used meanwhile
   $('betas').checked = kept ? kept === 'yes' : isBeta(card);
-  $('online').textContent = `Version on the card: ${card}. ` + (!online ? 'GitHub was not reached to look for updates (no internet on this phone?).' : latest ? '' : 'It is up to date.');
+  $('online').textContent = `Version on the card: ${card}. ` + (!online ? 'GitHub was not reached to look for updates (no internet on this phone?). Tools can update from a file, too.' : latest ? '' : 'It is up to date.');
   if (!latest) return;
   $('updateText').textContent = `${latest}${isBeta(latest) ? ', a test version,' : ''} is there, this card has ${card}. Your phone downloads it and puts it on the SD card in the car. Your look on the MMI stays as it is.`;
   $('updateNotes').href = `https://github.com/wrngwrld/mmi-car-customizer/releases/tag/${latest}`;

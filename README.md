@@ -24,7 +24,8 @@ there is a new version of this project, the page offers it: **the phone download
 the car.**
 
 The **Tools** page (link at the top) takes screenshots of the MMI, shows and downloads them and the logs, says what is
-installed, makes a report for an issue, and restarts the MMI.
+installed, makes a report for an issue, and restarts the MMI. No internet
+in your garage? Download the Wi-Fi card's zip of the new version at home; Tools puts it on the card.
 
 Tried in a car: A4 Avant, iPhone, from the PIN to the restart. It is as careful as the installer on the SD card, because it is the
 same one: nothing is written unless every file has arrived whole and the MMI's own files are safely copied. Without the PIN

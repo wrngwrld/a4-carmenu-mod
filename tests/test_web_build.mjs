@@ -10,6 +10,8 @@ import { CarFile } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { carPages, driveModes } from '../web/js/pages.js';
 import { decodePng } from '../web/js/png.js';
+import { readCard } from '../web/js/car.js';
+import { zipSync } from '../web/vendor/fflate.js';
 import { installed, read } from '../web/js/tools.js';
 import { choose, isBeta, newer } from '../web/js/versions.js';
 import { DONOR, halfRoundTrip, OWN, ownWheels, resize, rimSize, SIZES, swapWheels } from '../web/js/wheels.js';
@@ -229,6 +231,17 @@ if (part('basics')) {
 // which release a card is offered
 if (part('basics')) {
   const order = ['v1.3', 'v1.4', 'v1.5-beta1', 'v1.5-beta2', 'v1.5-beta10', 'v1.5', 'v1.10-beta1', 'v1.10', 'v2.0'];
+  // Tools, update from a file: the Wi-Fi card's zip of a release
+  const list = readFileSync(root + 'wifi_card/files.txt', 'utf8').split('\n').filter((l) => l && l[0] !== '#').map((l) => l.split(' '));
+  const enc = (t) => new TextEncoder().encode(t), card = { 'README.txt': enc('x'), 'mod/a4carmenu/MODE': enc('wifi\n'), 'mod/a4carmenu/VERSION': enc('v9.9-beta1\n') };
+  for (const [from, to] of list) card['mod/' + to] = new Uint8Array(readFileSync(root + from));
+  const says = (files) => { try { readCard(files instanceof Uint8Array ? files : zipSync(files)); return 'fine'; } catch (e) { return e.message; } };
+  const back = readCard(zipSync(card)), same = (b) => b.version === 'v9.9-beta1' && b.files.length === list.length && list.every(([, to]) => { const f = b.files.find(([n]) => n === to); return f && Buffer.compare(f[1], card['mod/' + to]) === 0; });
+  check('card from a zip', same(back));
+  check('card from a zip packed again on a Mac', same(readCard(zipSync({ ...Object.fromEntries(Object.entries(card).map(([n, b]) => ['a folder/' + n, b])), '__MACOSX/a folder/mod/._custom.sh': enc('x'), 'a folder/mod/.DS_Store': enc('x') }))));
+  check('other zips refused', /not the Wi-Fi card/.test(says({ ...card, 'mod/a4carmenu/MODE': enc('backup\n') })) && /not the Wi-Fi card/.test(says({ 'Launcher/stuff.sh': enc('x') })));
+  const { 'mod/custom.sh': gone, ...part2 } = card;
+  check('zips that are not whole refused', /custom.sh is missing/.test(says(part2)) && /not a whole zip/.test(says(zipSync(card).slice(0, 90000))) && /not a whole zip/.test(says(enc('nothing'))));
   check('versions in order', order.every((a, i) => order.every((b, j) => newer(a, b) === i > j)));
   check('odd versions', newer('v1.4', '') && !newer('nonsense', '') && !newer('v1.4', 'v1.4-3-gabc1234') && newer('v1.5-beta1', 'v1.4-3-gabc1234') && !newer('v1.5-beta1', 'v1.5-beta1-2-gabc1234'));
   check('betas known', isBeta('v1.5-beta1') && !isBeta('v1.5') && !isBeta('v1.4-3-gabc1234') && !isBeta(''));
