@@ -20,9 +20,34 @@ const MAIN = [[-0.5928, -0.02307, 0.80502, -0.21373], [0.12562, 0.98471, 0.12072
 const TRAILER = { M: [[0, 0, -1, 0], [-0.77851, 0.62764, 0, 2.07155], [-0.62764, -0.77851, 0, 8.51785]], F: 1037.25, cx: 510, cy: 75 };
 const BOOT = { M: [[0, 0, 1, 0], [0.11909, 0.99288, 0, -0.86839], [0.99288, -0.11909, 0, 13.60033]], F: 1643.02, cx: 246, cy: 183 };
 
+// what the other cars have in common. CUBE: the studio lights' and the scene's pictures by the names that the A4's have
+const nodes = (places, parts) => places.flatMap((p) => parts.map((n) => `/Prefabs/${p}${n}`));
+const CUBE = { 'Cubemap/minus_z.png': 'Cubemap/Mo_2/carCube_minus_z.png', 'Cubemap/plus_y.png': 'Cubemap/Mo_2/carCube_plus_y.png', 'Cubemap/minus_y.png': 'Cubemap/Mo_2/carCube_minus_y.png',
+  'Cubemap_Window/grau.png': 'Cubemap/Window/carCube_grau.png', 'Cubemap_Window/plus_y.png': 'Cubemap/Window/carCube_plus_y.png',
+  'Gridtexture/grid_new.png': 'Gridtexture/car_grid_new.png', 'Overlays_AU491/Saule_rechts.png': 'Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'WeicheMaske2.png' };
+// the three A5: headlights, their picture from above, the third brake light, grey tones for parts inside; no roof rails
+const A5 = { scene: 'A5', tint: 0.3, rims: { min: 17, max: 21, audi: 20 }, keep: [[415, 770, 860, 934], [750, 925, 865, 1000], [803, 1253, 1000, 1275], [1246, 1483, 1360, 1500]],
+  housing: [[941, 1093], [1295, 1087], [1295, 1203], [1342, 1242], [1323, 1261], [1210, 1238], [1062, 1199], [938, 1121]],      // the headlights' inside
+  frame: [510, 935, 840, 1186], rails: [],
+  bootLabels: { a4: 'A5', quattro: 'A5 quattro' } };
+// the Q models: other materials (the numbers: see kzb.js), cladding, grille and rails in materials of their own
+const SHADER = 'car_cubeMapShader/';
+const Q = { cladding: true, frame: [0, 0, 0, 0], rails: [], trims: [335], windows: [344] };
+const Q_MATS = { 298: 'car_surfaceShader/Q7_InteriorBWMaterial', 299: 'car_surfaceShader/Q7_InteriorRGBMaterial', 336: SHADER + 'CarLack_Shader', 337: SHADER + 'Q7_KunstoffMat',
+  339: SHADER + 'Q7_RearLights', 340: SHADER + 'Q7_rim', 341: SHADER + 'Q7_Rubber', 345: 'GlassShader/Scheinwerfer_Glass' };
+// the parking aid's cameras of the Avant; the allroad uses the Avant's file
+const OPS_AVANT = {
+  OPS0: { M: [[-0.00006, 0.00069, -1, -0.00635], [-0.7026, 0.71158, 0.00053, -0.24382], [-0.71158, -0.7026, -0.00044, 19.9673]],
+    F: 694.51, cx: 55.5, cy: 94.5 },
+  OPS1: { M: [[0.99997, 0.00788, 0.00237, -0.00324], [0.00245, -0.01024, -0.99994, 0.01602], [0.00786, -0.99992, 0.01026, 20.80861]],
+    F: 803.03, cx: 143.0, cy: 64.0, side: true },
+  OPS2: { M: [[0.00316, -0.10682, -0.99427, 0.09107], [-0.99999, -0.00065, -0.0031, 0.00621], [0.00032, -0.99428, 0.10682, 29.80055]],
+    F: 915.12, cx: 51.0, cy: 113.5 },
+};
+
 export const MODELS = {
   AU492: {
-    id: 'AU492', key: 'avant', label: 'A4 Avant', tried: true,          // tried in a car
+    id: 'AU492', key: 'avant', label: 'A4 Avant', tried: true, bumpers: true,          // tried in a car
     sums: {       // the five files, in the installer's order
       MEKKA_COMPASS_AU492: '94882add6a0fd8868cd9a9ed7a74d04c7ec1863fc02d7f79b66d81f7db01efdb',
       OPS_AU492: 'a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9',
@@ -66,18 +91,13 @@ export const MODELS = {
       MAINWIZARD0: { M: MAIN, F: 1419.41, cx: 165.5, cy: 86.5 },
       MEKKA_COMPASS0: { M: [[0.0004, 0.00151, -1, 0.00093], [-0.12156, 0.99258, 0.00145, -0.91559], [-0.99258, -0.12156, -0.00058, 27.88246]],
         F: 1315.38, cx: 70.5, cy: 58.5 },
-      OPS0: { M: [[-0.00006, 0.00069, -1, -0.00635], [-0.7026, 0.71158, 0.00053, -0.24382], [-0.71158, -0.7026, -0.00044, 19.9673]],
-        F: 694.51, cx: 55.5, cy: 94.5 },
-      OPS1: { M: [[0.99997, 0.00788, 0.00237, -0.00324], [0.00245, -0.01024, -0.99994, 0.01602], [0.00786, -0.99992, 0.01026, 20.80861]],
-        F: 803.03, cx: 143.0, cy: 64.0, side: true },
-      OPS2: { M: [[0.00316, -0.10682, -0.99427, 0.09107], [-0.99999, -0.00065, -0.0031, 0.00621], [0.00032, -0.99428, 0.10682, 29.80055]],
-        F: 915.12, cx: 51.0, cy: 113.5 },
+      ...OPS_AVANT,
       ARA0: TRAILER, boot: BOOT,
     },
   },
 
   AU491: {
-    id: 'AU491', key: 'sedan', label: 'A4 sedan', tried: false,
+    id: 'AU491', key: 'sedan', label: 'A4 sedan', tried: false, bumpers: true,
     sums: {
       MEKKA_COMPASS_AU491: '07365d364e83e6cdc01599734919abdc0ac14b1b618ebfc5bd1bf56db43e1851',
       OPS_AU491: 'b1f0bc9ee135fd88047922456aa6f2d90d753b0fc08790eb4295813ae7b072e0',
@@ -120,8 +140,347 @@ export const MODELS = {
       ARA0: TRAILER, boot: BOOT,
     },
   },
+
+  // --- more cars: measured with the scripts of 24 December 2026, not tried in a car yet
+  AU496: {
+    id: 'AU496', key: 'allroad', label: 'A4 allroad', tried: false,
+    sums: {
+      MEKKA_COMPASS_AU496: 'c8188f9ab9fc78ccd8898fcfd86e2b77b50228758585deec89ea5bba4818c6ff',
+      OPS_AU492: 'a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9',
+      ARA_AU496: 'd4b35675c91544e76cf82b045aecf0116cb76f165353112ab7849791361952f2',
+      CARMENU_AU496: '494d277d43f6dca0259d1701bce06c33d1dcc3fe35cd6bbebf07381c8566886b',
+      MAINWIZARD_AU496: '0af34d26cdb6c856657f00704b202c186eed71cdd08070bcb97ff453fe7ad678',
+    },
+    boot: { quattro: 'A4_allroad_quattro_NavigationPlus' },
+    bootSums: {
+      A4_allroad_quattro_NavigationPlus: '08c0d5485012e258212e48a2e814a426a1a688f55a6a2a54c473dfde3cf85a96' },
+    cladding: true, bootDx: { quattro: -51 }, bootLabels: { quattro: 'A4 allroad' },
+    meshes: { Exterior: 'AU_496_Exterior', Glas: 'AU492_Glas', Interior: 'AU_496_Interior', Tires: 'AU_496_Tires', Reflection: 'AU_496_Reflectionmodel' },
+    images: { ATLAS: 'Car_Tex/AU496_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU492_Atlas_RGB.png' },
+    nodes: nodes(['AU496/b9/Au496/', 'AU496_RHD/b9/Au496/'], ['Exterior', 'Glas', 'Interior']),
+    clips: { AdBlue: 'AdBlue_492' },
+    keep: [[795, 1025, 1288, 1230], [1362, 1186, 1500, 1234], [1208, 1246, 1310, 1308]],
+    doors: {},
+    pictures: {
+      MAINWIZARD: [pic('decorators/AU491/mw_B9_ALLROAD.png', [334, 175], 'ground')],
+      MEKKA_COMPASS: [pic('mekka_car_496.png', [143, 119], 'rear')],
+      OPS: [pic('perspective/ops_car_au492.png', [111, 189], 'top'),
+        pic('liegend/ops_car_au492.png', [286, 128], 'top'),
+        pic('ops_car_au492.png', [102, 227], 'top')],
+      ARA: [pic('ara_car_backdrop_b9allroad_g22.png', [1024, 440], 'floor')],
+    },
+    views: {
+      MAINWIZARD0: { M: [[-0.58745, -0.03123, 0.80866, -0.20132], [0.1211, 0.98461, 0.12599, -0.87743], [0.80014, -0.17195, 0.57462, 24.23104]],
+        F: 1420.08, cx: 167, cy: 87.5 },
+      MEKKA_COMPASS0: { M: [[0.00096, 0.00158, -1, -0.00337], [-0.11683, 0.99315, 0.00146, -0.92487], [-0.99315, -0.11683, -0.00114, 25.70971]],
+        F: 1202.04, cx: 71.5, cy: 59.5 },
+      ARA0: { M: [[0, 0, -1, 0], [-0.77851, 0.62764, 0, 2.07155], [-0.62764, -0.77851, 0, 8.51783]],
+        F: 1073.09, cx: 510.92, cy: 70 },
+      boot: { M: [[0, 0, 1, 0], [0.11789, 0.99302, 0, -0.88467], [0.99302, -0.11789, 0, 13.47948]],
+        F: 1590.95, cx: 248, cy: 182.06 },
+      ...OPS_AVANT,
+    },
+  },
+
+  AU493: {
+    id: 'AU493', key: 'a5-sportback', label: 'A5 Sportback', tried: false,
+    sums: {
+      MEKKA_COMPASS_AU493: '25603f67fee42f54cabc6a864c67b968301365cd9a57ee29ef7affae876e5bf2',
+      OPS_AU493: 'fe223eb67e187b83caa33b7b24f08942a130429f50921a27ff0f5004e9696ba9',
+      ARA_AU493: 'faf10498589ffc938b445f36beb63fd0294823011bb123cc151670856350f347',
+      CARMENU_AU493: '345aae679ff08f628111e69cb6ec9bd90a8db1f5a9dd83ecedd2b33781b056a3',
+      MAINWIZARD_AU493: '5a853a1dbd6736270960e6dd390d907913b61ec24672a7a4db631765ec925bba',
+    },
+    boot: { a4: 'A5_NavigationPlus', quattro: 'A5_quattro_NavigationPlus' },
+    bootSums: {
+      A5_NavigationPlus: 'db75657b9a64eb1cb39181ef6b4c13cfe56864fa56fd43227bc80d69501d7460',
+      A5_quattro_NavigationPlus: 'fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec' },
+    ...A5, front: { x: 347.3, y: 1447.5 },
+    meshes: { Exterior: 'AU493_Exterior', Glas: 'AU493_Glass', Interior: 'AU493_Interior', Tires: 'AU493_Wheels', Reflection: 'AU493_Mirror' },
+    images: { ...CUBE, ATLAS: 'Car_Tex/AU493_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU493_A5_RGB_Atlas_22_07_2015.png' },
+    nodes: nodes(['AU493/Q7/AU493/AU493_', 'AU493_RHD/Q7/AU493/AU493_'], ['Exterior', 'Glass', 'Interior']),
+    doors: {},
+    pictures: {
+      MAINWIZARD: [pic('decorators/AU49X/car_ref_493.png', [332, 224], 'ground')],
+      MEKKA_COMPASS: [pic('mekka_car_493.png', [160, 124], 'rear')],
+      OPS: [pic('perspective/ops_car_au493.png', [109, 187], 'top'),
+        pic('liegend/ops_car_au493.png', [300, 135], 'top'),
+        pic('ops_car_au493.png', [101, 227], 'top')],
+      ARA: [pic('ara_car_backdrop_b9coupe_cabrio_sb_g22.png', [1023, 480], 'floor')],
+    },
+    views: {
+      MAINWIZARD0: { M: [[-0.58781, -0.03871, 0.80807, -0.16054], [0.13731, 0.97959, 0.14681, -0.29329], [0.79726, -0.19725, 0.57049, 25.42661]],
+        F: 1481.43, cx: 166, cy: 112 },
+      MEKKA_COMPASS0: { M: [[0.0009, 0.00126, -1, -0.00336], [-0.1149, 0.99338, 0.00114, -0.88396], [-0.99338, -0.1149, -0.00104, 22.41157]],
+        F: 1153.02, cx: 80, cy: 62 },
+      OPS0: { M: [[-0.00132, -0.00045, -1, 0.00757], [-0.71222, 0.70196, 0.00062, -0.0908], [-0.70196, -0.71222, 0.00124, 15.97615]],
+        F: 537.85, cx: 54.5, cy: 93.5 },
+      OPS1: { M: [[0.99982, -0.01929, 0.0002, -0.0329], [0.00028, 0.00484, -0.99999, -0.01043], [-0.01929, -0.99981, -0.00485, 25.78323]],
+        F: 1053.17, cx: 150, cy: 67.5, side: true },
+      OPS2: { M: [[0.0003, -0.01631, -0.99987, 0.00814], [-0.99943, 0.03368, -0.00085, 0.02909], [-0.03369, -0.9993, 0.01629, 42.62642]],
+        F: 1330.76, cx: 50.5, cy: 113.5 },
+      ARA0: { M: [[0, 0, -1, 0], [-0.77851, 0.62764, 0, 2.07155], [-0.62764, -0.77851, 0, 8.51782]],
+        F: 1057.63, cx: 508.9, cy: 64.87 },
+      boot: { M: [[0, 0, 1, 0], [0.11956, 0.99282, 0, -0.86189], [0.99282, -0.11956, 0, 13.7286]],
+        F: 1606.89, cx: 245.75, cy: 176.6 },
+    },
+  },
+
+  AU494: {
+    id: 'AU494', key: 'a5-coupe', label: 'A5 Coupé', tried: false,
+    sums: {
+      MEKKA_COMPASS_AU494: '74a42f2830184af0d497374f100eadf03f47f7d1a438994d24971857c5b5587c',
+      OPS_AU494: 'fc461d6d98839de33089682087b363a7ae45d33b40a65fd615469bf44a17696b',
+      ARA_AU494: '2ea414a7f8ac93740cdd997e00132b9613538aa51473bdd24674041b2f3202ad',
+      CARMENU_AU494: '0228f003d2904a5c9cfcbfbf879bce8b29bf9fdec480df6936a29991b2734f72',
+      MAINWIZARD_AU494: '9d5379b0be8876072a72c0da799623ccc956adec2d58a504ba1fb593eb20881b',
+    },
+    boot: { a4: 'A5_NavigationPlus', quattro: 'A5_quattro_NavigationPlus' },
+    bootSums: {
+      A5_NavigationPlus: 'db75657b9a64eb1cb39181ef6b4c13cfe56864fa56fd43227bc80d69501d7460',
+      A5_quattro_NavigationPlus: 'fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec' },
+    ...A5, front: { x: 347.4, y: 1447.8 }, glassSwapped: true,
+    meshes: { Exterior: 'AU494_Exterior', Glas: 'AU494_Glas', Interior: 'AU494_Interior', Tires: 'AU494_Tires', Reflection: 'AU494_ReflModel' },
+    images: { ...CUBE, ATLAS: 'Car_Tex/AU494_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU494_Atlas_RGB_512x.png' },
+    nodes: nodes(['AU494/A5/AU494/AU494_', 'AU494_car_RHD/A5/AU494/AU494_'], ['Exterior', 'Glas', 'Interior']),
+    doors: {},
+    pictures: {
+      MAINWIZARD: [pic('decorators/AU49X/car_ref_494.png', [330, 221], 'ground')],
+      MEKKA_COMPASS: [pic('mekka_car_494.png', [160, 123], 'rear')],
+      OPS: [pic('perspective/ops_car_au494.png', [111, 187], 'top'),
+        pic('liegend/ops_car_au494.png', [300, 135], 'top'),
+        pic('ops_car_au494.png', [101, 227], 'top')],
+      ARA: [pic('ara_car_backdrop_b9coupe_cabrio_sb_g22.png', [1023, 480], 'floor')],
+    },
+    views: {
+      MAINWIZARD0: { M: [[-0.59117, -0.03391, 0.80584, -0.18916], [0.13809, 0.98011, 0.14254, -0.265], [0.79464, -0.19554, 0.57472, 24.95923]],
+        F: 1446.24, cx: 165, cy: 110.5 },
+      MEKKA_COMPASS0: { M: [[0.00105, 0.00036, -1, -0.0022], [-0.11575, 0.99328, 0.00023, -0.88685], [-0.99328, -0.11575, -0.00108, 22.47414]],
+        F: 1156.36, cx: 80, cy: 61.5 },
+      OPS0: { M: [[-0.00079, 0.00253, -1, 0.00146], [-0.70712, 0.70709, 0.00234, -0.15613], [-0.7071, -0.70712, -0.00124, 16.07507]],
+        F: 555.26, cx: 55.5, cy: 93.5 },
+      OPS1: { M: [[0.99985, -0.01736, 0.00086, 0.01432], [0.00078, -0.00454, -0.99999, -0.01399], [-0.01737, -0.99984, 0.00451, 28.09278]],
+        F: 1163.27, cx: 150, cy: 67.5, side: true },
+      OPS2: { M: [[-0.00069, 0.01846, -0.99983, -0.01833], [-0.99919, 0.04013, 0.00143, -0.01918], [-0.04014, -0.99902, -0.01842, 44.49808]],
+        F: 1405.09, cx: 50.5, cy: 113.5 },
+      ARA0: { M: [[0, 0, -1, 0], [-0.77851, 0.62764, 0, 2.07155], [-0.62764, -0.77851, 0, 8.51782]],
+        F: 1066.37, cx: 508.98, cy: 78.08 },
+      boot: { M: [[0, 0, 1, 0], [0.12077, 0.99268, 0, -0.84516], [0.99268, -0.12077, 0, 13.76241]],
+        F: 1609, cx: 245.75, cy: 178.11 },
+    },
+  },
+
+  AU495: {
+    id: 'AU495', key: 'a5-cabrio', label: 'A5 Cabriolet', tried: false,
+    sums: {
+      MEKKA_COMPASS_AU495: '9cc9fd36f7fdb247953a0c79423e147a8d87485a3385c255be78bd7d7d2aa2b1',
+      OPS_AU495: '461707894d0271d987f40eb09b69d0d3f9250c08c1820cb2c572185a82c9fd71',
+      ARA_AU495: '2ea414a7f8ac93740cdd997e00132b9613538aa51473bdd24674041b2f3202ad',
+      CARMENU_AU495: '42a906c732729522e2cf7eceb0b6cf5e164dba48f804b4fe45b84ad05d160338',
+      MAINWIZARD_AU495: 'e545b4c2eee3056578a7e31ebc3a351ba83a4f33ddb76eaf72fa0ec275acb362',
+    },
+    boot: { a4: 'A5_NavigationPlus', quattro: 'A5_quattro_NavigationPlus' },
+    bootSums: {
+      A5_NavigationPlus: 'db75657b9a64eb1cb39181ef6b4c13cfe56864fa56fd43227bc80d69501d7460',
+      A5_quattro_NavigationPlus: 'fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec' },
+    ...A5, front: { x: 347.4, y: 1447.4 },
+    meshes: { Exterior: 'AU495_Exterieur', Glas: 'AU495_Glass', Interior: 'AU495_Interieur', Tires: 'AU495_Tires', Reflection: 'AU495_Reflection' },
+    images: { ...CUBE, ATLAS: 'Car_Tex/AU495_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU494_Atlas_RGB_512x.png' },
+    nodes: nodes(['AU495/Q7/AU495/AU495_', 'AU495_RHD/Q7/AU495/AU495_'], ['Exterieur', 'Glass', 'Interieur']),
+    doors: {},
+    pictures: {
+      MAINWIZARD: [pic('decorators/AU49X/car_ref_495.png', [329, 223], 'ground')],
+      MEKKA_COMPASS: [pic('mekka_car_495.png', [158, 124], 'rear')],
+      OPS: [pic('perspective/ops_car_au495.png', [111, 187], 'top'),
+        pic('liegend/ops_car_au495.png', [300, 135], 'top'),
+        pic('ops_car_au495.png', [101, 227], 'top')],
+      ARA: [pic('ara_car_backdrop_b9coupe_cabrio_sb_g22.png', [1023, 480], 'floor')],
+    },
+    views: {
+      MAINWIZARD0: { M: [[-0.58878, -0.04015, 0.8073, -0.17635], [0.13811, 0.97908, 0.14942, -0.28587], [0.79641, -0.19948, 0.57091, 25.48949]],
+        F: 1482.82, cx: 164.5, cy: 111.5 },
+      MEKKA_COMPASS0: { M: [[0.00017, -0.00083, -1, -0.00078], [-0.11982, 0.9928, -0.00085, -0.8919], [-0.9928, -0.11982, -0.00007, 23.99338]],
+        F: 1231.71, cx: 79, cy: 62 },
+      OPS0: { M: [[-0.00107, 0.00443, -0.99999, -0.00014], [-0.70652, 0.70768, 0.0039, -0.15794], [-0.70769, -0.70652, -0.00238, 16.155]],
+        F: 558.25, cx: 55.5, cy: 93.5 },
+      OPS1: { M: [[0.99986, -0.01693, 0.0008, 0.01455], [0.00066, -0.00766, -0.99997, -0.0118], [-0.01694, -0.99983, 0.00764, 27.54539]],
+        F: 1141.55, cx: 150, cy: 67.5, side: true },
+      OPS2: { M: [[0.0005, -0.04882, -0.99881, 0.03146], [-0.99961, 0.02768, -0.00186, -0.0026], [-0.02773, -0.99842, 0.04879, 38.5838]],
+        F: 1210.29, cx: 50.5, cy: 113.5 },
+      ARA0: { M: [[0, 0, -1, 0], [-0.77851, 0.62764, 0, 2.07155], [-0.62764, -0.77851, 0, 8.51782]],
+        F: 1067.47, cx: 508.91, cy: 78.06 },
+      boot: { M: [[0, 0, 1, 0], [0.11955, 0.99282, 0, -0.86198], [0.99282, -0.11955, 0, 13.73586]],
+        F: 1607.75, cx: 245.79, cy: 176.6 },
+    },
+  },
+
+  AU276: {
+    id: 'AU276', key: 'q2', label: 'Q2', tried: false,
+    sums: {
+      MEKKA_COMPASS_AU276: '091bbc6b5f07e59b8cfd09a63188191148dbfabe355b297bc903807c5a9bfa1f',
+      OPS_AU276: '72100d3278a129c353fc9ab3225bd78735e05bde6db19593e0c87757bccf4cdf',
+      CARMENU_AU276: '5210f0b6b022917e3949b485bd0144ca360d106ea30f2c83f3c8500b49846418',
+      MAINWIZARD_AU276: '80c00ea8b22d0c36fe2be8085b0b567b5d6732e8b24afeb410e49ba48348774b',
+    },
+    boot: { a4: 'Q2_NavigationPlus', quattro: 'Q2_quattro_NavigationPlus' },
+    bootSums: {
+      Q2_NavigationPlus: 'ca9e9a31dfe8694c98c0ffb014d1f1121331397a2e68be33b60548b93f7c868f',
+      Q2_quattro_NavigationPlus: 'e6d372860a13f3602319a6fa2e7ee155b44db256f74e556e05c340a2706a8357' },
+    ...Q, scene: 'Q2', unit: 574.7, rims: { min: 17, max: 20, audi: 19, start: 19 }, front: { x: 174.8, y: 702.4 }, bootBox: { x: 88, y: 36, w: 492, h: 386 }, bootDx: { a4: 0, quattro: -69 }, bootLabels: { a4: 'Q2', quattro: 'Q2 quattro' },
+    meshes: { Exterior: 'AU276_Exterieur', Glas: 'AU276_Glass', Interior: 'AU276_Interior', Tires: 'AU276_Tires', Reflection: 'AU276_Reflection' },
+    images: { ...CUBE, 'Overlays_AU491/Saule_rechts.png': 'Overlays/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png', ATLAS: 'Car_Tex/Q1_Atlas_BW_1024.png', ATLAS_RGB: 'Car_Tex/Q1_Atlas_RGB_1024.jpg' },
+    nodes: nodes(['AU276_car/Q7/Q2/AU276_', 'AU276_car_RHD/Q7/AU276_'], ['Exterior', 'Glass', 'Interior']),
+    mats: { ...Q_MATS, 335: SHADER + 'Chrome', 344: 'GlassShader/Glass_New' },
+    keep: [[671, 543, 1075, 700], [590, 562, 676, 770], [671, 705, 902, 762], [783, 1099, 935, 1131], [1036, 1393, 1165, 1449]],      // headlights, rear and brake lights, badge
+    doors: {},
+    pictures: {
+      MAINWIZARD: [pic('decorators/AU276/car_ref_Q1.png', [313, 222], 'ground')],
+      MEKKA_COMPASS: [pic('mekka_car_276.png', [152, 135], 'rear')],
+      OPS: [pic('perspective/ops_car_au276.png', [125, 189], 'top'),
+        pic('liegend/ops_car_au276.png', [297, 148], 'top'),
+        pic('ops_car_au276.png', [113, 227], 'top')],
+    },
+    views: {
+      MAINWIZARD0: { M: [[-0.56329, -0.04428, 0.82507, -0.22466], [0.1355, 0.9801, 0.14511, -0.51449], [0.81507, -0.19354, 0.54607, 31.48088]],
+        F: 1558, cx: 156.5, cy: 111 },
+      MEKKA_COMPASS0: { M: [[0.00077, 0.00098, -1, 0.0078], [-0.10895, 0.99404, 0.00089, -1.11141], [-0.99404, -0.10895, -0.00087, 27.76181]],
+        F: 1227.44, cx: 76, cy: 67.5 },
+      OPS0: { M: [[0.0005, 0.0027, -1, -0.0053], [-0.66838, 0.74382, 0.00167, -0.70831], [-0.74382, -0.66837, -0.00217, 27.37408]],
+        F: 940.85, cx: 62.5, cy: 94.5 },
+      OPS1: { M: [[0.99999, -0.00457, 0.00012, 0.29894], [0.00009, -0.00512, -0.99998, 0.00742], [-0.00457, -0.99998, 0.00512, 22.58358]],
+        F: 869.21, cx: 148.5, cy: 74, side: true },
+      OPS2: { M: [[0.00006, -0.00649, -0.99998, 0.0103], [-0.99955, 0.02977, -0.00024, -0.32271], [-0.02977, -0.99954, 0.00649, 36.70476]],
+        F: 1102.51, cx: 56.5, cy: 113.5 },
+      boot: { M: [[0, 0, 1, 0], [0.11922, 0.99286, 0, -1.0079], [0.99286, -0.11922, 0, 16.20754]],
+        F: 1735.23, cx: 246.25, cy: 198.6 },
+    },
+  },
+
+  AU426: {
+    id: 'AU426', key: 'q5', label: 'Q5', tried: false,
+    sums: {
+      MEKKA_COMPASS_AU426: 'ae95c9cdc083b383043475b4141e7bab9328b4536a1713e1c875026b0c7bc410',
+      OPS_AU426: 'ce41f4572062634c2605aa1167d98050fd7994f2488ccdf3350c8a91b32a0541',
+      ARA_AU426: '0fdf2493730de3854d98ba2f29c62da267f4cd9b7656636243ed088d59b14830',
+      CARMENU_AU426: '8c5c2df80a02fb945cad2848a88329d74e73f63389ac8b23adda1fefbff5e980',
+      MAINWIZARD_AU426: 'fd6e690e8608393390c4632ba6b7d370f8c5cc2cf9f7ec44b8f520c779ed4472',
+    },
+    boot: { a4: 'Q5_NavigationPlus', quattro: 'Q5_quattro_NavigationPlus' },
+    bootSums: {
+      Q5_NavigationPlus: 'dee071cea6f4a9a287c898642bd00f5129a04def704df9c1ffef08b3befa0e9f',
+      Q5_quattro_NavigationPlus: '08dbb005398fbf4070942bdf686e1d5cc76b035cb0b10e07abb836ce62d83722' },
+    ...Q, scene: 'Q5', unit: 615.8, rims: { min: 18, max: 22, audi: 20, start: 21 }, front: { x: 339.6, y: 1448.5 }, bootBox: { x: 88, y: 36, w: 492, h: 386 }, bootDx: { a4: -16, quattro: -71 }, bootLabels: { a4: 'Q5', quattro: 'Q5 quattro' },
+    meshes: { Exterior: 'AU426_Exterieur', Glas: 'AU426_Glass', Interior: 'AU426_Interior', Tires: 'AU426_Tires', Reflection: 'AU426_Reflection' },
+    images: { ...CUBE, ATLAS: 'Car_Tex/AU426_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU426_Atlas_RGB.png' },
+    nodes: nodes(['Q5_car/Q5/Q5_new/Q5_', 'Q5_car_RHD/Q5/Q5_'], ['Exterior', 'Glass', 'Interior']),
+    mats: { ...Q_MATS, 335: SHADER + 'Chrom', 350: SHADER + 'Singleframe', 351: SHADER + 'Q7_Grillstreben', 352: SHADER + 'Reiling', 360: SHADER + 'Scheinwerfer_dunkler',
+      361: SHADER + 'Q7_Alu_diffusor', 362: SHADER + 'CarLack_Shader_darker', 344: 'GlassShader/Glass_Sides', 346: 'GlassShader/Glass_Rear', 347: 'GlassShader/Glass_front_rear' },
+    trims: [335, 350, 351, 352], windows: [344, 347], white: { mats: [352], at: [0.4407, 0.4099] },
+    keep: [[1000, 1424, 1203, 1440], [1031, 1443, 1109, 1484]],      // brake light, badge
+    doors: {},
+    pictures: {
+      MAINWIZARD: [pic('decorators/AU426/car_ref_Q5.png', [311, 220], 'ground')],
+      MEKKA_COMPASS: [pic('mekka_car_426.png', [143, 134], 'ground')],
+      OPS: [pic('perspective/ops_car_au426.png', [113, 192], 'top'),
+        pic('liegend/ops_car_au426.png', [291, 146], 'top'),
+        pic('ops_car_au426.png', [109, 227], 'top')],
+      ARA: [pic('ara_car_backdrop_q5_g22.png', [1024, 440], 'floor')],
+    },
+    views: {
+      MAINWIZARD0: { M: [[-0.58083, -0.02929, 0.8135, -0.31814], [0.12593, 0.98409, 0.12534, -0.59129], [0.80423, -0.17525, 0.56789, 27.73727]],
+        F: 1381.63, cx: 155.5, cy: 110 },
+      MEKKA_COMPASS0: { M: [[-0.00098, -0.00018, -1, 0.00403], [-0.10723, 0.99423, -0.00007, -1.05433], [-0.99423, -0.10723, 0.001, 29.299]],
+        F: 1209.27, cx: 71.5, cy: 67 },
+      OPS0: { M: [[-0.0006, 0.01512, -0.99989, -0.00358], [-0.74224, 0.67004, 0.01058, -0.66672], [-0.67013, -0.74216, -0.01082, 45.82929]],
+        F: 1446.35, cx: 56.5, cy: 96 },
+      OPS1: { M: [[0.99987, -0.01658, -0.00031, 0.24843], [0.00015, 0.02803, -0.99961, -0.02561], [-0.01658, -0.99947, -0.02804, 13.19315]],
+        F: 464.42, cx: 145.5, cy: 73, side: true },
+      OPS2: { M: [[0.00027, -0.02057, -0.99978, 0.02463], [-0.99667, 0.08145, -0.00194, -0.26003], [-0.08146, -0.99647, 0.02048, 43.56238]],
+        F: 1279.77, cx: 54.5, cy: 113.5 },
+      ARA0: { M: [[0, 0, -1, 0], [-0.77851, 0.62764, 0, 2.2485], [-0.62764, -0.77851, 0, 9.2454]],
+        F: 957.31, cx: 509.6, cy: 113.55 },
+      boot: { M: [[0, 0, 1, 0], [0.11893, 0.9929, 0, -0.94499], [0.9929, -0.11893, 0, 15.26475]],
+        F: 1668.99, cx: 247.75, cy: 209.65 },
+    },
+  },
+
+  AU736: {
+    id: 'AU736', key: 'q7', label: 'Q7', tried: false,
+    sums: {
+      MEKKA_COMPASS_AU736: '83a1a77aad9c76defe4422bebb6a26d1e13499eb73f0b18a0d68bbc09b6b5a46',
+      OPS_AU736: '8754ab0f033d9384e553b77a539686a35e000809b02a15e2d6df10c15120859b',
+      ARA_AU736: '6105cd4a969900556d345c575daae037a800e61c2f1e96a3925ce89a56e60320',
+      CARMENU_AU736: '9085b56f809cf474a0829492c1ef20321af7bc70d42bad8501dce3efbd827e6c',
+      MAINWIZARD_AU736: '6032d32baf14e45c63578c685fe24c582ecbaf86a25725afe0f374c4ffbdcbb5',
+    },
+    boot: { quattro: 'Q7_quattro_NavigationPlus' },
+    bootSums: {
+      Q7_quattro_NavigationPlus: '66ff25992a3da6fd98e7a5bd82fbfbe6c7681ac47f7a8bef4374331420313e74' },
+    ...Q, scene: 'Q7', unit: 667.2, rims: { min: 20, max: 23, audi: 22, start: 22 }, front: { x: 339.4, y: 1446.5 }, bootBox: { x: 88, y: 36, w: 492, h: 396 }, bootLabels: { quattro: 'Q7 quattro' },
+    meshes: { Exterior: 'Q7_Exterior', Rear: 'Q7_Rearlights', Glas: 'Q7_Glass', Interior: 'Q7_Interior', Tires: 'Q7_tires', Reflection: 'Q7_Reflectionmodel' },
+    images: { ...CUBE, ATLAS: 'Car_Tex/Q7_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/Q7_Atlas_RGB.png' },
+    nodes: nodes(['Q7_car/Q7/Q7_new/Q7_', 'Q7_car_RHD/Q7/Q7_'], ['Exterior', 'Glass', 'Interior', 'Rearlights']),
+    mats: { ...Q_MATS, 335: SHADER + 'Q7_Alu', 350: SHADER + 'Q7_Grillmat', 351: SHADER + 'Chromrand', 352: SHADER + 'Reiling', 361: SHADER + 'Q7_KunstoffMat_x1',
+      344: 'GlassShader/Glass_New', 347: 'GlassShader/Glass_Front' },
+    trims: [335, 350, 351, 352], windows: [344, 347], white: { mats: [352], at: [0.6277, 0.5979] },
+    frame: [511, 864, 840, 1153], paintedFrame: true,
+    keep: [[851, 503, 1051, 995], [668, 758, 880, 836], [823, 1003, 1018, 1020], [1025, 1385, 1134, 1489], [1246, 1480, 1480, 1500]],      // headlights, brake light, tailpipes and badge, grey tones
+    doors: {},
+    pictures: {
+      MAINWIZARD: [pic('decorators/AU736/car_ref_Q7.png', [335, 230], 'ground')],
+      MEKKA_COMPASS: [pic('mekka_car_q7.png', [143, 137], 'ground')],
+      OPS: [pic('perspective/ops_car_au736.png', [116, 188], 'top'),
+        pic('liegend/ops_car_au736.png', [288, 135], 'top'),
+        pic('ops_car_au736.png', [102, 227], 'top')],
+      ARA: [pic('ara_car_backdrop_q7_g22.png', [1024, 440], 'floor')],
+    },
+    views: {
+      MAINWIZARD0: { M: [[-0.61118, -0.02375, 0.79114, -0.31049], [0.13003, 0.98296, 0.12996, -0.64785], [0.78074, -0.1823, 0.59767, 27.75692]],
+        F: 1469.11, cx: 167.5, cy: 115 },
+      MEKKA_COMPASS0: { M: [[-0.00114, 0.00275, -1, 0.0097], [-0.09489, 0.99548, 0.00284, -1.11337], [-0.99548, -0.0949, 0.00087, 28.17287]],
+        F: 1225.61, cx: 71.5, cy: 68.5 },
+      OPS0: { M: [[-0.00046, 0.00674, -0.99998, -0.00716], [-0.6534, 0.75699, 0.0054, -0.70762], [-0.757, -0.65339, -0.00406, 29.17653]],
+        F: 982.48, cx: 58, cy: 94 },
+      OPS1: { M: [[0.99969, -0.02513, 0.00098, 0.23888], [0.00036, -0.02462, -0.99969, 0.03223], [-0.02514, -0.99938, 0.0246, 18.91779]],
+        F: 674.17, cx: 144, cy: 67.5, side: true },
+      OPS2: { M: [[-0.00049, 0.00963, -0.99995, -0.0096], [-0.99669, 0.08122, 0.00127, -0.31863], [-0.08122, -0.99665, -0.00956, 61.44684]],
+        F: 1779.27, cx: 51, cy: 113.5 },
+      ARA0: { M: [[0, 0, -1, 0], [-0.77851, 0.62764, 0, 2.07528], [-0.62764, -0.77851, 0, 8.53321]],
+        F: 903.38, cx: 509.05, cy: 94.32 },
+      boot: { M: [[0, 0, 1, 0], [0.12549, 0.99209, 0, -0.77394], [0.99209, -0.12549, 0, 14.90277]],
+        F: 1698.25, cx: 250.5, cy: 237.02 },
+    },
+  },
+  // --- end of more cars
 };
+// bits of Audi's silver car in the other cars' pictures. flap: the open fuel flap of the AdBlue page, the same picture at another place
+const flap = (x, y) => ['paint', [[1, 44], [8, 26], [6, 14], [11, 2], [18, 2], [18, 38], [7, 50]].map(([a, b]) => [a + x, b + y])];
+const HUD_A5 = [['paint', [[50, 335], [170, 350], [475, 482], [50, 482]]], ['dark', [[172, 338], [190, 345], [530, 478], [530, 482], [475, 482], [172, 350]]],      // door, its trim
+  ['paint', [[170, 300], [225, 235], [292, 168], [392, 86], [505, 3], [510, -5], [545, -5], [400, 95], [300, 174], [230, 240], [174, 300]]],                 // roof, its trim
+  ['dark', [[545, -5], [600, -5], [600, 12], [500, 55], [420, 100], [310, 185], [230, 250], [178, 300], [174, 300], [230, 240], [300, 174], [400, 95]]]];
+const { 'Overlays_AU491/zentralverriegelung.png': _, ...ALLROAD } = DOORS;
+Object.assign(MODELS.AU496.doors, ALLROAD, Object.fromEntries(['Overlays_AU492/SideAssist_492.png', 'Overlays_AU492/Sitze_AU492.png'].map((n) => [n, MODELS.AU492.doors[n]])),
+  { 'Overlays_AU496/AdBlue_AU496.png': [flap(195, 74), ['trim', [[95, -4], [284, -4], [284, 6], [140, 8], [98, 16]]]] });
+Object.assign(MODELS.AU493.doors, { 'Overlays_AU493/HUD_493.png': HUD_A5, 'Overlays_AU493/AdBlue_AU493.png': [flap(126, 8)] });
+Object.assign(MODELS.AU494.doors, { 'HUD.png': HUD_A5, 'adblue.png': [flap(179, 52)] });
+Object.assign(MODELS.AU495.doors, {
+  'Overlays_AU495/AU495_HUD_LH.png': [['paint', [[80, 330], [258, 352], [558, 482], [80, 482]]], ['dark', [[262, 340], [657, 474], [657, 482], [558, 482], [262, 354]]],
+    ['dark', [[255, 300], [330, 205], [420, 115], [525, 35], [535, 52], [430, 130], [345, 215], [268, 302]]]],      // the windscreen's frame
+  'Overlays_AU495/AU495_AdBlue.png': [flap(216, 62), ['cut', [[184, 108], [210, 108], [210, 117], [184, 117]]]] });
+Object.assign(MODELS.AU276.doors, { 'Overlays/AU276_Lenkradtaste_LHD.PNG': [['paint', [[215, 235], [330, 130], [450, 55], [560, 15], [676, -4], [676, 40], [560, 55], [450, 95], [340, 165], [240, 238]]]] });
+Object.assign(MODELS.AU426.doors, {
+  'HUD.png': [['dark', [[180, 345], [205, 340], [410, 482], [330, 482]]]],
+  'lenkradtaste.png': [['dark', [[305, 148], [420, 76], [520, 42], [639, 10], [639, 38], [540, 62], [430, 98], [318, 155]]], ['dark', [[488, 32], [560, 2], [615, -3], [612, 3], [560, 15]]]],
+  'adblue.png': [flap(204, 92), ['paint', [[122, 150], [145, 140], [214, 140], [216, 165], [190, 163], [160, 163], [135, 172], [122, 178]]], ['paint', [[246, 162], [272, 158], [272, 205], [262, 185], [250, 176]]],
+    ['trim', [[100, -4], [272, -4], [272, 8], [180, 10], [104, 18]]]] });
+Object.assign(MODELS.AU736.doors, {
+  'HUD.png': [['paint', [[185, 365], [195, 350], [205, 362], [375, 482], [185, 482]]], ['paint', [[290, 140], [345, 60], [395, -2], [418, -2], [370, 60], [300, 145]]]],
+  'lenkradtaste.png': [['paint', [[150, 330], [245, 318], [255, 312], [648, 398], [648, 482], [150, 482]]],
+    ['paint', [[228, 222], [330, 140], [425, 70], [520, 20], [590, -5], [648, -5], [648, 28], [560, 45], [440, 100], [345, 165], [268, 222]]]],
+  'adblue.png': [flap(225, 81), ['trim', [[105, -4], [220, -4], [220, 5], [105, 12]]]] });
+
 for (const m of Object.values(MODELS)) {
   m.files = Object.keys(m.sums);
+  m.fileOf = Object.fromEntries(m.files.map((n) => [n.slice(0, n.lastIndexOf('_')), n]));      // OPS -> OPS_AU492 ...
   m.bootFiles = Object.values(m.boot);
 }

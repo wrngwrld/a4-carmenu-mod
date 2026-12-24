@@ -43,7 +43,7 @@ The [step-by-step guide](https://github.com/$REPO#step-by-step) explains every s
 
 Use the Wi-Fi card, or build a new package in the [customizer](https://wrngwrld.github.io/mmi-car-customizer/) and install it over the one you have. Your backup stays.
 
-Only for the A4 B9 (Avant or sedan) with firmware \`MHI2Q_ER_AUG22_P5092_MU1329\`. Unofficial, at your own risk.
+Only for the Audi A4 (B9), A5 (F5), Q2, Q5 (FY) and Q7 (4M) with firmware \`MHI2Q_ER_AUG22_P5092_MU1329\`. Unofficial, at your own risk.
 T
     if [ -n "$prev" ]; then
         printf '\n[All changes since %s](https://github.com/%s/compare/%s...%s)\n' "$prev" "$REPO" "$prev" "$TAG"

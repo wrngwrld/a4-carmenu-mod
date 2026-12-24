@@ -1,6 +1,6 @@
 #!/bin/sh
-# M.I.B. -> Advanced Settings -> Run Custom Script: a modified A4 (Avant: AU492, sedan: AU491) on all MMI
-# screens. Every MMI has the files of all cars, so the script cannot tell which one it is in: CAR below says it.
+# M.I.B. -> Advanced Settings -> Run Custom Script: your car in your look on all MMI screens: Audi A4 (B9),
+# A5 (F5), Q2, Q5 (FY) and Q7 (4M). Every MMI has the files of all cars, so the script cannot tell which one it is in: CAR below says it.
 #
 #   mod/a4carmenu/MODE = install  -> the modified files in this package
 #   mod/a4carmenu/MODE = restore  -> Audi's original files
@@ -29,14 +29,28 @@ if [ -z "${A4_TDIR:-}" ] && [ ! -d /mnt/app/eso/hmi/lsd ] && [ -d /net/mmx/mnt/a
     exec on -f mmx /bin/sh "$D/custom.sh" ${1+"$@"}
 fi
 
-# The car this package is for (the customizer fills in the one that was chosen); backup mode copies both cars' files.
+# The car this package is for (the customizer fills in the one that was chosen); backup mode copies all cars' files.
 CAR=AU492
-CARS="AU492 AU491"
+CARS="AU492 AU491 AU496 AU493 AU494 AU495 AU276 AU426 AU736"
 # car C: sets NAMES and LABEL. Compass, parking aid, trailer assist, car menu + drive select, main menu (needed at
 # start-up: last)
 car() {
     NAMES="MEKKA_COMPASS_$1 OPS_$1 ARA_$1 CARMENU_$1 MAINWIZARD_$1"
-    case $1 in AU492) LABEL="A4 Avant" ;; AU491) LABEL="A4 sedan" ;; esac
+    case $1 in
+        AU496) NAMES="MEKKA_COMPASS_$1 OPS_AU492 ARA_$1 CARMENU_$1 MAINWIZARD_$1" ;;      # the allroad has no parking aid file of its own
+        AU276) NAMES="MEKKA_COMPASS_$1 OPS_$1 CARMENU_$1 MAINWIZARD_$1" ;;                # no trailer assist
+    esac
+    case $1 in
+        AU492) LABEL="A4 Avant" ;;
+        AU491) LABEL="A4 sedan" ;;
+        AU496) LABEL="A4 allroad" ;;
+        AU493) LABEL="A5 Sportback" ;;
+        AU494) LABEL="A5 Coupe" ;;
+        AU495) LABEL="A5 Cabriolet" ;;
+        AU276) LABEL="Q2" ;;
+        AU426) LABEL="Q5" ;;
+        AU736) LABEL="Q7" ;;
+    esac
 }
 car $CAR
 # The A5 Sportback's car menu file on the same unit: backup mode copies it (it is never changed); the
@@ -45,7 +59,7 @@ DONOR=CARMENU_AU493
 DSHA=345aae679ff08f628111e69cb6ec9bd90a8db1f5a9dd83ecedd2b33781b056a3
 # Audi's boot animations for these cars (backup mode copies them for the customizer), and the one the MMI plays:
 # only replaced if the package has one (boot.canim; BSHA is its SHA-256, filled in by the customizer).
-BOOTS="A4_avant_NavigationPlus:e32fb21b6e5090d074f6868b05003c72c3d90cd57aa1a3e0f05c2be857db3e1c A4_avant_quattro_NavigationPlus:4f94bf4561dba8cdbb5105ddf4a1b0818dfcea75a7540804df870a9be44b407a A4_NavigationPlus:e21641490f3ae1c3951afa54db5640a6eb058d52cde86d04093c19ff848b4f5f A4_quattro_NavigationPlus:ab410373c46d6cf546698319b6df46155fe996f1a9c061179636c41c83a0122a"
+BOOTS="A4_avant_NavigationPlus:e32fb21b6e5090d074f6868b05003c72c3d90cd57aa1a3e0f05c2be857db3e1c A4_avant_quattro_NavigationPlus:4f94bf4561dba8cdbb5105ddf4a1b0818dfcea75a7540804df870a9be44b407a A4_NavigationPlus:e21641490f3ae1c3951afa54db5640a6eb058d52cde86d04093c19ff848b4f5f A4_quattro_NavigationPlus:ab410373c46d6cf546698319b6df46155fe996f1a9c061179636c41c83a0122a A4_allroad_quattro_NavigationPlus:08c0d5485012e258212e48a2e814a426a1a688f55a6a2a54c473dfde3cf85a96 A5_NavigationPlus:db75657b9a64eb1cb39181ef6b4c13cfe56864fa56fd43227bc80d69501d7460 A5_quattro_NavigationPlus:fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec Q2_NavigationPlus:ca9e9a31dfe8694c98c0ffb014d1f1121331397a2e68be33b60548b93f7c868f Q2_quattro_NavigationPlus:e6d372860a13f3602319a6fa2e7ee155b44db256f74e556e05c340a2706a8357 Q5_NavigationPlus:dee071cea6f4a9a287c898642bd00f5129a04def704df9c1ffef08b3befa0e9f Q5_quattro_NavigationPlus:08dbb005398fbf4070942bdf686e1d5cc76b035cb0b10e07abb836ce62d83722 Q7_quattro_NavigationPlus:66ff25992a3da6fd98e7a5bd82fbfbe6c7681ac47f7a8bef4374331420313e74"
 BOOTDIR=${A4_BOOTDIR:-/mnt/app/eso/hmi/splashscreen}
 [ -d "$BOOTDIR" ] || BOOTDIR=/eso/hmi/splashscreen
 BOOTPLAY=${A4_BOOTPLAY:-/mnt/persist/var/splash.canim}
@@ -76,6 +90,73 @@ info() {
             MSHA= ;;
         MAINWIZARD_AU491) OSHA=5427468fbd17f98596656a322c85f6fb23522db1f5a78a47b189517c6cfa68ce
             MSHA= ;;
+        # nor have the others
+        MEKKA_COMPASS_AU496) OSHA=c8188f9ab9fc78ccd8898fcfd86e2b77b50228758585deec89ea5bba4818c6ff
+            MSHA= ;;
+        ARA_AU496) OSHA=d4b35675c91544e76cf82b045aecf0116cb76f165353112ab7849791361952f2
+            MSHA= ;;
+        CARMENU_AU496) OSHA=494d277d43f6dca0259d1701bce06c33d1dcc3fe35cd6bbebf07381c8566886b
+            MSHA= ;;
+        MAINWIZARD_AU496) OSHA=0af34d26cdb6c856657f00704b202c186eed71cdd08070bcb97ff453fe7ad678
+            MSHA= ;;
+        MEKKA_COMPASS_AU493) OSHA=25603f67fee42f54cabc6a864c67b968301365cd9a57ee29ef7affae876e5bf2
+            MSHA= ;;
+        OPS_AU493) OSHA=fe223eb67e187b83caa33b7b24f08942a130429f50921a27ff0f5004e9696ba9
+            MSHA= ;;
+        ARA_AU493) OSHA=faf10498589ffc938b445f36beb63fd0294823011bb123cc151670856350f347
+            MSHA= ;;
+        CARMENU_AU493) OSHA=345aae679ff08f628111e69cb6ec9bd90a8db1f5a9dd83ecedd2b33781b056a3
+            MSHA= ;;
+        MAINWIZARD_AU493) OSHA=5a853a1dbd6736270960e6dd390d907913b61ec24672a7a4db631765ec925bba
+            MSHA= ;;
+        MEKKA_COMPASS_AU494) OSHA=74a42f2830184af0d497374f100eadf03f47f7d1a438994d24971857c5b5587c
+            MSHA= ;;
+        OPS_AU494) OSHA=fc461d6d98839de33089682087b363a7ae45d33b40a65fd615469bf44a17696b
+            MSHA= ;;
+        ARA_AU494) OSHA=2ea414a7f8ac93740cdd997e00132b9613538aa51473bdd24674041b2f3202ad
+            MSHA= ;;
+        CARMENU_AU494) OSHA=0228f003d2904a5c9cfcbfbf879bce8b29bf9fdec480df6936a29991b2734f72
+            MSHA= ;;
+        MAINWIZARD_AU494) OSHA=9d5379b0be8876072a72c0da799623ccc956adec2d58a504ba1fb593eb20881b
+            MSHA= ;;
+        MEKKA_COMPASS_AU495) OSHA=9cc9fd36f7fdb247953a0c79423e147a8d87485a3385c255be78bd7d7d2aa2b1
+            MSHA= ;;
+        OPS_AU495) OSHA=461707894d0271d987f40eb09b69d0d3f9250c08c1820cb2c572185a82c9fd71
+            MSHA= ;;
+        ARA_AU495) OSHA=2ea414a7f8ac93740cdd997e00132b9613538aa51473bdd24674041b2f3202ad
+            MSHA= ;;
+        CARMENU_AU495) OSHA=42a906c732729522e2cf7eceb0b6cf5e164dba48f804b4fe45b84ad05d160338
+            MSHA= ;;
+        MAINWIZARD_AU495) OSHA=e545b4c2eee3056578a7e31ebc3a351ba83a4f33ddb76eaf72fa0ec275acb362
+            MSHA= ;;
+        MEKKA_COMPASS_AU276) OSHA=091bbc6b5f07e59b8cfd09a63188191148dbfabe355b297bc903807c5a9bfa1f
+            MSHA= ;;
+        OPS_AU276) OSHA=72100d3278a129c353fc9ab3225bd78735e05bde6db19593e0c87757bccf4cdf
+            MSHA= ;;
+        CARMENU_AU276) OSHA=5210f0b6b022917e3949b485bd0144ca360d106ea30f2c83f3c8500b49846418
+            MSHA= ;;
+        MAINWIZARD_AU276) OSHA=80c00ea8b22d0c36fe2be8085b0b567b5d6732e8b24afeb410e49ba48348774b
+            MSHA= ;;
+        MEKKA_COMPASS_AU426) OSHA=ae95c9cdc083b383043475b4141e7bab9328b4536a1713e1c875026b0c7bc410
+            MSHA= ;;
+        OPS_AU426) OSHA=ce41f4572062634c2605aa1167d98050fd7994f2488ccdf3350c8a91b32a0541
+            MSHA= ;;
+        ARA_AU426) OSHA=0fdf2493730de3854d98ba2f29c62da267f4cd9b7656636243ed088d59b14830
+            MSHA= ;;
+        CARMENU_AU426) OSHA=8c5c2df80a02fb945cad2848a88329d74e73f63389ac8b23adda1fefbff5e980
+            MSHA= ;;
+        MAINWIZARD_AU426) OSHA=fd6e690e8608393390c4632ba6b7d370f8c5cc2cf9f7ec44b8f520c779ed4472
+            MSHA= ;;
+        MEKKA_COMPASS_AU736) OSHA=83a1a77aad9c76defe4422bebb6a26d1e13499eb73f0b18a0d68bbc09b6b5a46
+            MSHA= ;;
+        OPS_AU736) OSHA=8754ab0f033d9384e553b77a539686a35e000809b02a15e2d6df10c15120859b
+            MSHA= ;;
+        ARA_AU736) OSHA=6105cd4a969900556d345c575daae037a800e61c2f1e96a3925ce89a56e60320
+            MSHA= ;;
+        CARMENU_AU736) OSHA=9085b56f809cf474a0829492c1ef20321af7bc70d42bad8501dce3efbd827e6c
+            MSHA= ;;
+        MAINWIZARD_AU736) OSHA=6032d32baf14e45c63578c685fe24c582ecbaf86a25725afe0f374c4ffbdcbb5
+            MSHA= ;;
     esac
     # earlier builds of this repo, so a car that has one can be updated or restored
     # (one line each: the hashes are matched between spaces)
@@ -92,6 +173,39 @@ info() {
         ARA_AU491) OLD="" ;;
         CARMENU_AU491) OLD="" ;;
         MAINWIZARD_AU491) OLD="" ;;
+        MEKKA_COMPASS_AU496) OLD="" ;;
+        ARA_AU496) OLD="" ;;
+        CARMENU_AU496) OLD="" ;;
+        MAINWIZARD_AU496) OLD="" ;;
+        MEKKA_COMPASS_AU493) OLD="" ;;
+        OPS_AU493) OLD="" ;;
+        ARA_AU493) OLD="" ;;
+        CARMENU_AU493) OLD="" ;;
+        MAINWIZARD_AU493) OLD="" ;;
+        MEKKA_COMPASS_AU494) OLD="" ;;
+        OPS_AU494) OLD="" ;;
+        ARA_AU494) OLD="" ;;
+        CARMENU_AU494) OLD="" ;;
+        MAINWIZARD_AU494) OLD="" ;;
+        MEKKA_COMPASS_AU495) OLD="" ;;
+        OPS_AU495) OLD="" ;;
+        ARA_AU495) OLD="" ;;
+        CARMENU_AU495) OLD="" ;;
+        MAINWIZARD_AU495) OLD="" ;;
+        MEKKA_COMPASS_AU276) OLD="" ;;
+        OPS_AU276) OLD="" ;;
+        CARMENU_AU276) OLD="" ;;
+        MAINWIZARD_AU276) OLD="" ;;
+        MEKKA_COMPASS_AU426) OLD="" ;;
+        OPS_AU426) OLD="" ;;
+        ARA_AU426) OLD="" ;;
+        CARMENU_AU426) OLD="" ;;
+        MAINWIZARD_AU426) OLD="" ;;
+        MEKKA_COMPASS_AU736) OLD="" ;;
+        OPS_AU736) OLD="" ;;
+        ARA_AU736) OLD="" ;;
+        CARMENU_AU736) OLD="" ;;
+        MAINWIZARD_AU736) OLD="" ;;
     esac
     # and whatever this card installed before (e.g. other colours made with the customizer)
     if [ -f "$INSTALLED" ]; then
@@ -180,6 +294,7 @@ if [ "$MODE" = backup ]; then
     for c in $CARS; do
         car $c
         for n in $NAMES; do
+            case $n in *_$c) ;; *) continue ;; esac
             if [ -f "$TDIR/$n.kzb" ]; then say "$n sha256 $(sha "$TDIR/$n.kzb")"; else say "$n not found in $TDIR"; fi
         done
     done
@@ -232,17 +347,29 @@ backup_car() {
     fi
 }
 
+# The Wi-Fi card starts often: it only looks at the two A4 and at cars that it has installed something for. The phone reads
+# another car's originals straight from the unit, and they are saved before anything is written.
+START=$CARS
+if [ "$MODE" = wifi ]; then
+    START="AU492 AU491"
+    [ -f "$INSTALLED" ] && for c in $CARS; do
+        case " $START " in *" $c "*) continue ;; esac
+        if grep "_$c " "$INSTALLED" >/dev/null 2>&1; then START="$START $c"; fi
+    done
+fi
 if [ "$MODE" = backup ] || [ "$MODE" = wifi ]; then
-    good=; bad=
-    for c in $CARS; do
+    good=; bad=; other=
+    for c in $CARS; do [ -f "$TDIR/CARMENU_$c.kzb" ] && other=1; done
+    for c in $START; do
         car $c
         there=
-        for n in $NAMES; do [ -f "$TDIR/$n.kzb" ] && there=1; done
+        for n in $NAMES; do case $n in $DONOR) ;; *_$c) [ -f "$TDIR/$n.kzb" ] && there=1 ;; esac; done
         [ -n "$there" ] || continue
         if ( backup_car ); then good="$good${good:+, }$LABEL"; else bad="$bad${bad:+, }$LABEL"; fi
     done
-    [ -n "$good$bad" ] || fail "no car files in $TDIR (wrong firmware?)"
-    if [ -z "$good" ]; then exit 1; fi
+    [ -n "$good$bad$other" ] || fail "no car files in $TDIR (wrong firmware?)"
+    [ "$MODE" = backup ] && [ -z "$good" ] && exit 1
+    [ -n "$bad" ] && [ -z "$good" ] && exit 1
     if [ "$(sha "$BK/$DONOR.kzb")" != "$DSHA" ] && [ "$(sha "$TDIR/$DONOR.kzb")" = "$DSHA" ]; then
         cp "$TDIR/$DONOR.kzb" "$BK/$DONOR.kzb" 2>/dev/null; flush
         if [ "$(sha "$BK/$DONOR.kzb")" = "$DSHA" ]; then
@@ -294,7 +421,7 @@ if [ "$MODE" = wifi ]; then
         /bin/sh "$PKG/web/shots.sh" "$CARD" "$L" $$ < /dev/null > /dev/null 2>&1 &
     fi
     # port 49152: the one that Audi's firewall lets in from the hotspot
-    "$mp" "$PKG/server.py" "$IP" "${A4_PORT:-49152}" "${A4_SECS:-1800}" "$PKG/web" "$BK" "$L" 2>&1 | while IFS= read -r l; do say "$l"; done
+    "$mp" "$PKG/server.py" "$IP" "${A4_PORT:-49152}" "${A4_SECS:-1800}" "$PKG/web" "$BK" "$L" "$TDIR" "$BOOTDIR" 2>&1 | while IFS= read -r l; do say "$l"; done
     rm -f "$L/shots.on"
     MODE=; new=
     [ -f "$L/order.txt" ] && while read -r k a b; do

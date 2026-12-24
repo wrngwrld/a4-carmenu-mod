@@ -16,7 +16,10 @@ export const DONOR = {
 export const OWN = { yspoke: '5-Y-spoke', rotor: 'Rotor', blade: '5-twin-spoke', fork: '10-Y-spoke' };
 /** rim sizes in inches: the smallest and the largest, and how large a design is as it comes: Audi's in the model, and the own ones */
 export const SIZES = { min: 17, max: 21, audi: 19, own: 20 };
-export const rimSize = (opts) => opts.rimSize || (OWN[opts.wheels] ? SIZES.own : SIZES.audi);
+/** sizes: the car's own ones, if it has others (model.rims) */
+export const rimSize = (opts, sizes = SIZES) => (opts.rimSize ? Math.max(sizes.min, Math.min(sizes.max, opts.rimSize)) : OWN[opts.wheels] ? SIZES.own : sizes.audi);
+/** how many mm one unit of the A4's model is */
+export const UNIT = 668.4;
 const TIRES = 'Tires', ATLAS = 'ATLAS';
 
 const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
@@ -131,24 +134,27 @@ export function ownWheels(orig, model, set, key) {
   if (rimSub.width !== 2 || 4 * w.t.length > rimSub.cnt) throw new Error('wheels: too many triangles');
   const slots = {};                                             // the A4 rim's vertices, by wheel
   for (const i of new Set(rim.indices)) (slots[at(i)] ||= []).push(i);
-  const S = 2048;
+  // The A4's wheel is where it was measured; the other cars' (model.front) are a little different, and drawn to another scale
+  const a4 = src.image(ATLAS).img, S = a4.width, z = S / 2048, front = model.front || FRONT, k = model.unit ? UNIT / model.unit : 1, rimR = RIM_R * k;
+  const used = [...new Set(rim.indices)], lip = model.front ? used.reduce((q, i) => Math.max(q, Math.abs(m.positions[3 * i + 2]) - Math.abs(centre[at(i)][2])), 0) - 0.001 : LIP;
   let n = 0;
-  for (const [k, c] of Object.entries(centre)) {
-    const side = k.endsWith('-1') ? -1 : 1;                     // the car's other side: turned by 180 degrees
-    const ids = slots[k].sort((a, b) => a - b);
+  for (const [key, c] of Object.entries(centre)) {
+    const side = key.endsWith('-1') ? -1 : 1;                     // the car's other side: turned by 180 degrees
+    const ids = slots[key].sort((a, b) => a - b);
     if (ids.length < nv) throw new Error('wheels: too many vertices');
     ids.forEach((id, j) => {                                    // left-over vertices: copies of the last one
-      const s = Math.min(j, nv - 1), [x, y, z] = w.p.slice(3 * s, 3 * s + 3);
-      [c[0] + side * x * RIM_R, c[1] + y * RIM_R, c[2] + side * (LIP + z * DEPTH),
+      const s = Math.min(j, nv - 1), [x, y, depth] = w.p.slice(3 * s, 3 * s + 3);
+      [c[0] + side * x * rimR, c[1] + y * rimR, c[2] + side * (lip + depth * DEPTH * k),
         side * w.n[3 * s], w.n[3 * s + 1], side * w.n[3 * s + 2],
-        (FRONT.x + w.uv[2 * s] * set.px) / S, 1 - (FRONT.y - w.uv[2 * s + 1] * set.px) / S,
+        (front.x + w.uv[2 * s] * set.px * z) / S, 1 - (front.y - w.uv[2 * s + 1] * set.px * z) / S,
       ].forEach((v, a) => dv.setUint16(L.base + id * st + 2 * a, toHalf(v), true));
     });
     for (const t of w.t) dv.setUint16(rimSub.off + 2 * n++, ids[t], true);
   }
   const last = dv.getUint16(rimSub.off + 2 * (n - 1), true);
   while (n < rimSub.cnt) dv.setUint16(rimSub.off + 2 * n++, last, true);
-  for (const i of new Set(rubber.indices)) {
+  if (model.front) fitTyre(dv, L, m, centre, used, rubber.indices, rimR);
+  else for (const i of new Set(rubber.indices)) {
     const c = centre[at(i)], dx = m.positions[3 * i] - c[0], dy = m.positions[3 * i + 1] - c[1], r = Math.hypot(dx, dy);
     const ring = TYRE.find(([a]) => Math.abs(a - r) < 0.003);
     if (!ring) continue;
@@ -156,29 +162,39 @@ export function ownWheels(orig, model, set, key) {
     dv.setUint16(L.base + i * st + 2, toHalf(c[1] + (dy * ring[1]) / r), true);
   }
 
-  const a4 = src.image(ATLAS).img, data = Uint8Array.from(a4.data);
+  const data = Uint8Array.from(a4.data);
   const tex = decodePng(Uint8Array.from(atob(w.png), (c) => c.charCodeAt(0)));
-  const x0 = Math.round(FRONT.x - set.size / 2), y0 = Math.round(FRONT.y - set.size / 2);
-  for (let y = y0; y < y0 + set.size; y++) {
-    for (let x = x0; x < x0 + set.size; x++) {
-      const dx = x - FRONT.x, dy = y - FRONT.y, r = Math.hypot(dx, dy);
-      if (r < set.px) data[y * S + x] = r < FRONT.cap ? Math.min(255, 20 + Math.max(0, a4.data[y * S + x] - 95) * 1.4) : tex.data[(y - y0) * set.size + x - x0];
+  const size = Math.round(set.size * z), x0 = Math.round(front.x - size / 2), y0 = Math.round(front.y - size / 2);
+  for (let y = y0; y < y0 + size; y++) {
+    for (let x = x0; x < x0 + size; x++) {
+      const dx = x - front.x, dy = y - front.y, r = Math.hypot(dx, dy) / z;
+      if (r < set.px) data[y * S + x] = r < FRONT.cap ? Math.min(255, 20 + Math.max(0, a4.data[y * S + x] - 95) * 1.4) : tex.data[Math.min(set.size - 1, Math.floor((y - y0) / z)) * set.size + Math.min(set.size - 1, Math.floor((x - x0) / z))];
     }
   }
   return { bytes: out, atlas: { ...a4, data } };
+}
+
+/** the tyre's side wall goes from the new rim's edge to the tyre's outside, which stays */
+function fitTyre(dv, L, m, centre, rim, rubber, to) {
+  const place = (i) => { const c = centre[`${Math.sign(m.positions[3 * i])}${Math.sign(m.positions[3 * i + 2])}`], dx = m.positions[3 * i] - c[0], dy = m.positions[3 * i + 1] - c[1]; return [c, dx, dy, Math.hypot(dx, dy)]; };
+  const far = (ids) => ids.reduce((q, i) => Math.max(q, place(i)[3]), 0), from = far(rim), all = [...new Set(rubber)], end = far(all);
+  for (const i of all) {
+    const [c, dx, dy, r] = place(i), k = r <= from ? to / from : r >= end ? 1 : (to + ((r - from) * (end - to)) / (end - from)) / r;
+    [c[0] + dx * k, c[1] + dy * k].forEach((v, a) => dv.setUint16(L.base + i * L.stride + 2 * a, toHalf(v), true));
+  }
 }
 
 const INCH = 0.0127 / 0.6684;                                  // radius per inch of diameter, in the model's units
 /** the car menu file with its rims in another size: they grow around the hub, the tyre's side wall gives way and its outside
  *  stays, so the car keeps its height. bytes: from ownWheels, swapWheels or Audi's; wheels: which design it has */
 export function resize(bytes, model, opts) {
-  const step = rimSize(opts) - (OWN[opts.wheels] ? SIZES.own : SIZES.audi);
+  const sizes = model.rims || SIZES, step = rimSize(opts, sizes) - (OWN[opts.wheels] ? SIZES.own : sizes.audi);
   if (!step) return bytes;
   const out = Uint8Array.from(bytes), dv = new DataView(out.buffer), src = new CarFile(bytes, model), L = src.meshLayout(TIRES), m = src.mesh(TIRES);
   const centre = wheelCentres(m, MAT.RUBBER), used = (mat) => new Set(m.subs.find((s) => s.mat === mat).indices);
   const place = (i) => { const c = centre[`${Math.sign(m.positions[3 * i])}${Math.sign(m.positions[3 * i + 2])}`], dx = m.positions[3 * i] - c[0], dy = m.positions[3 * i + 1] - c[1]; return [c, dx, dy, Math.hypot(dx, dy)]; };
   const rim = used(MAT.RIM), rubber = used(MAT.RUBBER), far = (ids) => [...ids].reduce((q, i) => Math.max(q, place(i)[3]), 0);
-  const from = far(rim), to = from + step * INCH, end = far(rubber);
+  const from = far(rim), to = from + step * INCH * (model.unit ? UNIT / model.unit : 1), end = far(rubber);
   const move = (i, scale) => { const [c, dx, dy, r] = place(i), k = scale(r); [c[0] + dx * k, c[1] + dy * k].forEach((v, a) => dv.setUint16(L.base + i * L.stride + 2 * a, toHalf(v), true)); };
   for (const i of rim) move(i, () => to / from);
   for (const i of rubber) if (!rim.has(i)) move(i, (r) => (r <= from ? to / from : r >= end ? 1 : (to + ((r - from) * (end - to)) / (end - from)) / r));

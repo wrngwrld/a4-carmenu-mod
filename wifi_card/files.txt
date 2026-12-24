@@ -16,6 +16,7 @@ web/js/build.js a4carmenu/web/js/build.js
 web/js/bumpers.js a4carmenu/web/js/bumpers.js
 web/js/car.js a4carmenu/web/js/car.js
 web/js/draw.js a4carmenu/web/js/draw.js
+web/js/jpeg.js a4carmenu/web/js/jpeg.js
 web/js/kzb.js a4carmenu/web/js/kzb.js
 web/js/carpics.js a4carmenu/web/js/carpics.js
 web/js/models.js a4carmenu/web/js/models.js

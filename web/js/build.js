@@ -2,7 +2,7 @@
 // tools/build_images_mod.py (pictures); with DEFAULTS and the A4's wheels it gives the ready-made look (A4 Avant).
 // `model` is the car, from models.js.
 // Everything is an in-place edit: file sizes and directories stay the same.
-import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
+import { CarFile, MAT, P } from './kzb.js';
 import { colourHeader, encodePngExact, NATIVE } from './png.js';
 import { inScene } from './render.js';
 import { bootLook, packAnimation } from './boot.js';
@@ -10,7 +10,7 @@ import { carPicture, cpuCamera, viewsFor } from './carpics.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
 import { carPages } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
-import { DONOR, OWN, ownWheels, resize, rimSize, swapWheels } from './wheels.js';
+import { DONOR, OWN, ownWheels, resize, rimSize, swapWheels, UNIT } from './wheels.js';
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
@@ -23,6 +23,20 @@ export const DEFAULTS = {
   windowTint: 0.82,        // glass opacity, stock 0.6
   boot: 'off',             // boot animation: 'off' (left as it is) | 'a4' | 'quattro' (the lettering), see boot.js
 };
+
+/** how dark Audi's windows are: the A5's are lighter */
+export const stockTint = (model) => model.tint || 0.6;
+
+/** the options as far as this car has them: bumpers and the A5's rims only for the A4, rim sizes, boot animation */
+export function optionsFor(model, opts) {
+  const o = { ...opts }, a4 = !model.front;                // the A4s' wheels are where the A5's fit
+  if (!model.bumpers) o.bumpers = 'a4';
+  if (!a4 && o.wheels === 'a5') o.wheels = 'a4';
+  if (o.boot !== 'off' && !model.boot[o.boot]) o.boot = model.boot.quattro ? 'quattro' : 'off';
+  o.rimSize = rimSize(o, model.rims);
+  o.windowTint = Math.max(stockTint(model), o.windowTint);
+  return o;
+}
 
 // ------------------------------------------------------------------ colour helpers
 
@@ -57,18 +71,23 @@ const LOWER_PER_CM = 0.136 / 9;          // mesh units per cm (0.136 = about 9 c
 const GRILLE_FRAME = [495, 995, 812, 1280];
 const ROOF_RAILS = [1208, 1246, 1310, 1290];
 /** material values to write: [material id, property, values] */
-export function materialEdits(opts) {
+export function materialEdits(opts, model) {
   const p = paintModel(opts);
   const e = [
     [MAT.PAINT, P.AMBIENT, p.ambient], [MAT.PAINT, P.DIFFUSE, p.diffuse], [MAT.PAINT, P.CUBEMAP, p.cube],
     ...(p.sharp ? [[MAT.PAINT, P.SPECULAR, [p.lamps, p.lamps, p.lamps]]] : []),
-    [MAT.PLASTIC, P.DIFFUSE, [0.06, 0.06, 0.065]], [MAT.PLASTIC, P.CUBEMAP, [0.35, 0.35, 0.35]],
-    [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], [MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]],
-    [MAT.GLASS, P.GLASS_OPACITY, [opts.windowTint]],
+    ...(model.cladding ? [] : [      // cars with cladding keep its matt grey
+      [MAT.PLASTIC, P.DIFFUSE, [0.06, 0.06, 0.065]], [MAT.PLASTIC, P.CUBEMAP, [0.35, 0.35, 0.35]],
+      [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], [MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]]]),
+    ...(model.windows || [MAT.GLASS]).map((id) => [id, P.GLASS_OPACITY, [opts.windowTint]]),
+    // the Q models' windows have much stronger lights on them, which look like fog: the A4's values
+    ...(model.unit ? model.windows : []).flatMap((id) => [[id, P.SPECULAR, [0.11, 0.119, 0.125]], [id, P.SPEC_EXP, [10]], [id, P.CUBEMAP, [0.145, 0.145, 0.145]]]),
   ];
+  // the own rims were drawn for the A4's rim material; the Q models' are brighter
+  if (model.unit && OWN[opts.wheels]) e.push([MAT.RIM, P.AMBIENT, [0.39, 0.39, 0.39]], [MAT.RIM, P.DIFFUSE, [1, 1, 1]], [MAT.RIM, P.CUBEMAP, [0.13, 0.13, 0.13]], [MAT.RIM, P.SPECULAR, [0.55, 0.55, 0.55]], [MAT.RIM, P.SPEC_EXP, [30]]);
   if (opts.blackOptic) {
-    e.push([MAT.ALU, P.DIFFUSE, [0.05, 0.05, 0.055]], [MAT.ALU, P.AMBIENT, [0.04, 0.04, 0.045]],
-      [MAT.ALU, P.SPECULAR, [0.45, 0.45, 0.45]], [MAT.ALU, P.SPEC_EXP, [40]], [MAT.ALU, P.CUBEMAP, [0.22, 0.22, 0.23]]);
+    for (const id of model.trims || [MAT.ALU]) e.push([id, P.DIFFUSE, [0.05, 0.05, 0.055]], [id, P.AMBIENT, [0.04, 0.04, 0.045]],
+      [id, P.SPECULAR, [0.45, 0.45, 0.45]], [id, P.SPEC_EXP, [40]], [id, P.CUBEMAP, [0.22, 0.22, 0.23]]);
   }
   return e;
 }
@@ -76,11 +95,11 @@ export function materialEdits(opts) {
 const materialCache = new WeakMap();
 /** material table as the shaders see it: stock values from the file with the edits applied */
 export function materials(car, opts) {
-  if (!materialCache.has(car)) materialCache.set(car, Object.fromEntries(Object.keys(MAT_NAMES).map((id) => [id, car.material(+id)])));
+  if (!materialCache.has(car)) materialCache.set(car, Object.fromEntries(Object.keys(car.mats).filter((id) => id > 300).map((id) => [id, car.material(+id)])));
   const m = Object.fromEntries(Object.entries(materialCache.get(car)).map(([id, v]) => [id, { ...v }]));
   if (!opts) return m;
   const key = { [P.DIFFUSE]: 'diffuse', [P.AMBIENT]: 'ambient', [P.CUBEMAP]: 'cube', [P.SPECULAR]: 'spec' };
-  for (const [id, pid, v] of materialEdits(opts)) {
+  for (const [id, pid, v] of materialEdits(opts, car.model)) {
     if (pid === P.SPEC_EXP) m[id].exp = v[0];
     else if (pid === P.GLASS_OPACITY) m[id].blend = v[0];
     else m[id][key[pid]] = v.slice(0, 3);
@@ -88,14 +107,15 @@ export function materials(car, opts) {
   return m;
 }
 
-export const lowerUnits = (opts) => (opts ? Math.max(0, Math.min(11, opts.lowerCm)) * LOWER_PER_CM : 0);
+/** how far the body is lowered, in the model's units; the Q models are drawn to other scales (model.unit: mm) */
+export const lowerUnits = (opts, model = {}) => (opts ? Math.max(0, Math.min(11, opts.lowerCm)) * LOWER_PER_CM * (model.unit ? UNIT / model.unit : 1) : 0);
 
 const masksCache = new WeakMap();
 /** what the body texture's texels are (computed once per file): 0 untouched, 1 body, 2 grille frame / roof rails (and
  *  3: the RS4's trims, see bumpers.js) */
 export function atlasMasks(car) {
   if (masksCache.has(car)) return masksCache.get(car);
-  const S = 2048;
+  const S = car.image('ATLAS').img.width;
   const uvMask = (mesh, mats) => {
     const m = new Uint8Array(S * S), tris = [];
     for (const { mat, indices } of mesh.subs) {
@@ -119,13 +139,16 @@ export function atlasMasks(car) {
   const all = new Set(ext.subs.map((s) => s.mat));
   all.delete(MAT.PAINT); all.delete(MAT.REAR);          // rear lights: other texture
   const others = uvMask(ext, all);
-  const paint = maxFilter(uvMask(ext, new Set([MAT.PAINT])), S, S, 7);
-  const keep = boxMask(S, S, car.model.keep);
+  const exact = uvMask(ext, new Set([MAT.PAINT])), paint = maxFilter(exact, S, S, 7);
+  // in the cars that came later some of the inside lies close to painted parts: only what is really painted counts there
+  const inside = car.model.bumpers ? null : uvMask(car.mesh('Interior'), new Set([MAT.INTERIOR_BW]));
+  const keep = boxMask(S, S, car.model.keep), housing = car.model.housing && polyMask(S, S, [car.model.housing.map((p) => p.map((v) => (v * S) / 1500))], 1);
   const alu = uvMask(ext, new Set([MAT.ALU]));
   const frameBox = boxMask(S, S, [car.model.frame || GRILLE_FRAME]), rails = boxMask(S, S, car.model.rails || [ROOF_RAILS]);
   const region = new Uint8Array(S * S);
   for (let i = 0; i < S * S; i++) {
-    if (paint[i] && !others[i] && !keep[i]) region[i] = 1;
+    if (car.model.paintedFrame && paint[i] && frameBox[i]) region[i] = 2;            // the Q7's grille frame has the paint's material
+    else if (paint[i] && !others[i] && !keep[i] && !housing?.[i] && !(inside?.[i] && !exact[i])) region[i] = 1;
     else if ((alu[i] && frameBox[i]) || rails[i]) region[i] = 2;
   }
   masksCache.set(car, region);
@@ -144,7 +167,7 @@ export function paintTable(opts, step = 1) {
 export const TITAN = 0.09;               // the same for the RS4's trims
 export const FRAME = 0.12;               // black optic: brightness of grille frame and roof rails
 
-/** the atlas for these options: 2048x2048, one byte per texel, or three for a coloured paint.
+/** the atlas for these options: one byte per texel, or three for a coloured paint.
  *  step (colour only): coarser levels to make it pack smaller, 34 = by 4 on the body, by 3 elsewhere */
 export function atlas(car, img, opts, step = 1) {
   const region = atlasMasks(car);
@@ -227,8 +250,8 @@ export function doorPicture(img, outlines, opts) {
 /** the page as it is with these options. Many of Audi's pictures are drawn around the car at stock height (glow on
  *  the headlights, holes in the shape of the car): there a lowered car is raised again by as much, with the floor
  *  and its shadow, which move with it. */
-export function pageFor(page, opts) {
-  const low = lowerUnits(opts);
+export function pageFor(page, opts, model) {
+  const low = lowerUnits(opts, model);
   if (!page.at || !low) return page;
   return { ...page, pos: inScene(page, [0, low, 0]).map((v, i) => Math.fround(page.pos[i] + v)) };
 }
@@ -253,7 +276,7 @@ async function fit(img, was, header, length, what, whole = false, fine = 1) {
     img = { ...img, data: d };
   }
   const coarse = (step) => ({ ...img, data: step === 1 ? img.data : img.data.map((v, i) => ((whole ? img.channels < 4 || i % 4 < 3 : v !== was[i]) ? Math.floor(v / step) * step : fine > 1 ? Math.floor(v / Math.min(step, fine)) * Math.min(step, fine) : v)) });
-  const found = await firstFit([1, 2, 3, 4, 6, 8, 11, 16], 5, coarse, header, length);
+  const found = await firstFit([1, 2, 3, 4, 6, 8, 11, 16, ...(what.startsWith('Cubemap') ? [22, 30] : [])], 5, coarse, header, length);      // soft reflections are packed tightly in some cars
   if (found) return found;
   throw new Error(`${what}: does not fit into ${length} bytes`);
 }
@@ -265,7 +288,8 @@ export function doorPng(im, name, outlines, opts) {
 
 /** In Audi's A5 Coupé the windows have the headlights' glass and the other way round (they are quite clear on the MMI):
  *  the two materials' numbers in the mesh change places, so that the tint works as in the other cars. */
-function swapGlass(orig, model) {
+export function swapGlass(orig, model) {
+  if (!model.glassSwapped) return orig;
   const out = Uint8Array.from(orig), dv = new DataView(out.buffer), subs = new CarFile(orig, model).meshLayout('Glas').subs;
   const at = (mat) => subs.find((s) => s.mat === mat).off - 12, [a, b] = [at(MAT.GLASS), at(MAT.HEADLIGHT_GLASS)], no = dv.getUint32(a, true);
   dv.setUint32(a, dv.getUint32(b, true), true); dv.setUint32(b, no, true);
@@ -276,7 +300,7 @@ function swapGlass(orig, model) {
  *  donor: the bytes of CARMENU_AU493, needed for wheels 'a5'; own: data/wheels.json, for the keys of OWN, with
  *  data/sline.json and data/rs4.json as its `sline` and `rs4`, for the bumpers. */
 export function baseCar(orig, model, opts, donor, own) {
-  if (model.glassSwapped) orig = swapGlass(orig, model);
+  orig = swapGlass(orig, model);
   if (opts.wheels === 'a5' && !donor) throw new Error(`the A5 wheels need ${DONOR.name}.kzb (from the backup)`);
   const made = OWN[opts.wheels] ? ownWheels(orig, model, own, opts.wheels) : opts.wheels === 'a5' ? swapWheels(orig, model, donor) : { bytes: orig, atlas: null };
   const base = { ...made, bytes: resize(made.bytes, model, opts) }, car = new CarFile(base.bytes, model);
@@ -289,10 +313,11 @@ export function baseCar(orig, model, opts, donor, own) {
 
 /** what building consists of, for the progress bar: [[what, time it takes (measured, roughly in seconds on a computer)]] */
 export function buildSteps(model, opts) {
+  opts = optionsFor(model, opts);
   const colour = paintModel(opts).rgb, time = { ARA: 0.5, OPS: 0.8, MEKKA_COMPASS: 0.6, MAINWIZARD: 0.4 };
   return [
     ...(OWN[opts.wheels] || opts.wheels === 'a4' ? [['wheels', 0.1]] : []),
-    ...model.files.map((n) => n.slice(0, -model.id.length - 1)).flatMap((f) => (f === 'CARMENU' ? [['body', colour ? 2.2 : 1], ['pages', 0.6]] : [[f, time[f]]])),
+    ...Object.keys(model.fileOf).flatMap((f) => (f === 'CARMENU' ? [['body', colour ? 2.2 : 1], ['pages', 0.6]] : [[f, time[f]]])),
     ...(opts.boot === 'off' ? [] : [['boot', 0.6]]),
   ];
 }
@@ -300,17 +325,17 @@ export function buildSteps(model, opts) {
 /** the car menu file, modified (a new Uint8Array). base: from baseCar; step: told when the next of buildSteps begins */
 export async function buildCarmenu(orig, model, opts, base, log = () => {}, step = () => {}) {
   step('body');
-  log(`${OWN[opts.wheels] || opts.wheels.toUpperCase()} wheels, ${rimSize(opts)} inch, in the 3D model`);
+  log(`${OWN[opts.wheels] || opts.wheels.toUpperCase()} wheels, ${rimSize(opts, model.rims)} inch, in the 3D model`);
   if (opts.bumpers !== 'a4') log(`${BUMPERS[opts.bumpers]} bumpers in the 3D model`);
   const out = Uint8Array.from(base.bytes);
   const car = new CarFile(out, model);
   const src = base.car;
-  for (const [id, pid, vals] of materialEdits(opts)) {
-    const [off, n] = car.record('/Materials/' + MAT_NAMES[id], pid);
+  for (const [id, pid, vals] of materialEdits(opts, model)) {
+    const [off, n] = car.record('/Materials/' + car.mats[id], pid);
     if (vals.length > n) throw new Error('record too short');
     vals.forEach((v, i) => car.dv.setFloat32(off + 4 * i, v, true));
   }
-  const lower = lowerUnits(opts);
+  const lower = lowerUnits(opts, model);
   for (const node of model.nodes) {
     const [off] = car.record(node, P.SRT);
     const srt = Array.from({ length: 10 }, (_, i) => src.dv.getFloat32(off + 4 * i, true));
@@ -319,11 +344,14 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
     }
     car.dv.setFloat32(off + 32, -lower, true);
   }
+  const moved = new Set();                      // two pages can share a value
   for (const page of carPages(src)) {
     for (const p of [page, page.rhd]) {
       if (!p?.at) continue;
-      const { pos } = pageFor(p, opts);
+      const { pos } = pageFor(p, opts, model);
       p.at.forEach((off, k) => {
+        if (moved.has(off)) { if (Math.abs(car.dv.getFloat32(off, true) - pos[k]) > 1e-3) throw new Error(page.id + ': shares its position'); return; }
+        moved.add(off);
         if (Math.abs(car.dv.getFloat32(off, true) - p.pos[k]) > 1e-3) throw new Error(page.id + ': unexpected car position');
         if (pos[k] !== p.pos[k]) car.dv.setFloat32(off, pos[k], true);
       });
@@ -339,7 +367,7 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
   if (paintModel(opts).rgb) {
     // a colour PNG in the same place: the MMI takes the format from the picture, its texture record is the same
     // for Audi's grey and colour textures
-    const found = await firstFit([22, 24, 34, 36, 38, 48, 68], 4, (step) => ({ width: 2048, height: 2048, channels: 3, data: atlas(src, base.atlas || at.img, opts, step) }), colourHeader(at.png), at.length);
+    const found = await firstFit([22, 24, 34, 36, 38, 48, 68], 4, (step) => ({ width: at.img.width, height: at.img.height, channels: 3, data: atlas(src, base.atlas || at.img, opts, step) }), colourHeader(at.png), at.length);
     if (!found) throw new Error('body texture: does not fit in colour');
     const { png, step } = found;
     out.set(png, at.off);
@@ -384,7 +412,7 @@ export function pictures(bytes, model, file) {
 
 /** what the pictures are drawn with, see carpics.js: once for all of them. base: from baseCar */
 export const pictureCamera = ({ car, atlas: px }, model, opts) => cpuCamera(car, viewsFor(model, opts.bumpers), { materials: materials(car, opts),
-  atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts) }, opts.blackOptic);
+  atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts, model) }, opts.blackOptic);
 
 /** one file's pictures, drawn anew. camera: from pictureCamera */
 export async function buildPictures(orig, model, file, opts, camera, log = () => {}) {
@@ -410,12 +438,12 @@ function prepare(originals, model, wheels, opts) {
 
 /** all five files; originals: {NAME: Uint8Array}, wheels: data/wheels.json */
 export async function buildAll(originals, model, wheels, opts, log = () => {}, step = () => {}) {
+  opts = optionsFor(model, opts);
   if (opts.wheels !== 'a5') step('wheels');
   const out = {}, carmenu = originals['CARMENU_' + model.id];
   const { base, camera } = prepare(originals, model, wheels, opts);
-  for (const name of model.files) {
+  for (const [file, name] of Object.entries(model.fileOf)) {
     log(name);
-    const file = name.slice(0, -model.id.length - 1);
     if (file !== 'CARMENU') step(file);
     out[name] = file === 'CARMENU' ? await buildCarmenu(carmenu, model, opts, base, log, step)
       : await buildPictures(originals[name], model, file, opts, camera, log);
@@ -425,6 +453,7 @@ export async function buildAll(originals, model, wheels, opts, log = () => {}, s
 
 /** the boot animation in this look, packed */
 export async function bootFile(originals, model, wheels, opts) {
+  opts = optionsFor(model, opts);
   const { camera } = prepare(originals, model, wheels, opts);
   return packAnimation(bootLook(originals, model, opts.boot, camera));
 }

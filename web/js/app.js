@@ -1,18 +1,18 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { buildSteps, DEFAULTS, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections } from './build.js';
+import { buildSteps, DEFAULTS, optionsFor, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, viewsFor } from './carpics.js';
 import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard } from './car.js';
 import { CarFile } from './kzb.js';
 import { MODELS } from './models.js';
 import { customScript, makeZip } from './pack.js';
-import { carPages, driveModes, PAGES } from './pages.js';
+import { carPages, driveModes } from './pages.js';
 import { Progress } from './progress.js';
 import { Preview } from './render.js';
 import { clearFiles, loadFile, saveFile } from './store.js';
 import { BUMPERS } from './bumpers.js';
 import { isBeta } from './versions.js';
-import { DONOR, OWN, rimSize } from './wheels.js';
+import { DONOR, OWN, rimSize, SIZES } from './wheels.js';
 
 const $ = (id) => document.getElementById(id);
 const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#e9e9e6'],
@@ -20,8 +20,10 @@ const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a
 const STEP_NAMES = { wheels: 'Wheels', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist', body: 'Body of the 3D car',
   pages: 'Pages of the car menu', MAINWIZARD: 'Main menu', boot: 'Boot animation' };
 const PICTURE_NAMES = { MAINWIZARD: 'Main menu', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist' };
-// every file the page knows, by its checksum: the cars' own, their boot animations and the A5's for its wheels
-const KNOWN = new Map([...Object.values(MODELS).flatMap((m) => [...Object.entries(m.sums), ...Object.entries(m.bootSums)]), [DONOR.name, DONOR.sha]].map(([n, s]) => [s, n]));
+// every file the page knows, by its checksum: the cars' own, their boot animations and the A5's for its wheels. Some are the
+// same for several cars (the A5's trailer assist), so a checksum can have several names
+const KNOWN = new Map();
+for (const [n, s] of [...Object.values(MODELS).flatMap((m) => [...Object.entries(m.sums), ...Object.entries(m.bootSums)]), [DONOR.name, DONOR.sha]]) KNOWN.set(s, [...new Set([...(KNOWN.get(s) || []), n])]);
 
 let model, opts, originals = {}, car, pages, drive, preview, hasStock = false, picCache = [];
 
@@ -55,6 +57,11 @@ function loadOpts() {
 
 // ------------------------------------------------------------------ files
 
+/** the rim size a car starts with: the Q models are larger */
+const startSize = () => model.rims?.start || DEFAULTS.rimSize;
+/** can this car have the A5's rims? */
+const takesA5 = () => !model.front;
+
 function listFiles(extra = {}) {
   $('fileList').innerHTML = '';
   for (const n of model.files) {
@@ -63,10 +70,12 @@ function listFiles(extra = {}) {
     if (originals[n]) li.className = 'ok';
     $('fileList').append(li);
   }
-  const li = document.createElement('li');
-  li.textContent = `${DONOR.name}.kzb (optional: ${DONOR.label} wheels)`;
-  li.className = originals[DONOR.name] ? 'ok' : 'optional';
-  $('fileList').append(li);
+  if (takesA5()) {
+    const li = document.createElement('li');
+    li.textContent = `${DONOR.name}.kzb (optional: ${DONOR.label} wheels)`;
+    li.className = originals[DONOR.name] ? 'ok' : 'optional';
+    $('fileList').append(li);
+  }
   for (const n of model.bootFiles) {
     const li = document.createElement('li');
     li.textContent = n + '.canim (optional: boot animation)';
@@ -84,7 +93,7 @@ function listFiles(extra = {}) {
 /** once the page is running: which optional files could still be added, and files that were not recognised */
 function showMissing(bad = {}) {
   const lines = Object.entries(bad).map(([n, why]) => `${n}: ${why}.`);
-  if (!originals[DONOR.name]) lines.push(`For the ${DONOR.label} rims: ${DONOR.name}.kzb.`);
+  if (takesA5() && !originals[DONOR.name]) lines.push(`For the ${DONOR.label} rims: ${DONOR.name}.kzb.`);
   const boot = model.bootFiles.filter((n) => !originals[n]);
   if (boot.length) lines.push(`For the boot animation: ${boot.map((n) => n + '.canim').join(' and ')}.`);
   $('missing').hidden = IN_CAR || !lines.length;
@@ -96,9 +105,9 @@ async function addFiles(items) {
   for (const [name, bytes] of items) {
     const known = KNOWN.get(await checksum(bytes));
     if (!known) { bad[name] = 'not an original file of this firmware'; continue; }
-    originals[known] = bytes;
-    worker.postMessage({ add: { [known]: bytes } });
-    saveFile(known, bytes).catch(() => {});
+    for (const n of known) originals[n] = bytes;
+    worker.postMessage({ add: Object.fromEntries(known.map((n) => [n, bytes])) });
+    for (const n of known) saveFile(n, bytes).catch(() => {});
   }
   // backup mode copies both cars' files; if only the other car's are here, that is the one
   const other = !IN_CAR && Object.values(MODELS).find(complete);
@@ -113,11 +122,15 @@ async function addFiles(items) {
   showModel();
 }
 
+function showModelName() {
+  $('model').value = model.id;
+  $('modelHint').hidden = model.tried;
+  $('modelHint').textContent = `The ${model.label} has not been tried in a car yet.`;
+}
 /** the page for the chosen car: its settings, or the list of files that are still missing */
 function showModel() {
   localStorage.setItem('a4carmenu.car', model.id);
-  markSeg('model', model.id);
-  $('modelHint').hidden = model.tried;
+  showModelName();
   if (IN_CAR && !complete(model)) { loadFromCar(); listFiles(); }
   if (complete(model)) { start(); return; }
   document.body.classList.remove('loaded');
@@ -146,7 +159,7 @@ async function loadFromCar() {
   const m = loading = model, say = (s) => { $('carState').textContent = s; };
   const need = [...m.files.map((n) => [n, '.kzb']), ...m.bootFiles.map((n) => [n, '.canim'])].filter(([n]) => !originals[n]);
   // sizes in MB: how much of the bar each file is
-  const bar = new Progress($('loadBar'), m.files.map((n) => [n, { CARMENU: 6, MAINWIZARD: 1.5, ARA: 1, OPS: 0.7 }[n.slice(0, -m.id.length - 1)] || 0.2]), (n) => `Loading ${n}.kzb from the MMI`);
+  const bar = new Progress($('loadBar'), m.files.map((n) => [n, { CARMENU: 6, MAINWIZARD: 1.5, ARA: 1, OPS: 0.7 }[n.split('_')[0]] || 0.2]), (n) => `Loading ${n}.kzb from the MMI`);
   const checks = [];                         // a file is checked while the next one loads
   try {
     for (const [n, end] of need) {
@@ -219,7 +232,7 @@ let comparing = false, picturesLater = 0;
 function repaint() {
   if (!car || !shown || comparing) return;
   preview.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1);
-  preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts), ...cubesFor(opts) });
+  preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts, model), ...cubesFor(opts) });
   clearTimeout(picturesLater);
   picturesLater = setTimeout(() => { if (comparing) return; showPage(opts); drawPictures(opts); picturesLater = setTimeout(() => showBoot(opts), 250); }, 200);
 }
@@ -242,10 +255,10 @@ function ambient(off, light) {
 }
 function showPage(o) {
   const page = pages.find((p) => p.id === pageId);
-  preview.setPage?.(pageFor(page, o), page.overlays.map(({ img: name, x, y, turn, light }) => {
+  preview.setPage?.(pageFor(page, o, model), page.overlays.map(({ img: name, x, y, turn, scale, light }) => {
     let img = overlayCache[name] ||= car.image(name).img;
     if (light) img = overlayCache[light] ||= ambient(img, car.image(light).img);
-    return { x, y, turn, img: o && model.doors[name] ? { ...img, data: doorPicture(img, model.doors[name], o) } : img };
+    return { x, y, turn, scale, img: o && model.doors[name] ? { ...img, data: doorPicture(img, model.doors[name], o) } : img };
   }));
 }
 function showDrive() {
@@ -277,7 +290,7 @@ function drawPictures(o) {
 
 // ------------------------------------------------------------------ the boot animation
 
-const haveBoot = () => model.bootFiles.every((n) => originals[n]);
+const haveBoot = () => model.bootFiles.length > 0 && model.bootFiles.every((n) => originals[n]);
 let bootRun = 0;       // the running playback
 /** draws the boot animation; play: from the start, otherwise only its last picture */
 function showBoot(o, play = false) {
@@ -315,8 +328,12 @@ function update() {
 function start() {
   document.body.classList.add('loaded');
   $('forget').hidden = false;
-  car = new CarFile(carmenu(), model);
+  car = new CarFile(swapGlass(carmenu(), model), model);
+  opts = optionsFor(model, opts);
   pages = carPages(car); drive = driveModes(car);
+  $('page').replaceChildren(...pages.map(({ id, label }) => new Option(label, id)));
+  if (!pages.some((p) => p.id === pageId)) pageId = pages[0].id;
+  $('page').value = pageId;
   shown = ''; cubes = {}; hasStock = false; overlayCache = {};
   if (!preview) try {
     preview = new Preview($('gl'));
@@ -325,10 +342,10 @@ function start() {
     preview = { setLook() {}, setView() {}, draw() {} };
   }
   preview.setMeshes?.(Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((m) => [m, car.mesh(m)])));
-  const rgb = car.image('ATLAS_RGB').img, sh = car.image('Car_Tex/Schatten.png').img;
+  const rgb = car.image('ATLAS_RGB').img, sh = car.image(car.exists('/Resource Files/Images/Car_Tex/Schatten.png') ? 'Car_Tex/Schatten.png' : 'Car_Tex/car_Schatten.png').img;
   const lights = { driveSelect: car.lights('driveSelect'), carMenu: car.lights('carMenu') };
   if (preview.look) preview.look.materials = null;          // nothing is drawn before the paint is there
-  preview.setLook({ ...cubesFor(opts), lights, atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: grey(sh) } });
+  preview.setLook({ ...cubesFor(opts), lights, driveRefl: car.driveReflections(), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: grey(sh) } });
   const pic = (name) => car.image(name).img;
   preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('Reflection'),
     images: { grid: pic('Gridtexture/grid_new.png'), horizon: pic('Gridtexture/horizon_new.png'), shade: pic('Overlays_AU491/WeicheMaske2.png'), shadow: sh, pole: pic('Overlays_AU491/Saule_rechts.png') } });
@@ -338,7 +355,7 @@ function start() {
   $('pics').innerHTML = '';
   picCache = [];
   for (const name of Object.keys(model.pictures)) {
-    for (const [i, p] of pictures(originals[`${name}_${model.id}`], model, name).entries()) {
+    for (const [i, p] of pictures(originals[model.fileOf[name]], model, name).entries()) {
       const fig = document.createElement('figure');
       const c = document.createElement('canvas');
       c.width = p.img.width; c.height = p.img.height;
@@ -369,12 +386,19 @@ function syncControls() {
   for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.v ? b.dataset.v === opts.paint : !preset);
   $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
   $('blackOptic').checked = opts.blackOptic;
-  const haveDonor = !!originals[DONOR.name];
+  const haveDonor = !!originals[DONOR.name], stock = $('wheels').querySelector('[data-v=a4]');
+  stock.textContent = `${model.label.split(' ')[0]} (stock)`;
+  $('wheels').querySelector('[data-v=a5]').hidden = !takesA5();
+  Object.assign($('rimSize'), { min: (model.rims || SIZES).min, max: (model.rims || SIZES).max });
+  $('bumpersField').hidden = !model.bumpers;
+  for (const b of $('boot').querySelectorAll('button')) { b.hidden = b.dataset.v !== 'off' && !model.boot[b.dataset.v]; if (b.dataset.v !== 'off') b.textContent = model.bootLabels?.[b.dataset.v] || BOOT[b.dataset.v].label; }
+  $('bootField').hidden = !model.bootFiles.length;
   if (car && !haveDonor && opts.wheels === 'a5') opts.wheels = 'a4';       // not before the files are loaded
   markSeg('wheels', opts.wheels);
   $('wheels').querySelector('[data-v=a5]').disabled = !haveDonor && !IN_CAR;
   $('wheelsHint').textContent = OWN[opts.wheels]
     ? 'Modelled for this project, on all screens.'
+    : !takesA5() ? "Audi's design for this car."
     : haveDonor
     ? (opts.wheels === 'a5' ? "The A5's tyre and rim on your car, in the 3D model. Audi's main menu picture shows this rim too." : "Audi's design for this car, now in the main menu picture too (Audi shows the A5's rim there).")
     : `The A5 design needs ${DONOR.name}.kzb: backup mode copies it to a4carmenu_backup/ (backups from before ${DONOR.label} wheels existed don't have it; run backup again).`;
@@ -390,7 +414,8 @@ function syncControls() {
     : opts.boot === 'off' ? "The animation on your MMI stays as it is."
     : "The start-up animation with your paint, trim and ride height. Choose the lettering of your car.";
   $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `${opts.lowerCm} cm` : 'stock height';
-  $('windowTint').value = opts.windowTint; $('tintOut').textContent = opts.windowTint <= 0.6 ? 'stock' : Math.round(opts.windowTint * 100) + ' %';
+  $('windowTint').min = stockTint(model);
+  $('windowTint').value = opts.windowTint; $('tintOut').textContent = opts.windowTint <= stockTint(model) ? 'stock' : Math.round(opts.windowTint * 100) + ' %';
   // the sliders' bars, after their values are set
   for (const r of document.querySelectorAll('input[type=range]')) {
     r.style.setProperty('--p', `${(100 * (r.value - r.min)) / (r.max - r.min)}%`);
@@ -415,24 +440,22 @@ function controls() {
   $('boot').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.boot = e.target.dataset.v; saveOpts(); syncControls(); showBoot(opts, true); } };
   $('bootPlay').onclick = () => showBoot(opts, true);
   $('views').onclick = (e) => { if (e.target.dataset.v) { setView(e.target.dataset.v); preview.setView(e.target.dataset.v); } };
-  for (const [id, label] of PAGES) $('page').append(new Option(label, id));
-  for (const m of Object.values(MODELS)) $('model').append(Object.assign(document.createElement('button'), { textContent: m.label }));
-  Object.values(MODELS).forEach((m, i) => { $('model').children[i].dataset.v = m.id; });
-  $('model').onclick = (e) => { if (e.target.dataset.v && e.target.dataset.v !== model.id) { model = MODELS[e.target.dataset.v]; listFiles(); showMissing(); showModel(); } };
+  $('model').append(...Object.values(MODELS).map((m) => new Option(m.label, m.id)));
+  $('model').onchange = (e) => { model = MODELS[e.target.value]; opts.rimSize = startSize(); listFiles(); showMissing(); showModel(); };
   $('mode').onchange = showDrive;
   $('page').onchange = (e) => { pageId = e.target.value; showPage(opts); };
-  $('reset').onclick = () => { opts = { ...DEFAULTS }; update(); };
+  $('reset').onclick = () => { opts = optionsFor(model, { ...DEFAULTS, rimSize: startSize() }); update(); };
   const cmp = $('compare');
   const swap = (on) => {
     if (!car || on === comparing || !shown) return;
     comparing = on;
     if (on) {
       if (!hasStock) { preview.setBody('stock', car.image('ATLAS').img.data, null); hasStock = true; }
-      setShape({ Tires: car.mesh('Tires'), Exterior: car.mesh('Exterior') });
+      setShape({ Tires: car.mesh('Tires'), Exterior: car.mesh('Exterior'), ...(model.glassSwapped ? { Glas: new CarFile(carmenu(), model).mesh('Glas') } : {}) });
       preview.paint('stock', paintTable(opts), 1);
       preview.setLook({ materials: materials(car, null), ...cubesFor(null), dy: car.rideHeight() });
       showPage(null); drawPictures(null); showBoot(null);
-    } else { setShape(shape); repaint(); }
+    } else { setShape({ ...shape, ...(model.glassSwapped ? { Glas: car.mesh('Glas') } : {}) }); repaint(); }
   };
   cmp.onpointerdown = () => swap(true);
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) cmp.addEventListener(ev, () => swap(false));
@@ -467,8 +490,8 @@ function controls() {
 
 function summary(o) {
   return [model.label, `paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
-    `${OWN[o.wheels] || o.wheels.toUpperCase()} rims, ${rimSize(o)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${BOOT[o.boot].label}`] : [])].join(', ');
+    `${OWN[o.wheels] || o.wheels.toUpperCase()} rims, ${rimSize(o, model.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${model.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
 }
 
 /** the MMI has its order and stops answering: nothing more to do here */
@@ -579,15 +602,14 @@ async function build() {
   controls();
   syncControls();
   listFiles();
-  markSeg('model', model.id);
-  $('modelHint').hidden = model.tried;
+  showModelName();
   if (IN_CAR) {
     $('build').textContent = 'Install on the MMI';
     $('restore').onclick = putBack;
     $('betas').onchange = (e) => { localStorage.setItem('a4carmenu.betas', e.target.checked ? 'yes' : 'no'); lookForUpdate(); };
     lookForUpdate();
   } else fetch('../files/CARMENU_AU492.orig.kzb', { method: 'HEAD' }).then((r) => { $('fromRepo').hidden = !r.ok; }).catch(() => {});
-  const stored = await Promise.all([...KNOWN.values()].map(async (n) => [n, await loadFile(n).catch(() => null)]));
+  const stored = await Promise.all([...new Set([...KNOWN.values()].flat())].map(async (n) => [n, await loadFile(n).catch(() => null)]));
   const have = stored.filter(([, b]) => b);
   if (have.length) await addFiles(have);
   if (IN_CAR) { if (!complete(model)) showModel(); else loadFromCar(); }

@@ -71,5 +71,21 @@ if [ -f "$ROOT/files/CARMENU_AU491.orig.kzb" ]; then
     check "no sedan look rc" "$(run)" 1
     check "no sedan look: untouched" "$(orig "$SEDAN")" yes
 fi
+# the cars that came later: the Q5 with its own five files, and the allroad, which shares one with the Avant
+for car in AU426 AU496; do
+    [ -f "$ROOT/files/CARMENU_$car.orig.kzb" ] || continue
+    MINE="MEKKA_COMPASS_$car OPS_$car ARA_$car CARMENU_$car MAINWIZARD_$car"; [ $car = AU496 ] && MINE="MEKKA_COMPASS_$car OPS_AU492 ARA_$car CARMENU_$car MAINWIZARD_$car"
+    node "$ROOT/tests/make_web_package.mjs" "$T/$car" '{"paint":"#1f4f9a","boot":"quattro"}' $car > /dev/null || exit 1
+    rm -rf "$T/card/a4carmenu_backup" "$T/unit"; mkdir -p "$T/unit" "$T/persist"; printf before > "$T/persist/splash.canim"; export A4_BOOTPLAY=$T/persist/splash.canim
+    for n in $NAMES $MINE; do cp "$ROOT/files/$n.orig.kzb" "$T/unit/$n.kzb"; done
+    use "$T/$car/mod"
+    check "$car install rc" "$(run)" 0
+    check "$car installed" "$(NAMES=$MINE; all "$T/$car/mod")" yes
+    check "$car: the Avant's other files stay" "$(for n in MEKKA_COMPASS ARA CARMENU MAINWIZARD; do cmp -s "$T/unit/${n}_AU492.kzb" "$ROOT/files/${n}_AU492.orig.kzb" || echo no; done)" ""
+    check "$car boot animation" "$(cmp -s "$T/persist/splash.canim" "$T/$car/mod/a4carmenu/boot.canim" && echo yes)" yes
+    echo restore > "$T/card/mod/a4carmenu/MODE"
+    check "$car restore rc" "$(run)" 0
+    check "$car restored" "$(for n in $MINE; do cmp -s "$T/unit/$n.kzb" "$ROOT/files/$n.orig.kzb" || echo no; done; cat "$T/persist/splash.canim")" before
+done
 echo "$SH: web package $pass passed, $failn failed"
 [ $failn = 0 ]

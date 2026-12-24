@@ -5,8 +5,8 @@ import { unzlibSync, zlibSync } from '../vendor/fflate.js';
 import { NATIVE, zlibNative } from './png.js';
 import { clamp01, polyMask } from './raster.js';
 
-/** the two letterings; model.boot has the names of the car's two animations. Both are needed: each shows the floor that
- *  the car hides in the other. */
+/** the two letterings; model.boot has the names of the car's animations (some cars only have the quattro's), model.bootLabels
+ *  what they are called on other cars. The quattro's is always needed: it shows the floor that the car hides in the other. */
 export const BOOT = {
   a4: { label: 'A4', dx: 0 },
   quattro: { label: 'A4 quattro', dx: -71 },     // the same car, further left
@@ -27,12 +27,14 @@ export function readAnimation(bytes) {
     const args = Array.from({ length: ARGS[op] || 0 }, (_, k) => dv.getUint32(i + 4 + 4 * k, true));
     cmds.push({ op, at: i, args });
     i += 4 + 4 * args.length;
-    if (op === 228) for (const c of cmds) if (c.op === 17) images.push({ w: c.args[1], h: c.args[2], off: i + 4 + c.args[4] });
+    if (op === 228) for (const c of cmds) if (c.op === 17) images.push({ w: c.args[1], h: c.args[2], ch: c.args[3], off: i + 4 + c.args[4] });
   }
-  return { raw, dv, cmds, images: images.map((m) => ({ ...m, data: raw.subarray(m.off, m.off + 4 * m.w * m.h) })) };
+  // some pictures have no alpha (three bytes a pixel): these are read into a copy, and written back by store()
+  const rgba = (m) => { const o = new Uint8Array(4 * m.w * m.h).fill(255); for (let p = 0; p < m.w * m.h; p++) for (let c = 0; c < 3; c++) o[4 * p + c] = raw[m.off + 3 * p + c]; return o; };
+  return { raw, dv, cmds, images: images.map((m) => ({ ...m, data: m.ch === 3 ? rgba(m) : raw.subarray(m.off, m.off + 4 * m.w * m.h) })) };
 }
 
-const X0 = 88, Y0 = 56, CW = 492, CH = 366;                 // the part of the picture with the car (model.views.boot)
+const BOX = { x: 88, y: 56, w: 492, h: 366 };                // the part of the picture with the car (model.views.boot); the Q models are higher (model.bootBox)
 const SHADOW = [[60, 318], [432, 318], [440, 352], [52, 352]];         // on the floor under the car
 /** Audi's scene is at night: the light is on the front, around the lamps, and fades towards the roof. y: 0 (roof) .. 1 */
 const night = (v, y) => (0.3 + 0.65 * Math.exp(-(((y - 0.58) / (y < 0.58 ? 0.2 : 0.62)) ** 2))) * Math.pow(v, 0.94);
@@ -47,7 +49,7 @@ function emptyFloor(quattro) {
 /** the animation in this look. files: {name: bytes} with both of Audi's; camera: see carpics.js; returns what
  *  readAnimation returns */
 export function bootLook(files, model, which, camera) {
-  const { dx } = BOOT[which], anim = readAnimation(files[model.boot[which]]);
+  const dx = model.bootDx?.[which] ?? BOOT[which].dx, { x: X0, y: Y0, w: CW, h: CH } = model.bootBox || BOX, anim = readAnimation(files[model.boot[which]]);
   if (anim.images.length !== 6 || anim.images[CAR].w !== W || anim.images[CAR].h !== H) throw new Error('unexpected boot animation');
   const floor = emptyFloor(readAnimation(files[model.boot.quattro])), px = anim.images[CAR].data;
   const { data } = camera.view('boot', CW, CH), shadow = polyMask(CW, CH, [SHADOW], 1, 8);
@@ -57,9 +59,14 @@ export function bootLook(files, model, which, camera) {
       for (let c = 0; c < 3; c++) px[o + c] = Math.round(255 * clamp01(ground + night(data[4 * i + c], y / CH)));
     }
   }
-  const down = Math.round(-camera.dy * DOWN);
+  const down = Math.round((-camera.dy * DOWN * (model.unit || 668.4)) / 668.4);
   if (down > 0) lowerLights(anim, down);
+  store(anim);
   return anim;
+}
+
+function store({ raw, images }) {
+  for (const m of images) if (m.ch === 3) for (let p = 0; p < m.w * m.h; p++) for (let c = 0; c < 3; c++) raw[m.off + 3 * p + c] = m.data[4 * p + c];
 }
 
 /** the dark outline, the lamps' two pictures and the light around them follow the body */
@@ -71,8 +78,9 @@ function lowerLights(anim, down) {
   }
   let moved = 0;
   cmds.forEach((c, j) => {                                    // "y x layer position": layers 11 and 12
-    const [y, x, layer] = cmds.slice(j - 3, j);
-    if (c.op !== 3 || layer?.op !== 201 || ![11, 12].includes(layer.args[0]) || y.op !== 162 || x.op !== 162) return;
+    if (c.op !== 3) return;
+    const [y, x, layer] = cmds.slice(Math.max(0, j - 6), j).filter((q) => q.op !== 230).slice(-3);         // 230: a whole number (161) is meant as one with decimals
+    if (layer?.op !== 201 || ![11, 12].includes(layer.args[0]) || y.op !== 162 || ![161, 162].includes(x.op)) return;
     dv.setFloat32(y.at + 4, dv.getFloat32(y.at + 4, true) + down, true); moved++;
   });
   if (moved !== 2) throw new Error('boot animation: lamps not found');

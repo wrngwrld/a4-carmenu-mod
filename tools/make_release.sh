@@ -16,11 +16,11 @@ cp "$ROOT/sd_package/mod/a4carmenu/sha256.py" "$W/sd/mod/a4carmenu/"
 printf 'backup\n' > "$W/sd/mod/a4carmenu/MODE"
 printf '%s\n' "$V" > "$W/sd/mod/a4carmenu/VERSION"
 cat > "$W/sd/README.txt" <<T
-A4 (B9) MMI car files, $V
+Audi MMI car files (A4, A5, Q2, Q5, Q7), $V
 https://github.com/wrngwrld/mmi-car-customizer
 
 Copy the contents of the folder "mod" into the folder "mod" on your M.I.B. SD card.
-MODE already says "backup": running it copies the original files (A4 Avant and A4 sedan) to
+MODE already says "backup": running it copies the original files (of all cars) to
 a4carmenu_backup/ on the card and changes nothing on the MMI.
 Then load those files in the customizer: https://wrngwrld.github.io/mmi-car-customizer/
 The full guide is in the README on GitHub (link above).
@@ -29,7 +29,7 @@ T
 mkdir -p "$W/wifi"
 "$ROOT/tools/make_wifi_card.sh" "$W/wifi" "$V" > /dev/null
 cat > "$W/wifi/README.txt" <<T
-A4 (B9) MMI car files, $V: the customizer on your phone, over the car's Wi-Fi
+Audi MMI car files (A4, A5, Q2, Q5, Q7), $V: the customizer on your phone, over the car's Wi-Fi
 https://github.com/wrngwrld/mmi-car-customizer
 
 Copy the contents of the folder "mod" into the folder "mod" on your M.I.B. SD card.
@@ -49,7 +49,8 @@ CARMENU_AU492.orig.kzb
 MEKKA_COMPASS_AU492.orig.kzb
 OPS_AU492.orig.kzb
 ARA_AU492.orig.kzb
-(for the A4 sedan: the five with AU491 instead of AU492)
+(another car: the same names with its code instead of AU492, for example AU426 for the Q5; the allroad has
+OPS_AU492, the Q2 has no ARA)
 They are the files in a4carmenu_backup/ on your M.I.B. card, with ".orig" added before ".kzb".
 T
 

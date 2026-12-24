@@ -6,7 +6,8 @@ import { newer } from './versions.js';
 
 const $ = (id) => document.getElementById(id);
 const PICTURES = { MAINWIZARD: 'Main menu', CARMENU: 'Car menu and drive select', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist' };
-const CARS = { AU492: 'A4 Avant', AU491: 'A4 sedan' }, LOGS = { 'installer.txt': 'Installer', 'wifi-test.txt': 'Wi-Fi test', 'screenshots.txt': 'Screenshots' };
+const CARS = { AU492: 'A4 Avant', AU491: 'A4 sedan', AU496: 'A4 allroad', AU493: 'A5 Sportback', AU494: 'A5 Coupé', AU495: 'A5 Cabriolet', AU276: 'Q2', AU426: 'Q5', AU736: 'Q7' };
+const LOGS = { 'installer.txt': 'Installer', 'wifi-test.txt': 'Wi-Fi test', 'screenshots.txt': 'Screenshots' };
 const PAGE = 12;                          // pictures shown at first, the newest: the MMI sends one after the other
 
 const ask = async (method, path, body) => {
@@ -24,7 +25,9 @@ export function read(text) {
 }
 /** in words: which car wears one of our looks */
 export function installed(files) {
-  const by = Object.keys(CARS).map((id) => ({ id, of: files.filter(([n]) => n.endsWith('_' + id)) })).filter((c) => c.of.length);
+  // the allroad's parking aid is the Avant's file: with an allroad's look in place it says nothing about the Avant
+  const has = (id) => files.filter(([n]) => n.endsWith('_' + id)), allroad = has('AU496').some(([, s]) => s === 'modified');
+  const by = Object.keys(CARS).map((id) => ({ id, of: has(id).filter(([n]) => !(allroad && n === 'OPS_AU492')) })).filter((c) => c.of.length);
   const odd = files.some(([, s]) => s === 'unknown'), ours = by.filter((c) => c.of.some(([, s]) => s === 'modified'));
   if (odd) return 'Some files are neither Audi\'s nor from this project. The installer does not touch them.';
   if (!ours.length) return 'Audi\'s originals are in place.';

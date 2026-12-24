@@ -1,7 +1,7 @@
 # Rescue card: MMI stuck on the Audi logo after installing the car files
 
 Use this only if the MMI no longer starts (logo over and over, Green Engineering Menu unreachable).
-It puts Audi's original car files (`MAINWIZARD`, `CARMENU`, `MEKKA_COMPASS`, `OPS`, `ARA`, all `_AU492.kzb`; for the sedan `_AU491.kzb`) back through the MMI's software-update mode, which runs
+It puts Audi's original car files (`MAINWIZARD`, `CARMENU`, `MEKKA_COMPASS`, `OPS`, `ARA`, all `_AU492.kzb` for the A4 Avant; other cars have another code) back through the MMI's software-update mode, which runs
 even when the normal MMI does not. The same method is used by the rescue card of another M.I.B.-based mod,
 where it was confirmed on a car; this card itself has not had to be used yet.
 A boot animation that is not one of Audi's is replaced by Audi's black one, which the MMI has in its firmware (no file
@@ -17,7 +17,8 @@ needed on the card). This also replaces boot animations from other mods. It touc
      block added at the start)
    - a folder `a4carmenu/` in the card root with Audi's five original files, named exactly:
      `MAINWIZARD_AU492.orig.kzb`, `CARMENU_AU492.orig.kzb`, `MEKKA_COMPASS_AU492.orig.kzb`,
-     `OPS_AU492.orig.kzb`, `ARA_AU492.orig.kzb`. For the A4 sedan: the five with `AU491`. Both cars' files can be on it.
+     `OPS_AU492.orig.kzb`, `ARA_AU492.orig.kzb`. Another car: the same names with its code
+     (sedan `AU491`, allroad `AU496` with `OPS_AU492`, A5 `AU493` `AU494` `AU495`, Q2 `AU276` without `ARA`, Q5 `AU426`, Q7 `AU736`). Several cars' files can be on it.
      From the installer's backup (`a4carmenu_backup/` on your M.I.B. card, made with `MODE` = `backup`):
      copy the five files and add `.orig` before `.kzb` (`CARMENU_AU492.kzb` -> `CARMENU_AU492.orig.kzb`).
      If you built from the firmware archive (`make_files.sh`), `rescue_card/a4carmenu/` already has them.

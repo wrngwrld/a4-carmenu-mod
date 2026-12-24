@@ -1,8 +1,7 @@
 // Draws the car from the MMI's 3D model into a picture, without a graphics card (the build runs in a worker, the tests
 // in Node). The same calculation as the preview's shaders (render.js): light per vertex, reflection per pixel.
-import { MAT } from './kzb.js';
+import { isGlass, MAT } from './kzb.js';
 
-const GLASS = new Set([MAT.GLASS, MAT.HEADLIGHT_GLASS]);
 const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 
 /** a texture's value at u, v (between its texels, repeated); tex: {width, height, channels, data} */
@@ -41,7 +40,7 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4 }) {
   const pass = (glass) => {
     for (const [name, mesh] of Object.entries(meshes)) {
       const own = name !== 'Tires', n = mesh.count, dy = own ? look.dy : 0;
-      if (!mesh.subs.some((s) => GLASS.has(s.mat) === glass)) continue;
+      if (!mesh.subs.some((s) => isGlass(s.mat) === glass)) continue;
       const pos = new Float32Array(3 * n), nrm = new Float32Array(3 * n), at = new Float32Array(3 * n);
       for (let i = 0; i < n; i++) {
         const p = scene.place([mesh.positions[3 * i], mesh.positions[3 * i + 1] + dy, mesh.positions[3 * i + 2]]);
@@ -50,7 +49,7 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4 }) {
       }
       const ra = own ? (glass ? scene.glass : scene.body) : [0, 0, 0];
       for (const { mat, indices } of mesh.subs) {
-        if (GLASS.has(mat) !== glass) continue;
+        if (isGlass(mat) !== glass) continue;
         const flat = mat === MAT.INTERIOR_BW || mat === MAT.INTERIOR_RGB, m = look.materials[mat];
         if (!flat && !m) continue;
         const tex = mat === MAT.REAR || mat === MAT.INTERIOR_RGB ? look.rgb : look.atlas, cube = glass ? look.cubeWindow : look.cube;

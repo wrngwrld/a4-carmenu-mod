@@ -2,12 +2,9 @@
 // images and the lights of the two scenes. Shading is a per-pixel port of car_cubeMapShader and GlassShader
 // (as tools/render_car.py). Reflections are looked up from the scene's ReflectionAdjustment point (REFL).
 import { viewMaterials, viewScene } from './carpics.js';
-import { MAT } from './kzb.js';
+import { isGlass, MAT } from './kzb.js';
 
-const GLASS = new Set([MAT.GLASS, MAT.HEADLIGHT_GLASS]);
 const UNLIT = { [MAT.INTERIOR_BW]: 2, [MAT.INTERIOR_RGB]: 3 };
-const KNOWN = new Set([335, 336, 337, 338, 339, 340, 341, 344, 345, 298, 299]);
-
 // ------------------------------------------------------------------ small matrix helpers (column-major)
 const deg = (a) => (a * Math.PI) / 180;
 function mat3RotY(a) { const c = Math.cos(deg(a)), s = Math.sin(deg(a)); return [c, 0, s, 0, 1, 0, -s, 0, c]; }   // row-major
@@ -253,7 +250,7 @@ export class Preview {
         gl.enableVertexAttribArray(loc);
         gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 32, off);
       }
-      const subs = m.subs.filter((s) => KNOWN.has(s.mat)).map((s) => {
+      const subs = m.subs.map((s) => {
         const ibo = gl.createBuffer();
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.indices, gl.STATIC_DRAW);
@@ -317,9 +314,9 @@ export class Preview {
   /** page of the car menu (models.js) and its pictures: [{img, x, y, turn}] */
   setPage(page, overlays) {
     this.page = page;
-    this.overlays = overlays.map(({ img, x, y, turn }, i) => {
+    this.overlays = overlays.map(({ img, x, y, turn, scale: [sx, sy] = [1, 1] }, i) => {
       this.picture('overlay' + i, img);
-      return { key: 'overlay' + i, x, y, turn, w: img.width, h: img.height };
+      return { key: 'overlay' + i, x, y, turn, w: img.width * sx, h: img.height * sy };
     });
     this.draw();
   }
@@ -386,7 +383,7 @@ export class Preview {
    */
   setLook(look) {
     this.look = { ...this.look, ...look };
-    if (look.atlasBW) this.texture2d('bw', 2048, 2048, look.atlasBW.length > 2048 * 2048 ? 'RGB' : 'R', look.atlasBW);
+    if (look.atlasBW) { const n = look.atlasBW.length, S = [1024, 2048].find((q) => n === q * q || n === 3 * q * q); this.texture2d('bw', S, S, n > S * S ? 'RGB' : 'R', look.atlasBW); }
     if (look.atlasRGB) this.texture2d('rgb', look.atlasRGB.w, look.atlasRGB.h, 'RGB', look.atlasRGB.data);
     if (look.shadow) this.texture2d('shadow', look.shadow.w, look.shadow.h, 'R', look.shadow.data);
     // Textures/Car_Cube_Map: one picture each for a side light and the light above, the other four black. The
@@ -396,25 +393,27 @@ export class Preview {
     this.draw();
   }
 
-  /** the body texture's source, 2048 x 2048: Audi's grey picture (with the chosen wheels) and what its texels are (null: leave them) */
+  /** the body texture's source, a square: Audi's grey picture (with the chosen wheels) and what its texels are (null: leave them) */
   setBody(name, grey, region) {
-    const gl = this.gl;
+    const gl = this.gl, S = this.bodySize = Math.sqrt(grey.length);
     for (const [key, data] of [['grey_', grey], ['region_', region || new Uint8Array(grey.length)]]) {
       const t = this.tex[key + name] ||= gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 2048, 2048, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, S, S, 0, gl.RED, gl.UNSIGNED_BYTE, data);
       for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.NEAREST);
     }
   }
 
   /** paints the body texture. table: 256 times [r, g, b], frame: brightness of grille frame and roof rails */
   paint(name, table, frame) {
-    const gl = this.gl, S = 2048, P = this.pt;
+    const gl = this.gl, S = this.bodySize, P = this.pt;
+    if (this.painted && this.paintedSize !== S) { gl.deleteFramebuffer(this.painted); gl.deleteTexture(this.tex.bw); this.painted = null; }
     if (!this.painted) {
+      this.paintedSize = S;
       this.painted = gl.createFramebuffer();
       this.tex.bw = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, this.tex.bw);
-      gl.texStorage2D(gl.TEXTURE_2D, 12, gl.RGBA8, S, S);
+      gl.texStorage2D(gl.TEXTURE_2D, Math.log2(S) + 1, gl.RGBA8, S, S);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.painted);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex.bw, 0);
@@ -637,7 +636,7 @@ export class Preview {
     gl.useProgram(P.p);
     gl.uniformMatrix4fv(P.u.uViewProj, false, vp);
     gl.uniform3fv(P.u.uEye, cam.eye);
-    const lights = cam.lamps || L.lights[cam.lights], points = cam.refl || REFL[cam.lights];
+    const lights = cam.lamps || L.lights[cam.lights], points = cam.refl || (cam.lights === 'driveSelect' && L.driveRefl && refl(...L.driveRefl)) || REFL[cam.lights];
     gl.uniform3fv(P.u.uLPos, lights.flatMap((l) => l.pos));
     gl.uniform3fv(P.u.uLCol, lights.flatMap((l) => l.color));
     const nrm = new Float32Array([cam.R[0], cam.R[3], cam.R[6], cam.R[1], cam.R[4], cam.R[7], cam.R[2], cam.R[5], cam.R[8]]);
@@ -654,7 +653,7 @@ export class Preview {
         const dy = part.lowered ? L.dy : 0;
         gl.uniformMatrix4fv(P.u.uModel, false, model(cam.R, cam.s, apply(cam.R, [0, dy * cam.s, 0], cam.t || [0, 0, 0])));
         for (const s of part.subs) {
-          if (only ? s.mat !== only : GLASS.has(s.mat) !== glass) continue;
+          if (only ? s.mat !== only : isGlass(s.mat) !== glass) continue;
           const m = L.materials[s.mat];
           const mode = only ? 5 : glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
           gl.uniform1i(P.u.uMode, mode);

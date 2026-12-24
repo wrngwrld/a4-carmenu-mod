@@ -2,6 +2,7 @@
 // the file, so one code reads every car; what the parts are called in each car's file is in models.js.
 // That references in the data are 1-based numbers (first all files, then the property names) was worked out by
 // HightowerxXXx (https://github.com/HightowerxXXx/MHI2Q_CarMenu_Editor, MIT).
+import { decodeJpeg, isJpeg } from './jpeg.js';
 import { decodePng, pngLength } from './png.js';
 
 /** property names (/PropertyTypeLibrary/...) */
@@ -10,7 +11,8 @@ export const P = {
   GLASS_OPACITY: 'BlendIntensity', GLASS_LC0: 'lightConstant0', GLASS_LC1: 'lightConstant1',
   LIGHT_COLOR: 'PointLightColor', LIGHT_ATT: 'PointLightAttenuation', SRT: 'Transformation',
 };
-// the materials' numbers in this code; meshes are read with these, whatever the number in their file is
+// the materials' numbers in this code; meshes are read with these, whatever the number in their file is. Cars with other
+// materials say in models.js (mats) what theirs are called; 346 to 347: more glass, from 350: more trims, from 360: the rest
 export const MAT = { ALU: 335, PAINT: 336, PLASTIC: 337, PLASTIC_DARK: 338, REAR: 339, RIM: 340, RUBBER: 341,
   GLASS: 344, HEADLIGHT_GLASS: 345, INTERIOR_BW: 298, INTERIOR_RGB: 299 };
 export const MAT_NAMES = {
@@ -18,8 +20,8 @@ export const MAT_NAMES = {
   338: 'car_cubeMapShader/B9_Plastic_darker', 339: 'car_cubeMapShader/B9_RearLights', 340: 'car_cubeMapShader/B9_rim',
   341: 'car_cubeMapShader/B9_Rubber', 344: 'GlassShader/Glass_New', 345: 'GlassShader/Scheinwerfer_Glass',
 };
-const MAT_BY_PATH = { '/Materials/car_surfaceShader/InteriorBWMaterial': MAT.INTERIOR_BW, '/Materials/car_surfaceShader/InteriorRGBMaterial': MAT.INTERIOR_RGB,
-  ...Object.fromEntries(Object.entries(MAT_NAMES).map(([id, n]) => ['/Materials/' + n, +id])) };
+const INSIDE = { 298: 'car_surfaceShader/InteriorBWMaterial', 299: 'car_surfaceShader/InteriorRGBMaterial' };
+export const isGlass = (mat) => mat >= 344 && mat <= 347;
 
 /** the file's directory: entries (path -> [offset, size]) and what the reference numbers in the data mean (ref) */
 export function readDirectory(bytes) {
@@ -61,6 +63,8 @@ export class CarFile {
     this.buf = bytes;                       // Uint8Array, the whole file
     this.dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     this.model = model;
+    this.mats = model.mats || MAT_NAMES;
+    this.matByPath = Object.fromEntries(Object.entries({ ...INSIDE, ...this.mats }).map(([id, n]) => ['/Materials/' + n, +id]));
     Object.assign(this, readDirectory(bytes));
   }
 
@@ -106,7 +110,9 @@ export class CarFile {
 
   /** the picture behind a texture property (name as for image()) */
   textureOf(path, name) {
-    const texture = this.ref[this.dv.getUint32(this.record(path, name)[0], true)], [at, size] = this.body(texture);
+    const texture = this.ref[this.dv.getUint32(this.record(path, name)[0], true)];
+    if (!texture) return null;                 // a layer without a picture
+    const [at, size] = this.body(texture);
     const img = this.ref[this.dv.getUint32(at + size - 4, true)];
     if (!img?.startsWith(IMAGES)) throw new Error(texture + ': no picture');
     return img.slice(IMAGES.length);
@@ -114,13 +120,13 @@ export class CarFile {
 
   /** material values for the shaders */
   material(id) {
-    const p = '/Materials/' + MAT_NAMES[id];
+    const p = '/Materials/' + this.mats[id];
     const m = {
       diffuse: this.prop(p, P.DIFFUSE).slice(0, 3), ambient: this.prop(p, P.AMBIENT).slice(0, 3),
       cube: this.prop(p, P.CUBEMAP).slice(0, 3), spec: this.prop(p, P.SPECULAR).slice(0, 3),
       exp: this.prop(p, P.SPEC_EXP)[0],
     };
-    if (MAT_NAMES[id].startsWith('Glass')) {
+    if (isGlass(id)) {
       m.blend = this.prop(p, P.GLASS_OPACITY)[0];
       m.lc = [this.prop(p, P.GLASS_LC0)[0], this.prop(p, P.GLASS_LC1)[0]];
     }
@@ -128,18 +134,22 @@ export class CarFile {
   }
 
   lights(scene) {
-    const at = '/Scenes/' + (this.model.scene || 'B9'), names = scene === 'driveSelect'
-      ? [at + '_driveSelect/Point Light1', at + '_driveSelect/Point Light']
-      : [at + '/CarmenueObjects/Point Light_1', at + '/CarmenueObjects/Point Light_2'];
+    const at = '/Scenes/' + (this.model.scene || 'B9'), [a, b] = this.exists(at + '/CarmenueObjects/Point Light0') ? ['Light0', 'Light1'] : ['Light_1', 'Light_2'];
+    const names = scene !== 'driveSelect' ? [a, b].map((n) => `${at}/CarmenueObjects/Point ${n}`)
+      : (a === 'Light0' ? ['Light1', 'Light0'] : ['Light1', 'Light']).map((n) => `${at}_driveSelect/Point ${n}`);
     return names.map((n) => ({ pos: this.prop(n, P.SRT).slice(7, 10), color: this.prop(n, P.LIGHT_COLOR).slice(0, 3),
       att: this.prop(n, P.LIGHT_ATT)[0] }));
   }
+
+  /** where drive select's reflections are looked up from: [body, glass] (before the car's own + (18.2, 3.6, 4.5)) */
+  driveReflections() { return ['Exterior', 'Glas'].map((_, i) => this.prop(this.model.nodes[i], 'ReflectionAdjustment_DS').slice(0, 3)); }
 
   rideHeight() { return this.prop(this.model.nodes[0], P.SRT)[8]; }
 
   /** {off, length, png (subarray), img} of an image; name: below IMAGES, or 'ATLAS' / 'ATLAS_RGB' (the car's textures) */
   image(name) {
     const [start, size] = this.body(IMAGES + (this.model.images[name] || name));
+    if (isJpeg(this.buf, start)) return { off: start, length: size, img: decodeJpeg(this.buf.subarray(start, start + size)) };
     if (pngLength(this.buf, start) !== size) throw new Error(name + ': PNG length does not match the directory');
     const png = this.buf.subarray(start, start + size);
     return { off: start, length: size, png, img: decodePng(png) };
@@ -179,7 +189,7 @@ export class CarFile {
       const count = dv.getUint32(q, true); q += 4;
       const subs = [];
       for (let s = 0; s < count; s++) {
-        const no = dv.getUint32(q, true), mat = MAT_BY_PATH[this.ref[no]] ?? no, cnt = dv.getUint32(q + 4, true), width = dv.getUint32(q + 8, true);
+        const no = dv.getUint32(q, true), mat = this.matByPath[this.ref[no]] ?? no, cnt = dv.getUint32(q + 4, true), width = dv.getUint32(q + 8, true);
         q += 12;
         subs.push({ mat, cnt, width, off: q });
         q += cnt * width + ((cnt * width) % 4);
@@ -192,6 +202,15 @@ export class CarFile {
 
   /** mesh: positions, normals, uvs (Float32Array) and [{mat, indices}] */
   mesh(name) {
+    const more = name === 'Exterior' && this.model.meshes.Rear;
+    if (!more) return this.oneMesh(name);
+    // the Q7's rear lights are a mesh of their own: here they are part of the body
+    const a = this.oneMesh(name), b = this.oneMesh('Rear'), join = (x, y) => { const o = new Float32Array(x.length + y.length); o.set(x); o.set(y, x.length); return o; };
+    return { positions: join(a.positions, b.positions), normals: join(a.normals, b.normals), uvs: join(a.uvs, b.uvs), count: a.count + b.count,
+      subs: [...a.subs, ...b.subs.map((s) => ({ ...s, indices: s.indices.map((i) => i + a.count) }))] };
+  }
+
+  oneMesh(name) {
     const { attrs, stride, nv, base, subs } = this.meshLayout(name);
     const dv = this.dv;
     const out = {};
@@ -212,6 +231,9 @@ export class CarFile {
       return { mat, indices: idx };
     });
     out.count = nv;
+    // materials with a plain white picture instead of the body texture: a white spot of that one
+    const { white } = this.model;
+    if (white) for (const s of out.subs) if (white.mats.includes(s.mat)) for (const i of s.indices) out.uvs.set(white.at, 2 * i);
     return out;
   }
 }

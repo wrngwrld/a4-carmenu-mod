@@ -28,10 +28,22 @@ except ImportError:
     import os
 
 ADDRESS, PORT, SECONDS, WEB, BACKUP, LOOK = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5], sys.argv[6]
-CARS = ('AU492', 'AU491')
+UNIT, BOOTS = (sys.argv + ['', ''])[7:9]         # the MMI's own files: only read, for cars that are not in the backup yet
+CARS = ('AU492', 'AU491', 'AU496', 'AU493', 'AU494', 'AU495', 'AU276', 'AU426', 'AU736')
 FILES = ('MEKKA_COMPASS', 'OPS', 'ARA', 'CARMENU', 'MAINWIZARD')
-ORIGINALS = [f + '_' + c + '.kzb' for c in CARS for f in FILES] + ['CARMENU_AU493.kzb'] + [
-    n + '_NavigationPlus.canim' for n in ('A4', 'A4_quattro', 'A4_avant', 'A4_avant_quattro')]
+
+
+def files_of(car):
+    """the names of a car's files: the allroad shares the Avant's parking aid, the Q2 has no trailer assist"""
+    return [f + '_' + ('AU492' if car == 'AU496' and f == 'OPS' else car) for f in FILES if car != 'AU276' or f != 'ARA']
+
+
+KZB = [n + '.kzb' for c in CARS for n in files_of(c)]
+ORIGINALS = KZB + [
+    n + '.canim' for n in ('A4_avant_NavigationPlus', 'A4_avant_quattro_NavigationPlus', 'A4_NavigationPlus',
+                           'A4_quattro_NavigationPlus', 'A4_allroad_quattro_NavigationPlus', 'A5_NavigationPlus',
+                           'A5_quattro_NavigationPlus', 'Q2_NavigationPlus', 'Q2_quattro_NavigationPlus',
+                           'Q5_NavigationPlus', 'Q5_quattro_NavigationPlus', 'Q7_quattro_NavigationPlus')]
 TYPES = {'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8', 'css': 'text/css; charset=utf-8',
          'json': 'application/json', 'woff2': 'font/woff2'}
 CARD = LOOK + '/..'
@@ -182,6 +194,56 @@ def fields(text):
     return out
 
 
+def checksum_of(name):
+    """the checksum that Audi's file has, from the installer's list: "NAME) OSHA=..." or, for a boot animation, "NAME:..." """
+    text = '' if not UNIT else installer()
+    n = name[:name.rfind('.')]
+    key = n + (':' if name[-6:] == '.canim' else ') OSHA=')
+    i = text.find(key)
+    return text[i + len(key):i + len(key) + 64] if i >= 0 else ''
+
+
+def installer():
+    try:
+        f = open(WEB + '/../../custom.sh')
+    except OSError:
+        return ''
+    t = f.read()
+    f.close()
+    return t
+
+
+def original(name):
+    """where one of Audi's files is: the backup on the card. A car that is asked for the first time is read from the MMI and put
+    into the backup, if it is Audi's original (for the rescue card, which is made before anything is installed)"""
+    kept = BACKUP + '/' + name
+    if size_of(kept) > 0:
+        return kept
+    there = (BOOTS if name[-6:] == '.canim' else UNIT) + '/' + name
+    if not UNIT or size_of(there) <= 0:
+        return kept
+    try:
+        h = hashlib.sha256()
+        a = open(there, 'rb')
+        b = open(kept + '.new', 'wb')
+        while True:
+            d = a.read(CHUNK)
+            if not d:
+                break
+            h.update(d)
+            b.write(d)
+        a.close()
+        b.close()
+        if binascii.hexlify(h.digest()).decode() == checksum_of(name):
+            os.rename(kept + '.new', kept)
+            say('original saved: ' + name)
+            return kept
+        os.remove(kept + '.new')
+    except OSError:
+        pass
+    return there                                          # the phone sees for itself that it is not the original
+
+
 def take(c, name, rest, size):
     """one file of the look: only known names, .kzb files only in the original's size"""
     if name[:1] == '/':                                   # part of an update: a number
@@ -189,7 +251,7 @@ def take(c, name, rest, size):
         good = 0 < len(name) < 4 and all([x in '0123456789' for x in name]) and 0 < size <= BOOT_MAX
     elif name == 'boot.canim':
         good = 0 < size <= BOOT_MAX
-    elif name[-8:] == '.mod.kzb' and name[:-8] + '.kzb' in ORIGINALS[:len(CARS) * len(FILES)]:
+    elif name[-8:] == '.mod.kzb' and name[:-8] + '.kzb' in KZB:
         good = size > 0 and size == size_of(BACKUP + '/' + name[:-8] + '.kzb')
     else:
         good = False
@@ -226,8 +288,7 @@ def order(c, what, q):
         return False
     lines = ['CAR ' + car]
     if what == 'install':
-        for f in FILES:
-            n = f + '_' + car
+        for n in files_of(car):
             if n + '.mod.kzb' not in got:
                 reply(c, '409 Conflict', n + ' has not arrived')
                 return False
@@ -404,7 +465,7 @@ def handle(c):
     if method == 'GET' and path[:5] == '/web/' and plain(path[5:], '/'):
         give(c, WEB + path[4:], TYPES.get(path.split('.')[-1], 'text/plain; charset=utf-8'))
     elif method == 'GET' and path[:10] == '/original/' and path[10:] in ORIGINALS:
-        give(c, BACKUP + '/' + path[10:], 'application/octet-stream')
+        give(c, original(path[10:]), 'application/octet-stream')
     elif method == 'PUT' and path[:6] == '/look/':
         take(c, path[6:], rest, size)
     elif method == 'GET' and path == '/version':

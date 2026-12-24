@@ -40,7 +40,19 @@ export const PAGES = [
   ['Serviceintervalle', 'Service intervals', ['ServiceIntervalle_Vorne', 'ServiceIntervalle_Hinten', 'Laptop']],
   ['Fahrzeuginfo', 'Vehicle information', ['Fahrzeuginfo_overlay']],
   ['Datum_Uhrzeit', 'Date and time', ['Datum_Uhrzeit']],
+  // only some cars have these
+  ['Sitzheizung', 'Seat heating', ['Sitzheizung_overlay']],
+  ['Sitzlueftung', 'Seat ventilation', ['Sitzlueftung_overlay']],
+  ['Fussraumtemperatur', 'Footwell temperature', ['Fussraumtemperatur_overlay']],
+  ['Solardach', 'Solar roof', ['Solardach_overlay']],
+  ['Luftfeder_Radwechsel', 'Air suspension: wheel change', ['Luftfeder_Reifenwechsel_overlay']],
+  ['Luftfeder_Anhaenger', 'Air suspension: trailer', ['Anhaenger_Luftfeder_overlay']],
+  ['Anhaengermodus', 'Trailer mode', ['Anhaenger_overlay']],
+  ['Feedback_Fahrpedal', 'Accelerator feedback', ['Feedback_Fahrpedal_overlay']],
+  ['Fahrschulmodus', 'Driving school mode', ['Fahrschulmodus_overlay']],
 ];
+// the Q models' files spell some clips differently
+const SPELT = { Garagentor_Anlernen_: 'Garagentor_Anlehrnen_' };
 // pages whose picture does not touch the car: icons, things on the road, pictures that cover everything
 const APART = new Set(['0_Default_Position', 'Tempowarnung', 'Fahrzeuginfo', 'Datum_Uhrzeit', 'PEA', 'Lane_Assist', 'Audi_Pre_Sense',
   'HUD', 'Garagentor_Anlernen_Innenspiegel']);
@@ -51,8 +63,8 @@ const round = (v) => Math.round(v * 1e4) / 1e4 + 0;
 /** a layer's picture and place */
 function layer(car, path) {
   const [, sx, sy, turn, x, y] = car.prop(path, 'LayerRenderTransformation');
-  if (sx !== 1 || sy !== 1) throw new Error(path + ': transform not understood');
   const o = { img: car.textureOf(path, 'ImageLayerTexture'), x, y, turn: round(turn) };
+  if (sx !== 1 || sy !== 1) o.scale = [sx, sy];
   // the ambient light picture has a second one with the lights (its shader adds them in the colours that are set)
   if (car.has(path, 'AmbientLightTexture')) o.light = car.textureOf(path, 'AmbientLightTexture');
   return o;
@@ -81,13 +93,15 @@ export function carPages(car) {
   };
   const last = (name) => { const [from, size] = car.body('/Animation Data/' + name); return round(dv.getFloat32(from + size - 8, true)); };      // the last key's value
   const T = ['tx', 'ty', 'tz'], R = ['rx', 'ry', 'rz'], start = clip('0_Default_Position');
-  return PAGES.map(([id, label, layers]) => {
-    const name = car.model.clips?.[id] || id, where = {}, v = { ...start, ...clip(name, where) };
+  const clipOf = (id) => [car.model.clips?.[id], id, ...Object.entries(SPELT).map(([a, b]) => id.replace(a, b))].find((n) => n && car.exists('/Animation Clips/' + n));
+  const layerOf = (n) => [n, n + '_overlay'].map((q) => root(car) + OVERLAYS + q).find((q) => car.exists(q));       // PEA is PEA_overlay in most cars
+  return PAGES.filter(([id, , layers]) => clipOf(id) && layers.every((n) => n === 'Laptop' || layerOf(n))).map(([id, label, layers]) => {
+    const name = clipOf(id), where = {}, v = { ...start, ...clip(name, where) };
     const vec = (from, node, keys = T) => keys.map((k) => from[`${node}.${k}`]);
     const page = { id, label, pos: vec(v, 'CarmenueObjects'), rot: vec(v, 'CarmenueObjects', R),
       lights: [0, 1].map((k) => ({ pos: vec(v, 'Point Light' + k), att: v[`Point Light${k}.att`] })),
       body: vec(v, 'ReflectionAdjustmentNode'), glass: vec(v, 'WindowReflectionAdjustmentNode'),
-      overlays: layers.map((n) => layer(car, root(car) + OVERLAYS + (car.model.layers?.[n] || n))) };
+      overlays: layers.map(layerOf).filter(Boolean).map((n) => layer(car, n)).filter((o) => o.img) };
     if (!APART.has(id)) {                    // file offsets of pos: a lowered car is raised there
       page.at = vec(where, 'CarmenueObjects');
       // some pages have a second clip for right-hand drive. The seats page is a mix of both on every car (seen on
@@ -98,8 +112,9 @@ export function carPages(car) {
       }
     }
     if (id === 'Serviceintervalle') {        // the lifting platform goes up within two seconds: shown at the top
-      page.lift = last('B9- Transformation - TRANSLATION_Y');
-      page.overlays[1].y = last('ServiceIntervalle_Hinten - LayerRenderTransformation - TRANSLATION_Y');
+      const up = [car.model.scene, 'B9'].map((n) => n + '- Transformation - TRANSLATION_Y').find((n) => car.exists('/Animation Data/' + n)), behind = 'ServiceIntervalle_Hinten - LayerRenderTransformation - TRANSLATION_Y';
+      if (up) page.lift = last(up);
+      if (page.overlays[1] && car.exists('/Animation Data/' + behind)) page.overlays[1].y = last(behind);
     }
     if (id === 'Oelstand') page.hidden = true;      // the MMI fades the car out
     return page;

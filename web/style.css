@@ -67,7 +67,7 @@ h1 {
 }
 .lede { margin: 0; max-width: 60ch; color: var(--dim); font-size: 17px; }
 .car-pick { flex: none; margin-left: auto; width: 250px; }
-.car-pick .seg { grid-template-columns: repeat(2, 1fr); }
+#model { width: 100%; min-width: 190px; font: 560 16px/1.2 'Archivo', sans-serif; color: var(--alu); background: var(--graphite); border: 1px solid var(--line); border-radius: 11px; padding: 11px 12px; cursor: pointer; }
 .car-pick .hint { margin: 8px 0 0; }
 .car-pick .hint[hidden] { display: block; visibility: hidden; }      /* keeps its place */
 .guide { flex: none; font-weight: 560; padding-bottom: 4px; }

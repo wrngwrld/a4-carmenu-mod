@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { baseCar, bootFile, buildAll, buildPictures, DEFAULTS, doorPng, pageFor, pictureCamera, pictures } from '../web/js/build.js';
+import { baseCar, bootFile, buildAll, buildPictures, DEFAULTS, doorPng, optionsFor, pageFor, pictureCamera, pictures, stockTint } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { carPicture } from '../web/js/carpics.js';
 import { CarFile } from '../web/js/kzb.js';
@@ -25,7 +25,7 @@ for (const n of NAMES) {
   py[n] = new Uint8Array(readFileSync(`${root}files/${n}.mod.kzb`));
 }
 // the parts can run side by side: node tests/test_web_build.mjs PART (tests/all.sh does); without a name, all of them
-const PARTS = ['basics', 'rims', 'cars', ...Object.keys(MODELS).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id))], ONLY = process.argv[2];
+const PARTS = ['basics', 'rims', 'cars', ...Object.keys(MODELS).filter((id) => MODELS[id].bumpers).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id)), ...Object.keys(MODELS).filter((id) => !MODELS[id].bumpers).map((id) => 'car-' + id)], ONLY = process.argv[2];
 if (ONLY === 'parts') { console.log(PARTS.join('\n')); process.exit(0); }
 if (ONLY && !PARTS.includes(ONLY)) { console.log('no such part, there are: ' + PARTS.join(', ')); process.exit(1); }
 const part = (name) => { if (!PARTS.includes(name)) throw new Error('unknown part ' + name); return !ONLY || ONLY === name; };
@@ -304,7 +304,7 @@ if (part('rims')) for (const [nr, key] of Object.keys(OWN).entries()) {
 }
 
 // the pictures, drawn from the 3D model: where Audi's car is, painted (glass not), with the chosen wheels and gloss, lowered
-for (const m of Object.values(MODELS)) if (part('pictures-' + m.id)) {
+for (const m of Object.values(MODELS).filter((x) => x.bumpers)) if (part('pictures-' + m.id)) {
   let files;
   try { files = Object.fromEntries(m.files.map((n) => [n, new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`))])); } catch { continue; }
   const views = Object.keys(m.pictures).flatMap((f) => pictures(files[`${f}_${m.id}`], m, f));
@@ -364,7 +364,7 @@ for (const m of Object.values(MODELS)) if (part('pictures-' + m.id)) {
 // every car: its files are found by name, the names in models.js fit, and every look can be built
 if (part('cars')) {
   const { createHash } = await import('node:crypto');
-  for (const m of Object.values(MODELS)) {
+  for (const m of Object.values(MODELS).filter((x) => x.bumpers)) {
     let files;
     try { files = Object.fromEntries(m.files.map((n) => [n, new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`))])); } catch { console.log('skip ' + m.label + ': no files'); continue; }
     for (const n of m.files) check(`${n} checksum`, createHash('sha256').update(files[n]).digest('hex') === m.sums[n]);
@@ -404,8 +404,66 @@ if (part('cars')) {
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
 }
 
+// the cars that came later: their files, places and pictures
+const PAGE_COUNT = { AU496: 35, AU493: 36, AU494: 36, AU495: 36, AU276: 27, AU426: 40, AU736: 43 };
+for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-' + m.id)) {
+  const { createHash } = await import('node:crypto'), read = (p) => readFileSync(root + p, 'utf8');
+  const installer = read('sd_package/mod/custom.sh'), server = read('wifi_card/server.py'), rescue = read('rescue_card/Launcher/stuff.sh');
+  for (const n of m.files) {
+    check(`${n} in the installer`, installer.includes(`${n}) OSHA=${m.sums[n]}\n`) && installer.includes(`        ${n}) OLD="`));
+  }
+  check(`${m.label} is a car of the installer and the server`, new RegExp(`\nCARS=".*\\b${m.id}\\b`).test(installer) && installer.includes(`        ${m.id}) LABEL=`) && server.includes(`'${m.id}'`));
+  for (const n of m.bootFiles) check(`${n} in the installer and the server`, installer.includes(`${n}:${m.bootSums[n]}`) && server.includes(`'${n}'`));
+  const strange = optionsFor(m, { ...DEFAULTS, bumpers: 'rs4', wheels: 'a5', boot: 'a4', rimSize: 17, windowTint: 0.1 }), sizes = m.rims || SIZES;
+  check(`${m.label}: only what the car has`, strange.bumpers === 'a4' && (m.front ? strange.wheels === 'a4' : strange.wheels === 'a5') && (strange.boot === 'off' || !!m.boot[strange.boot]) && strange.rimSize >= sizes.min && strange.windowTint === stockTint(m));
+  let files;
+  try { files = Object.fromEntries([...m.files.map((n) => [n, n + '.orig.kzb']), ...m.bootFiles.map((n) => [n, n + '.canim'])].map(([n, f]) => [n, new Uint8Array(readFileSync(`${root}files/${f}`))])); } catch { console.log('skip ' + m.label + ': no files'); continue; }
+  for (const n of m.files) check(`${n}: checksum, size on the rescue card`, createHash('sha256').update(files[n]).digest('hex') === m.sums[n] && rescue.includes(`${n}:${files[n].length}`));
+  const name = m.fileOf.CARMENU, car = new CarFile(files[name], m), pages = carPages(car), modes = driveModes(car);
+  check(`${m.label} pages`, pages.length === PAGE_COUNT[m.id] && pages.every((p) => [...p.pos, ...p.rot, ...p.body, ...p.glass, ...p.lights.flatMap((l) => [...l.pos, l.att])].every(Number.isFinite)), pages.length);
+  let bad = '';
+  for (const n of [...pages.flatMap((p) => p.overlays.map((o) => o.img)), ...Object.values(modes).flat().map(([n]) => n), ...Object.keys(m.doors), 'Gridtexture/grid_new.png', 'Overlays_AU491/WeicheMaske2.png', 'Overlays_AU491/Saule_rechts.png']) try { car.image(n); } catch (e) { bad += e.message + ' '; }
+  check(`${m.label} page pictures`, !bad, bad);
+  check(`${m.label} materials`, ['Exterior', 'Glas', 'Interior', 'Tires'].every((k) => car.mesh(k).subs.every((s) => s.mat < 400 && (car.mats[s.mat] || s.mat < 300))));
+  check(`${m.label} windows as light as thought`, Math.abs(car.material((m.windows || [344])[0]).blend - stockTint(m)) < 1e-3);
+  const looks = [{ paint: '#8a0f12', wheels: 'rotor', lowerCm: 4 }, { paint: '#000000', wheels: 'a4', lowerCm: 9 }, { paint: '#ffcc00', wheels: 'yspoke', lowerCm: 0, blackOptic: false }, { paint: '#ffffff', wheels: 'fork', rimSize: 18 }, { paint: '#1f4f9a', wheels: 'blade', rimSize: 21, gloss: 0.3 }];
+  for (const [k, look] of looks.entries()) {
+    const full = { ...DEFAULTS, ...look, boot: 'quattro' }, b = await buildAll(files, m, wheels, full), now = new CarFile(b[name], m), what = `${m.label} ${look.paint} ${look.wheels}`;
+    check(`${what}: sizes, all files changed`, m.files.every((n) => b[n].length === files[n].length && b[n].some((v, i) => v !== files[n][i])));
+    check(`${what}: lowered`, Math.abs(now.rideHeight() + (full.lowerCm * 0.136 / 9) * (m.unit ? 668.4 / m.unit : 1)) < 1e-5, now.rideHeight());
+    const T = now.mesh('Tires'), T0 = car.mesh('Tires'), top = (g) => g.positions.reduce((q, v, i) => (i % 3 === 1 ? Math.max(q, v) : q), 0);
+    check(`${what}: tyres keep their size`, Math.abs(top(T) - top(T0)) < 0.002 && T.positions.every(Number.isFinite), top(T) - top(T0));
+    if (k) continue;
+    const at = now.image('ATLAS').img, was = car.image('ATLAS').img, S = at.width, px = (x, y) => [0, 1, 2].map((c) => at.data[at.channels * (y * S + x) + c]);
+    const [x0, y0, x1, y1] = m.keep[0], cx = Math.round(((x0 + x1) / 3000) * S), cy = Math.round(((y0 + y1) / 3000) * S);
+    let painted = 0, lamp = 0;
+    for (let i = 0; i < S * S; i++) if (at.data[at.channels * i] > at.data[at.channels * i + 2] + 30) painted++;
+    for (let y = cy - 10; y < cy + 10; y++) for (let x = cx - 10; x < cx + 10; x++) { const c = px(x, y); if (Math.max(...c) !== Math.min(...c) || Math.abs(c[0] - was.data[y * S + x]) > 4) lamp++; }
+    check(`${what}: body painted, headlight not`, painted / S / S > 0.1 && painted / S / S < 0.45 && lamp === 0, `${(painted / S / S).toFixed(3)} ${lamp}`);
+    check(`${what}: windows darker`, (m.windows || [344]).every((id) => Math.abs(now.material(id).blend - full.windowTint) < 1e-6));
+    if (m.glassSwapped) { const box = (c, mat) => { const g = c.mesh('Glas'), s = g.subs.find((q) => q.mat === mat); return Math.max(...[...s.indices].map((i) => g.positions[3 * i + 1])); }; check(`${what}: the windows have the windows' glass`, box(car, 344) < 1.3 && box(now, 344) > 1.9 && box(now, 345) < 1.3); }
+    for (const f of Object.keys(m.pictures)) for (const [i, p] of pictures(b[m.fileOf[f]], m, f).entries()) {
+      const o = pictures(files[m.fileOf[f]], m, f)[i].img, { width: w, height: h, channels: ch, data: d } = p.img;
+      let red = 0, both = 0, any = 0, same = true;
+      for (let q = 0; q < w * h; q++) {
+        if (d[ch * q] > d[ch * q + 2] + 25 && (ch < 4 || d[ch * q + 3] > 128)) red++;
+        if (ch === 4 && q < w * h * 0.6) { const u = d[4 * q + 3] > 128, v = o.data[4 * q + 3] > 128; if (u || v) any++; if (u && v) both++; }
+        if (ch === 3 && q > w * 170 && Math.abs(d[3 * q] - o.data[3 * q]) > 3) same = false;
+      }
+      check(`${what} ${p.id}: painted`, red > w * h * (f === 'ARA' ? 0.03 : 0.15), (red / w / h).toFixed(3));
+      if (any) check(`${what} ${p.id}: same place as Audi's car`, both / any > 0.87, (both / any).toFixed(3));
+      check(`${what} ${p.id}: floor stays`, same);
+    }
+    for (const boot of Object.keys(m.boot)) {
+      const wasB = readAnimation(files[m.boot[boot]]), nowB = readAnimation(await bootFile(files, m, wheels, { ...full, boot })), d = nowB.images[1].data;
+      let red = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 2] + 20) red++;
+      check(`${what} boot ${boot}`, wasB.raw.length === nowB.raw.length && red > 15000 && [800, 1000].every((x) => d[4 * (300 * 1024 + x)] === wasB.images[1].data[4 * (300 * 1024 + x)]), red);
+    }
+  }
+}
+
 // the other bumpers (web/js/bumpers.js, data/sline.json and data/rs4.json)
-for (const m of Object.values(MODELS)) for (const kind of ['sline', 'rs4']) if (part(`${kind}-${m.id}`)) {
+for (const m of Object.values(MODELS).filter((x) => x.bumpers)) for (const kind of ['sline', 'rs4']) if (part(`${kind}-${m.id}`)) {
   let files;
   try { files = Object.fromEntries(m.files.map((n) => [n, new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`))])); } catch { console.log('skip bumpers: no files of the ' + m.label); continue; }
   const name = 'CARMENU_' + m.id, was = new CarFile(files[name], m), E = was.mesh('Exterior'), what = `${m.label} ${kind}`, wide = kind === 'rs4';

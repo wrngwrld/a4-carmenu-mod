@@ -261,6 +261,31 @@ r = subprocess.run([SHELL, T + '/card/mod/custom.sh'], env=env, capture_output=T
 check('installer: unknown files', r.returncode == 1 and 'PIN' not in r.stdout and open(unit + '/OPS_AU492.kzb').read() == 'not audi', r.stdout + r.stderr)
 # the whole script: status for the Tools page, the helper beside the server, and a restart from the phone
 AUDI = ROOT + '/files/'
+# another car: its files come from the MMI and are put into the backup, if they are the originals
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+u = tempfile.mkdtemp()
+for d in ('mod/a4carmenu/web', 'bk', 'look', 'unit', 'boot'):
+    os.makedirs(u + '/' + d)
+data = {'CARMENU_AU426': os.urandom(70000), 'OPS_AU492': os.urandom(3000), 'MAINWIZARD_AU426': os.urandom(4000)}
+anim = os.urandom(900)
+open(u + '/mod/custom.sh', 'w').write(''.join('        %s) OSHA=%s\n            MSHA= ;;\n' % (n, hashlib.sha256(b).hexdigest() if n != 'MAINWIZARD_AU426' else '0' * 64) for n, b in data.items())
+                                      + 'BOOTS="Q5_quattro_NavigationPlus:%s"\n' % hashlib.sha256(anim).hexdigest())
+for n, b in data.items():
+    open('%s/unit/%s.kzb' % (u, n), 'wb').write(b)
+open(u + '/boot/Q5_quattro_NavigationPlus.canim', 'wb').write(anim)
+code = open(ROOT + '/wifi_card/server.py').read()
+code = code[:code.index('# One of the MMI')]
+was, sys.argv = sys.argv, ['server.py', '127.0.0.1', '1', '1', u + '/mod/a4carmenu/web', u + '/bk', u + '/look', u + '/unit', u + '/boot']
+srv = {}
+exec(compile(code, 'server.py', 'exec'), srv)
+sys.argv = was
+check('other car: read from the MMI, saved', srv['original']('CARMENU_AU426.kzb') == u + '/bk/CARMENU_AU426.kzb' and open(u + '/bk/CARMENU_AU426.kzb', 'rb').read() == data['CARMENU_AU426'])
+check('other car: not the original, not saved', srv['original']('MAINWIZARD_AU426.kzb') == u + '/unit/MAINWIZARD_AU426.kzb' and sorted(os.listdir(u + '/bk')) == ['CARMENU_AU426.kzb'])
+check('other car: boot animation saved', srv['original']('Q5_quattro_NavigationPlus.canim') == u + '/bk/Q5_quattro_NavigationPlus.canim')
+check('other car: not on the MMI', srv['size_of'](srv['original']('ARA_AU426.kzb')) <= 0)
+check('files of the allroad and the Q2', 'OPS_AU492' in srv['files_of']('AU496') and len(srv['files_of']('AU496')) == 5 and srv['files_of']('AU276') == ['MEKKA_COMPASS_AU276', 'OPS_AU276', 'CARMENU_AU276', 'MAINWIZARD_AU276'])
+shutil.rmtree(u)
+
 if os.path.exists(AUDI + 'OPS_AU492.orig.kzb'):
     for f in FILES:
         shutil.copy('%s%s_AU492.orig.kzb' % (AUDI, f), '%s/%s_AU492.kzb' % (unit, f))

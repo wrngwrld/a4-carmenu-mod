@@ -45,7 +45,10 @@ export function viewsFor(model, bumpers) {
 /** the materials as the pictures use them */
 export function viewMaterials(from, blackOptic) {
   const m = { ...from };
-  for (const [id, g] of Object.entries(GAIN)) if (blackOptic || +id !== MAT.ALU) m[id] = { ...m[id], cube: m[id].cube.map((v) => v * g) };
+  for (const id of Object.keys(m)) {
+    const trim = +id === MAT.ALU || (id >= 350 && id < 360), g = trim ? GAIN[MAT.ALU] : GAIN[id];
+    if (g && (blackOptic || !trim)) m[id] = { ...m[id], cube: m[id].cube.map((v) => v * g) };
+  }
   m[MAT.REAR] = { ...m[MAT.REAR], ambient: m[MAT.REAR].ambient.map((v) => v * REAR), diffuse: m[MAT.REAR].diffuse.map((v) => v * REAR) };
   return m;
 }
@@ -57,10 +60,11 @@ export function viewMaterials(from, blackOptic) {
  * {materials, atlasBW, cube [side, up, down], cubeWindow [side, up], dy}
  */
 export function cpuCamera(car, model, look, blackOptic) {
+  const S = [1024, 2048].find((q) => look.atlasBW.length === q * q || look.atlasBW.length === 3 * q * q);
   const { atlasBW, cube: [s, u, d], cubeWindow: [ws, wu], dy } = look;
   const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, car.mesh(n)]));
   const drawn = { materials: viewMaterials(look.materials, blackOptic), rgb: car.image('ATLAS_RGB').img, cube: [d, s, u, d, d, d], cubeWindow: [ws, ws, wu, ws, ws, ws],
-    atlas: { width: 2048, height: 2048, channels: atlasBW.length > 2048 * 2048 ? 3 : 1, data: atlasBW } };
+    atlas: { width: S, height: S, channels: atlasBW.length > S * S ? 3 : 1, data: atlasBW } };
   return { dy, small: model.small, view(name, w, h, low = dy) {
     const { R, t, C: K, eye, F, cx: mx, cy: my, ...scene } = viewScene(car, model, name);
     const turn = (p) => [R[0] * p[0] + R[1] * p[1] + R[2] * p[2], R[3] * p[0] + R[4] * p[1] + R[5] * p[2], R[6] * p[0] + R[7] * p[1] + R[8] * p[2]];
@@ -90,8 +94,57 @@ export function carPicture(camera, model, { img, id, kind }, blackOptic) {
   const { width: w, height: h } = img;
   if (kind === 'main') return mainMenu(camera, model, img, blackOptic);
   if (kind === 'ara') return trailer(camera, img);
+  if (kind === 'ground') return onGround(camera, id, img);
+  if (kind === 'floor') return onFloor(camera, id, img);
   // the parking aid's signs are drawn around the car at stock height
   return pixels(camera.view(id, w, h, kind === 'top' ? 0 : camera.dy).data);
+}
+
+// ------------------------------------------------------------------ pictures with a shadow
+
+/** how much the car at stock height covers each pixel, one pixel larger all around */
+function covered(camera, id, w, h) {
+  const { data } = camera.view(id, w, h, 0), a = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) a[i] = data[4 * i + 3];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let m = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < w && Y < h) m = Math.max(m, a[Y * w + X]); }
+      out[y * w + x] = m;
+    }
+  }
+  return out;
+}
+
+/** main menu and compass of the other cars: Audi's shadow and reflection on the ground stay, with the new car on top. Where Audi's
+ *  car was and the new one is not, the ground is the one below it; next to the car nothing is left over. */
+function onGround(camera, id, img) {
+  const { width: w, height: h, data: was } = img, { data } = camera.view(id, w, h), old = covered(camera, id, w, h);
+  const out = new Float32Array(4 * w * h), bottom = Math.floor(0.5 * h);
+  for (let x = 0; x < w; x++) {
+    let ground = 0;                             // the shadow's strength, from the bottom up
+    for (let y = h - 1; y >= 0; y--) {
+      const i = y * w + x, a = data[4 * i + 3];
+      let g = 0, c = [0, 0, 0];
+      if (old[i] < 0.02) { g = was[4 * i + 3] / 255; c = [0, 1, 2].map((k) => (was[4 * i + k] / 255) * g); if (y < bottom || Math.max(...c) > 0.25) { g = 0; c = [0, 0, 0]; } ground = g; }
+      else if (y >= bottom) g = ground;
+      for (let k = 0; k < 3; k++) out[4 * i + k] = data[4 * i + k] + c[k] * (1 - a);
+      out[4 * i + 3] = a + g * (1 - a);
+    }
+  }
+  return pixels(out);
+}
+
+/** trailer assist of the other cars: the car on Audi's floor, which has nothing of the silver car left where the new one ends */
+function onFloor(camera, id, img) {
+  const { width: w, channels: ch } = img, h = Math.min(img.height, 160), out = Uint8Array.from(img.data);
+  const { data } = camera.view(id, w, h, 0), old = covered(camera, id, w, h);
+  for (let i = 0; i < w * h; i++) {
+    const a = data[4 * i + 3];
+    if (!old[i]) continue;
+    for (let c = 0; c < 3; c++) out[ch * i + c] = Math.round(255 * clamp01(data[4 * i + c] + Math.min(img.data[ch * i + c] / 255, 0.06) * (1 - a)));
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ main menu

@@ -1,8 +1,8 @@
-# Audi A4 (B9), Avant and sedan: your own car on the MMI screens
+# Audi A4, A5, Q2, Q5 and Q7: your own car on the MMI screens
 
 Changes how the car looks on the MMI screens: paint colour, black optic trim, rim design, ride height,
-window tint. Audi's car model in the MMI is a silver, standard-height A4. With this, it can look like
-yours, for example gloss black, black optic, the A5's rims and lowered:
+window tint. Audi's car model in the MMI is silver, at standard height. With this, it can look like
+yours, for example (an A4 Avant) gloss black, black optic, the A5's rims and lowered:
 
 ![Screenshots from the car: main menu and drive select](screens.jpg)
 
@@ -33,6 +33,20 @@ nobody gets in. [How to set it up](#the-easy-way-from-your-phone) · [How it wor
 
 ## What changes
 
+Which cars, all with the same firmware:
+
+| Car | Code | State |
+|---|---|---|
+| **A4 Avant** (B9) | `AU492` | tried in a car |
+| A4 sedan (B9) | `AU491` | not tried in a car yet |
+| A4 allroad (B9) | `AU496` | not tried in a car yet |
+| A5 Sportback, Coupé, Cabriolet (F5) | `AU493`, `AU494`, `AU495` | not tried in a car yet |
+| Q2 | `AU276` | not tried in a car yet |
+| Q5 (FY), Q7 (4M) | `AU426`, `AU736` | not tried in a car yet; not the plug-in hybrids (e-tron): they have a car menu file of their own |
+
+S line and RS4 bumpers are made for the A4 Avant and the sedan only, the A5's rims for the A4 (all three); everything else is there for every car.
+**If you try a car that nobody has tried yet, please [tell us how it went](https://github.com/wrngwrld/mmi-car-customizer/issues).**
+
 It changes five files of the MMI's user interface: the 3D model (car menu, Audi drive select) and the pictures
 of the car on four other screens. If you choose it, it also replaces the boot animation. Nothing else is changed: no coding, no adaptations, no other software.
 
@@ -45,7 +59,7 @@ of the car on four other screens. If you choose it, it also replaces the boot an
 | Trailer assist | `ARA_AU492.kzb` | picture: the car drawn from the 3D model, the floor is Audi's |
 | Boot animation (optional) | `/mnt/persist/var/splash.canim` | the car drawn from the 3D model: paint, trim, wheels, ride height, window tint |
 
-The files are the Avant's; the sedan has its own five with `AU491` instead of `AU492`. **The sedan is new and has not been tried in a car yet.**
+The files are the Avant's; every car has its own with its code instead of `AU492`. The allroad shares the Avant's parking aid, the Q2 has no trailer assist.
 
 The virtual cockpit (the screen behind the steering wheel) is a separate unit with its own software and is
 **not** changed.
@@ -56,7 +70,7 @@ The virtual cockpit (the screen behind the steering wheel) is a separate unit wi
   the MMI can, in the worst case, leave it unable to start until it is repaired (see *If something goes
   wrong*). Read the whole guide first.
 - **Only this exact software:** MMI **MIB2 High (MHI2Q)** with firmware
-  **`MHI2Q_ER_AUG22_P5092_MU1329`**, in an **A4 B9: Avant (model code AU492) or sedan (AU491)**, left- or right-hand drive.
+  **`MHI2Q_ER_AUG22_P5092_MU1329`**, in one of the cars listed above, left- or right-hand drive.
   Other firmware versions or models have different files. The installer checks every file by its SHA-256
   checksum before it changes anything and stops, without changing anything, if a single file is not
   exactly the expected one. That check is the guarantee that it only runs where it was made for.
@@ -102,9 +116,10 @@ once, to prepare the two SD cards.
    (replace files when asked).
 2. In the car: switch on the MMI's Wi-Fi hotspot and connect your phone to it. Card in, Green Engineering Menu → **m.i.b.** →
    **Advanced Settings** → **Run Custom Script** (older M.I.B.: *Run individual script*).
-3. The script first copies your car's original files to the card (a minute or two, only the first time). Then it shows an
+3. The script first copies the original files of the A4 to the card (a minute or two, only the first time). Then it shows an
    address, `http://10.173.189.1:49152` on the car it was tried in, and a PIN. Nothing on the MMI has been changed so far.
-4. **The first time, stop here and make the [rescue card](#3-make-the-rescue-card-do-not-skip)** with the files that are now in
+4. **Another car than an A4 Avant or sedan?** Go on to step 5 and choose your car on the page: that copies its original files to the card.
+   **The first time, stop there and make the [rescue card](#3-make-the-rescue-card-do-not-skip)** with the files that are now in
    `a4carmenu_backup/`. Then start the script again.
 5. Open the address on your phone, with the `http://` and the number at the end, and enter the PIN. If the phone complains that
    this Wi-Fi has no internet: stay connected.
@@ -142,7 +157,7 @@ Neither contains Audi's files.
 3. In the car: engine running (or a charger on), phone unplugged, card in the MMI's SD slot that M.I.B. uses.
 4. Green Engineering Menu → **m.i.b.** → **Advanced Settings** → **Run Custom Script**.
    (Older M.I.B. releases, up to 3.7.1, call it *Run individual script*; both work.)
-5. Wait for `DONE: the original files of the A4 Avant, A4 sedan are in …/a4carmenu_backup`. Nothing on the MMI was changed.
+5. Wait for `DONE: the original files of the A4 Avant, A4 sedan, … are in …/a4carmenu_backup`: every MMI has the files of all cars, so it copies them all (about 90 MB, a few minutes). Nothing on the MMI was changed.
    Every MMI with this firmware has the files of both cars, and both are copied (the script cannot tell which one it is in).
    It also copies `CARMENU_AU493.kzb`, the A5 Sportback's car menu file that every MMI with this firmware
    has (`A5 wheels saved: …`): the customizer takes the A5 rim design from it. It is only read, never changed.
@@ -169,7 +184,7 @@ unzip `a4carmenu-rescue-card-….zip` and follow its `README.md` (also here:
    server with `python3 -m http.server 8000` (Windows: `py -m http.server 8000`), leave it running and open
    **http://localhost:8000/web/**. Both are the same page.
 2. The page runs entirely in your browser.
-3. **1 Audi's original files:** choose your car (Avant or sedan) at the top, then choose or drop the files from the
+3. **1 Audi's original files:** choose your car at the top, then choose or drop the files from the
    card's `a4carmenu_backup/`: all of them, or only your car's five `.kzb`, `CARMENU_AU493.kzb` for the A5 rim design and its
    two `.canim` for the boot animation.
    Each one gets a ✓ when it is recognised (by its checksum; names do not matter). They stay on your
@@ -238,7 +253,7 @@ needed in between.
   is lowered, together with the floor, so that it fits; the body still sits lower over the wheels. With the
   ready-made look the pictures sit about 10 pixels too high.
 - Some of these pictures contain bits of the stock car's silver paint or chrome. Packages from the customizer take
-  them out or give them your look, on nine pages (listed in `doors` in `web/js/models.js`; the sedan's pictures have fewer of them); chrome trim only with
+  them out or give them your look, on nine pages (listed in `doors` in `web/js/models.js`; the other cars have their own, fewer); chrome trim only with
   black optic. The ready-made look leaves them. The see-through car on *Tyre pressure* stays grey, and the silver
   cars on the parking aid, cruise control, distance warning and traffic jam pages are other cars.
 - Not shown: the plug-in hybrid's consumption page (no A4 has it) and the right-hand drive pictures.
