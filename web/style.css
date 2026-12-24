@@ -132,9 +132,7 @@ h2 {
 }
 #gl:active { cursor: grabbing; }
 body:not(.loaded) #gl, body:not(.loaded) .hud, body:not(.loaded) .hold,
-body:not(.loaded) .caption, body:not(.loaded) #share { margin: 14px 4px 0; }
-#share[hidden] { display: none; }
-.pics-title { display: none; }
+body:not(.loaded) .caption, body:not(.loaded) .pics-title { display: none; }
 body.loaded .intro { display: none; }
 
 .intro {
@@ -220,6 +218,8 @@ body.loaded .intro { display: none; }
 
 .caption { color: var(--dim); font-size: 13px; margin: 14px 4px 0; max-width: 80ch; }
 
+#share { margin: 14px 4px 0; }
+#share[hidden] { display: none; }
 .pics-title { margin: 36px 0 14px; font-size: 16px; }
 .pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .pics figure {
@@ -287,6 +287,8 @@ body.loaded .intro { display: none; }
   cursor: pointer;
 }
 .seg button:hover { background: #262a30; }
+.hint.sub { margin: 14px 0 6px; }
+.hint:empty { display: none; }
 .seg.two { grid-template-columns: repeat(2, 1fr); }
 .seg button:disabled { opacity: 0.4; cursor: not-allowed; background: transparent; }
 .seg button.on { border-color: var(--red); background: rgba(122, 16, 24, 0.45); }

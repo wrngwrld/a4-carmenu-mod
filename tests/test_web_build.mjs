@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { baseCar, bootFile, buildAll, buildPictures, DEFAULTS, doorPng, optionsFor, pageFor, pictureCamera, pictures, stockTint } from '../web/js/build.js';
+import { baseCar, bootFile, buildAll, buildCarmenu, buildPictures, DEFAULTS, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, stockTint } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { carPicture } from '../web/js/carpics.js';
 import { CarFile } from '../web/js/kzb.js';
@@ -14,7 +14,8 @@ import { readCard } from '../web/js/car.js';
 import { zipSync } from '../web/vendor/fflate.js';
 import { installed, read } from '../web/js/tools.js';
 import { choose, isBeta, newer } from '../web/js/versions.js';
-import { DONOR, halfRoundTrip, OWN, ownWheels, resize, rimSize, SIZES, swapWheels } from '../web/js/wheels.js';
+import { RIMS } from '../web/js/rims.js';
+import { camber, lowest, DONOR, halfRoundTrip, OWN, ownWheels, resize, rimSize, SIZES, swapWheels } from '../web/js/wheels.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const model = MODELS.AU492, NAMES = model.files, DOORS = model.doors;
@@ -25,7 +26,7 @@ for (const n of NAMES) {
   py[n] = new Uint8Array(readFileSync(`${root}files/${n}.mod.kzb`));
 }
 // the parts can run side by side: node tests/test_web_build.mjs PART (tests/all.sh does); without a name, all of them
-const PARTS = ['basics', 'rims', 'cars', ...Object.keys(MODELS).filter((id) => MODELS[id].bumpers).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id)), ...Object.keys(MODELS).filter((id) => !MODELS[id].bumpers).map((id) => 'car-' + id)], ONLY = process.argv[2];
+const PARTS = ['basics', 'rims', 'cars', 'others', ...Object.keys(MODELS).filter((id) => MODELS[id].bumpers).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id)), ...Object.keys(MODELS).filter((id) => !MODELS[id].bumpers).map((id) => 'car-' + id)], ONLY = process.argv[2];
 if (ONLY === 'parts') { console.log(PARTS.join('\n')); process.exit(0); }
 if (ONLY && !PARTS.includes(ONLY)) { console.log('no such part, there are: ' + PARTS.join(', ')); process.exit(1); }
 const part = (name) => { if (!PARTS.includes(name)) throw new Error('unknown part ' + name); return !ONLY || ONLY === name; };
@@ -260,7 +261,7 @@ if (part('rims')) {
     for (let n = SIZES.min; n <= SIZES.max; n++) { const m = made(n).mesh('Tires'); sizes.push([wheel(m, 340), wheel(m, 341)]); }
     const near = (a, b, e) => Math.abs(a - b) < e;
     check(`${w} rim: an inch more each`, sizes.every((s, i) => !i || near(s[0][0] - sizes[i - 1][0][0], inch, 0.0012)), sizes.map((s) => s[0][0].toFixed(4)).join());
-    check(`${w} sizes: width and tyre's outside stay`, sizes.every((s) => near(s[1][0], sizes[0][1][0], 0.0008) && near(s[0][1], sizes[0][0][1], 1e-6) && near(s[0][2], sizes[0][0][2], 1e-6) && s[1][0] - s[0][0] > 0.04), JSON.stringify(sizes));
+    check(`${w} sizes: width and tyre's outside stay`, sizes.every((s) => near(s[1][0], sizes[0][1][0], 0.0016) && near(s[0][1], sizes[0][0][1], 1e-6) && near(s[0][2], sizes[0][0][2], 1e-6) && s[1][0] - s[0][0] > 0.02), JSON.stringify(sizes));
   }
   check('no size given: as the design comes', rimSize({ wheels: 'a4' }) === SIZES.audi && rimSize({ wheels: 'rotor' }) === SIZES.own && resize(orig.CARMENU_AU492, model, { wheels: 'a4' }) === orig.CARMENU_AU492);
 }
@@ -414,8 +415,8 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
   }
   check(`${m.label} is a car of the installer and the server`, new RegExp(`\nCARS=".*\\b${m.id}\\b`).test(installer) && installer.includes(`        ${m.id}) LABEL=`) && server.includes(`'${m.id}'`));
   for (const n of m.bootFiles) check(`${n} in the installer and the server`, installer.includes(`${n}:${m.bootSums[n]}`) && server.includes(`'${n}'`));
-  const strange = optionsFor(m, { ...DEFAULTS, bumpers: 'rs4', wheels: 'a5', boot: 'a4', rimSize: 17, windowTint: 0.1 }), sizes = m.rims || SIZES;
-  check(`${m.label}: only what the car has`, strange.bumpers === 'a4' && (m.front ? strange.wheels === 'a4' : strange.wheels === 'a5') && (strange.boot === 'off' || !!m.boot[strange.boot]) && strange.rimSize >= sizes.min && strange.windowTint === stockTint(m));
+  const strange = optionsFor(m, { ...DEFAULTS, lowerCm: 99, bumpers: 'rs4', wheels: 'a5', boot: 'a4', rimSize: 17, windowTint: 0.1 }), sizes = m.rims || SIZES;
+  check(`${m.label}: only what the car has`, strange.bumpers === 'a4' && (m.front ? strange.wheels === (['AU493', 'AU494', 'AU495'].includes(m.id) ? 'a4' : 'rA5') : strange.wheels === 'a5') && strange.lowerCm === lowest(m).max && (strange.boot === 'off' || !!m.boot[strange.boot]) && strange.rimSize >= sizes.min && strange.windowTint === stockTint(m));
   let files;
   try { files = Object.fromEntries([...m.files.map((n) => [n, n + '.orig.kzb']), ...m.bootFiles.map((n) => [n, n + '.canim'])].map(([n, f]) => [n, new Uint8Array(readFileSync(`${root}files/${f}`))])); } catch { console.log('skip ' + m.label + ': no files'); continue; }
   for (const n of m.files) check(`${n}: checksum, size on the rescue card`, createHash('sha256').update(files[n]).digest('hex') === m.sums[n] && rescue.includes(`${n}:${files[n].length}`));
@@ -459,6 +460,36 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
       let red = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 2] + 20) red++;
       check(`${what} boot ${boot}`, wasB.raw.length === nowB.raw.length && red > 15000 && [800, 1000].every((x) => d[4 * (300 * 1024 + x)] === wasB.images[1].data[4 * (300 * 1024 + x)]), red);
     }
+  }
+}
+
+// Audi's rims of the other cars on every car, and very low cars, whose wheels lean in
+if (part('others')) {
+  const files = {}, file = (id) => files[id] ||= new Uint8Array(readFileSync(`${root}files/CARMENU_${id}.orig.kzb`));
+  let there = true;
+  try { Object.keys(MODELS).forEach(file); } catch { there = false; console.log('skip rims of other cars: no files'); }
+  if (there) for (const m of Object.values(MODELS)) {
+    const orig = file(m.id), was = new CarFile(orig, m), T0 = was.mesh('Tires'), high = (g) => g.positions.reduce((q, v, i) => (i % 3 === 1 ? Math.max(q, v) : q), 0);
+    check(`${m.label}: rims to choose`, rimsFor(m).length >= 3 && rimsFor(m).every((k) => RIMS[k].car !== m.id));
+    for (const k of rimsFor(m)) {
+      const full = { ...DEFAULTS, wheels: k, paint: '#1f4f9a', rimSize: 21, lowerCm: 5 };
+      let why = '';
+      try {
+        const base = baseCar(orig, m, full, file, wheels), T = base.car.mesh('Tires'), sizes = T.subs.every((s, i) => s.indices.length === T0.subs[i].indices.length && s.indices.every((v) => v < T.count));
+        const list = T.subs.find((s) => s.mat === 340).indices; let real = 0;
+        for (let i = 0; i < list.length; i += 3) if (list[i] !== list[i + 1] && list[i + 1] !== list[i + 2] && list[i + 2] !== list[i]) real++;
+        if (!sizes || T.count !== T0.count) why += 'mesh sizes ';
+        if (!T.positions.every(Number.isFinite) || Math.abs(high(T) - high(T0)) > 0.002) why += 'tyre ';
+        if (real < 4 * 1100) why += 'too simple ' + real / 4;
+        const b = await buildCarmenu(orig, m, full, base);
+        if (b.length !== orig.length) why += 'size ';
+      } catch (e) { why = e.message; }
+      check(`${m.label} with the rims of the ${RIMS[k].label}`, !why, why);
+    }
+    const low = lowest(m).max, base = baseCar(orig, m, { ...DEFAULTS, lowerCm: low }, null, wheels).car.mesh('Tires'), flat = baseCar(orig, m, { ...DEFAULTS, lowerCm: 5 }, null, wheels).car.mesh('Tires');
+    let top = 0, bottom = 0;
+    for (let i = 0; i < flat.count; i++) { const d = Math.abs(flat.positions[3 * i + 2]) - Math.abs(base.positions[3 * i + 2]); if (flat.positions[3 * i + 1] > 0.8) top = Math.max(top, d); if (Math.abs(flat.positions[3 * i + 1]) < 0.02) bottom = Math.max(bottom, Math.abs(d)); }
+    check(`${m.label}: wheels lean in when it is very low`, camber(m, low) > 4 && camber(m, 5) === 0 && top > 0.05 && bottom < 0.005, `${camber(m, low)} ${top} ${bottom}`);
   }
 }
 

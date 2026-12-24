@@ -102,14 +102,16 @@
 
     <div class="field"><div class="label"><span>Rims</span></div>
       <div class="seg two" id="wheels">
-        <button data-v="a4">A4 (stock)</button><button data-v="a5">A5</button>
+        <button data-v="a4">A4 (stock)</button>
         <button data-v="yspoke">5-Y-spoke</button><button data-v="rotor">Rotor</button>
         <button data-v="blade">5-twin-spoke</button><button data-v="fork">10-Y-spoke</button>
       </div>
-      <p class="hint" id="wheelsHint"></p></div>
+      <p class="hint sub">Audi's rims from other cars</p>
+      <div class="seg two" id="otherRims"></div>
+      <p class="hint" id="wheelsHint"></p><p class="hint" id="otherHint"></p></div>
 
     <label class="field"><span class="label"><span>Rim size</span><output id="rimOut"></output></span>
-      <input type="range" id="rimSize" min="17" max="21" step="1">
+      <input type="range" id="rimSize" min="17" max="23" step="1">
       <span class="hint">The tyre gets flatter or taller, the car keeps its height.</span></label>
 
     <div class="field" id="bumpersField"><div class="label"><span>Bumpers</span></div>
@@ -119,7 +121,7 @@
       <p class="hint" id="bumpersHint"></p></div>
 
     <label class="field"><span class="label"><span>Lowered</span><output id="lowerOut"></output></span>
-      <input type="range" id="lowerCm" min="0" max="11" step="1"></label>
+      <input type="range" id="lowerCm" min="0" max="15" step="1"></label>
 
     <label class="field"><span class="label"><span>Window tint</span><output id="tintOut"></output></span>
       <input type="range" id="windowTint" min="0.6" max="0.95" step="0.01"></label>
@@ -175,7 +177,7 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'draw', 'jpeg', 'kzb', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'sha256', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'draw', 'jpeg', 'kzb', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'rims', 'sha256', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
   if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/wheels.json', 'data/sline.json', 'data/rs4.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>

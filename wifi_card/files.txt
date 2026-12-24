@@ -26,6 +26,7 @@ web/js/png.js a4carmenu/web/js/png.js
 web/js/progress.js a4carmenu/web/js/progress.js
 web/js/raster.js a4carmenu/web/js/raster.js
 web/js/render.js a4carmenu/web/js/render.js
+web/js/rims.js a4carmenu/web/js/rims.js
 web/js/sha256.js a4carmenu/web/js/sha256.js
 web/js/store.js a4carmenu/web/js/store.js
 web/js/tools.js a4carmenu/web/js/tools.js

@@ -7,6 +7,7 @@
 import { CarFile, HALF, MAT } from './kzb.js';
 import { decodePng } from './png.js';
 import { fillTriangles, maxFilter } from './raster.js';
+import { borrowed, RIMS } from './rims.js';
 
 export const DONOR = {
   name: 'CARMENU_AU493', label: 'A5', sha: '345aae679ff08f628111e69cb6ec9bd90a8db1f5a9dd83ecedd2b33781b056a3',
@@ -14,10 +15,12 @@ export const DONOR = {
 };
 /** the wheels modelled for this project: key in data/wheels.json -> name */
 export const OWN = { yspoke: '5-Y-spoke', rotor: 'Rotor', blade: '5-twin-spoke', fork: '10-Y-spoke' };
+/** is this a design that is put in place of the car's rim, in this project's form? The four own ones, and Audi's of other cars */
+export const isPut = (key) => !!(OWN[key] || RIMS[key]);
 /** rim sizes in inches: the smallest and the largest, and how large a design is as it comes: Audi's in the model, and the own ones */
-export const SIZES = { min: 17, max: 21, audi: 19, own: 20 };
+export const SIZES = { min: 17, max: 23, audi: 19, own: 20 };
 /** sizes: the car's own ones, if it has others (model.rims) */
-export const rimSize = (opts, sizes = SIZES) => (opts.rimSize ? Math.max(sizes.min, Math.min(sizes.max, opts.rimSize)) : OWN[opts.wheels] ? SIZES.own : sizes.audi);
+export const rimSize = (opts, sizes = SIZES) => (opts.rimSize ? Math.max(sizes.min, Math.min(sizes.max, opts.rimSize)) : isPut(opts.wheels) ? SIZES.own : sizes.audi);
 /** how many mm one unit of the A4's model is */
 export const UNIT = 668.4;
 const TIRES = 'Tires', ATLAS = 'ATLAS';
@@ -122,18 +125,20 @@ const RIM_R = 0.398, DEPTH = 0.3755, LIP = 0.176;               // LIP: the lip'
 const TYRE = [[0.3755, 0.398], [0.4055, 0.424], [0.4715, 0.476]];
 const FRONT = { x: 339.8, y: 1446.7, cap: 27 };                 // the wheel's front view in the body texture, pixels; the hub cap inside stays the car's own, with more contrast
 
-/** {bytes, atlas} as swapWheels: one of the own wheels (key of OWN) in place of the A4 rim. set: data/wheels.json */
-export function ownWheels(orig, model, set, key) {
-  const w = set[key], nv = w.p.length / 3;
+/** {bytes, atlas} as swapWheels: one of the own wheels (key of OWN) in place of the car's rim, or Audi's rim of another car (key of
+ *  RIMS; from: {bytes, model} of that car). set: data/wheels.json */
+export function ownWheels(orig, model, set, key, from) {
   const out = Uint8Array.from(orig), dv = new DataView(out.buffer);
   const src = new CarFile(orig, model), L = src.meshLayout(TIRES), m = src.mesh(TIRES);
   const centre = wheelCentres(m, MAT.RUBBER), st = L.stride;
   const at = (i) => `${Math.sign(m.positions[3 * i])}${Math.sign(m.positions[3 * i + 2])}`;
   const rimSub = L.subs.find((s) => s.mat === MAT.RIM), rim = m.subs.find((s) => s.mat === MAT.RIM);
   const rubber = m.subs.find((s) => s.mat === MAT.RUBBER);
-  if (rimSub.width !== 2 || 4 * w.t.length > rimSub.cnt) throw new Error('wheels: too many triangles');
+  if (rimSub.width !== 2) throw new Error('wheels: triangles not understood');
   const slots = {};                                             // the A4 rim's vertices, by wheel
   for (const i of new Set(rim.indices)) (slots[at(i)] ||= []).push(i);
+  const w = OWN[key] ? set[key] : borrowed(key, from.bytes, from.model, { tris: Math.floor(rimSub.cnt / 12), verts: Math.min(...Object.values(slots).map((s) => s.length)) }, set), nv = w.p.length / 3;
+  if (4 * w.t.length > rimSub.cnt) throw new Error('wheels: too many triangles');
   // The A4's wheel is where it was measured; the other cars' (model.front) are a little different, and drawn to another scale
   const a4 = src.image(ATLAS).img, S = a4.width, z = S / 2048, front = model.front || FRONT, k = model.unit ? UNIT / model.unit : 1, rimR = RIM_R * k;
   const used = [...new Set(rim.indices)], lip = model.front ? used.reduce((q, i) => Math.max(q, Math.abs(m.positions[3 * i + 2]) - Math.abs(centre[at(i)][2])), 0) - 0.001 : LIP;
@@ -163,12 +168,12 @@ export function ownWheels(orig, model, set, key) {
   }
 
   const data = Uint8Array.from(a4.data);
-  const tex = decodePng(Uint8Array.from(atob(w.png), (c) => c.charCodeAt(0)));
+  const tex = w.pixels ? { data: w.pixels } : decodePng(Uint8Array.from(atob(w.png), (c) => c.charCodeAt(0)));
   const size = Math.round(set.size * z), x0 = Math.round(front.x - size / 2), y0 = Math.round(front.y - size / 2);
   for (let y = y0; y < y0 + size; y++) {
     for (let x = x0; x < x0 + size; x++) {
       const dx = x - front.x, dy = y - front.y, r = Math.hypot(dx, dy) / z;
-      if (r < set.px) data[y * S + x] = r < FRONT.cap ? Math.min(255, 20 + Math.max(0, a4.data[y * S + x] - 95) * 1.4) : tex.data[Math.min(set.size - 1, Math.floor((y - y0) / z)) * set.size + Math.min(set.size - 1, Math.floor((x - x0) / z))];
+      if (r < set.px) data[y * S + x] = r < FRONT.cap && !w.pixels ? Math.min(255, 20 + Math.max(0, a4.data[y * S + x] - 95) * 1.4) : tex.data[Math.min(set.size - 1, Math.floor((y - y0) / z)) * set.size + Math.min(set.size - 1, Math.floor((x - x0) / z))];
     }
   }
   return { bytes: out, atlas: { ...a4, data } };
@@ -188,7 +193,7 @@ const INCH = 0.0127 / 0.6684;                                  // radius per inc
 /** the car menu file with its rims in another size: they grow around the hub, the tyre's side wall gives way and its outside
  *  stays, so the car keeps its height. bytes: from ownWheels, swapWheels or Audi's; wheels: which design it has */
 export function resize(bytes, model, opts) {
-  const sizes = model.rims || SIZES, step = rimSize(opts, sizes) - (OWN[opts.wheels] ? SIZES.own : sizes.audi);
+  const sizes = model.rims || SIZES, step = rimSize(opts, sizes) - (isPut(opts.wheels) ? SIZES.own : sizes.audi);
   if (!step) return bytes;
   const out = Uint8Array.from(bytes), dv = new DataView(out.buffer), src = new CarFile(bytes, model), L = src.meshLayout(TIRES), m = src.mesh(TIRES);
   const centre = wheelCentres(m, MAT.RUBBER), used = (mat) => new Set(m.subs.find((s) => s.mat === mat).indices);
@@ -198,6 +203,21 @@ export function resize(bytes, model, opts) {
   const move = (i, scale) => { const [c, dx, dy, r] = place(i), k = scale(r); [c[0] + dx * k, c[1] + dy * k].forEach((v, a) => dv.setUint16(L.base + i * L.stride + 2 * a, toHalf(v), true)); };
   for (const i of rim) move(i, () => to / from);
   for (const i of rubber) if (!rim.has(i)) move(i, (r) => (r <= from ? to / from : r >= end ? 1 : (to + ((r - from) * (end - to)) / (end - from)) / r));
+  return out;
+}
+
+/** the lowest a car can go in cm, and from where on its wheels lean in at the top (as with an air suspension), so that the tyres go
+ *  into the wheel arches and not through the wings. The Q models have more room */
+export const LOW = { a4: { max: 15, lean: 11 }, q: { max: 20, lean: 14 } };
+export const lowest = (model) => model.low || (model.unit ? LOW.q : LOW.a4);
+/** how much the wheels lean, in degrees */
+export const camber = (model, lowerCm) => 1.3 * Math.max(0, Math.min(lowest(model).max, lowerCm) - lowest(model).lean);
+/** the car menu file with its wheels leaning by that much around the point where they touch the ground */
+export function lean(bytes, model, opts) {
+  const slope = Math.tan((camber(model, opts.lowerCm) * Math.PI) / 180);
+  if (!slope) return bytes;
+  const out = Uint8Array.from(bytes), dv = new DataView(out.buffer), src = new CarFile(bytes, model), L = src.meshLayout(TIRES), m = src.mesh(TIRES);
+  for (let i = 0; i < L.nv; i++) { const z = m.positions[3 * i + 2]; dv.setUint16(L.base + i * L.stride + 4, toHalf(z - Math.sign(z) * m.positions[3 * i + 1] * slope), true); }
   return out;
 }
 

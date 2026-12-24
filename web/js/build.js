@@ -10,16 +10,18 @@ import { carPicture, cpuCamera, viewsFor } from './carpics.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
 import { carPages } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
-import { DONOR, OWN, ownWheels, resize, rimSize, swapWheels, UNIT } from './wheels.js';
+import { MODELS } from './models.js';
+import { RIMS } from './rims.js';
+import { DONOR, isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, UNIT } from './wheels.js';
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
   gloss: 0.75,             // the paint's reflections (3D): strength, and below 0.55 softness
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
   wheels: 'rotor',           // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493) | 'yspoke' | 'rotor' | 'blade' | 'fork', see wheels.js
-  rimSize: 20,             // inches, 17..21
+  rimSize: 20,             // inches, 17..23
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4', see bumpers.js
-  lowerCm: 9,              // 0..11
+  lowerCm: 9,              // 0..15, the Q models 0..20
   windowTint: 0.82,        // glass opacity, stock 0.6
   boot: 'off',             // boot animation: 'off' (left as it is) | 'a4' | 'quattro' (the lettering), see boot.js
 };
@@ -27,13 +29,21 @@ export const DEFAULTS = {
 /** how dark Audi's windows are: the A5's are lighter */
 export const stockTint = (model) => model.tint || 0.6;
 
+/** do two cars have the same rim in their files? */
+const sameRim = (a, b) => { const design = (id) => ({ AU491: 'AU492', AU496: 'AU492', AU494: 'AU493', AU495: 'AU493' }[id] || id); return design(a) === design(b); };
+/** Audi's rims that this car can have besides its own: [key, ...] */
+export const rimsFor = (model) => Object.keys(RIMS).filter((k) => !sameRim(model.id, RIMS[k].car) && (model.front || k !== 'rA5'));
+
 /** the options as far as this car has them: bumpers and the A5's rims only for the A4, rim sizes, boot animation */
 export function optionsFor(model, opts) {
   const o = { ...opts }, a4 = !model.front;                // the A4s' wheels are where the A5's fit
   if (!model.bumpers) o.bumpers = 'a4';
-  if (!a4 && o.wheels === 'a5') o.wheels = 'a4';
+  if (!a4 && o.wheels === 'a5') o.wheels = 'rA5';
+  if (a4 && o.wheels === 'rA5') o.wheels = 'a5';                       // there the tyre comes too
+  if (RIMS[o.wheels] && sameRim(model.id, RIMS[o.wheels].car)) o.wheels = 'a4';       // the car's own
   if (o.boot !== 'off' && !model.boot[o.boot]) o.boot = model.boot.quattro ? 'quattro' : 'off';
   o.rimSize = rimSize(o, model.rims);
+  o.lowerCm = Math.min(lowest(model).max, o.lowerCm);
   o.windowTint = Math.max(stockTint(model), o.windowTint);
   return o;
 }
@@ -84,7 +94,7 @@ export function materialEdits(opts, model) {
     ...(model.unit ? model.windows : []).flatMap((id) => [[id, P.SPECULAR, [0.11, 0.119, 0.125]], [id, P.SPEC_EXP, [10]], [id, P.CUBEMAP, [0.145, 0.145, 0.145]]]),
   ];
   // the own rims were drawn for the A4's rim material; the Q models' are brighter
-  if (model.unit && OWN[opts.wheels]) e.push([MAT.RIM, P.AMBIENT, [0.39, 0.39, 0.39]], [MAT.RIM, P.DIFFUSE, [1, 1, 1]], [MAT.RIM, P.CUBEMAP, [0.13, 0.13, 0.13]], [MAT.RIM, P.SPECULAR, [0.55, 0.55, 0.55]], [MAT.RIM, P.SPEC_EXP, [30]]);
+  if (model.unit && isPut(opts.wheels)) e.push([MAT.RIM, P.AMBIENT, [0.39, 0.39, 0.39]], [MAT.RIM, P.DIFFUSE, [1, 1, 1]], [MAT.RIM, P.CUBEMAP, [0.13, 0.13, 0.13]], [MAT.RIM, P.SPECULAR, [0.55, 0.55, 0.55]], [MAT.RIM, P.SPEC_EXP, [30]]);
   if (opts.blackOptic) {
     for (const id of model.trims || [MAT.ALU]) e.push([id, P.DIFFUSE, [0.05, 0.05, 0.055]], [id, P.AMBIENT, [0.04, 0.04, 0.045]],
       [id, P.SPECULAR, [0.45, 0.45, 0.45]], [id, P.SPEC_EXP, [40]], [id, P.CUBEMAP, [0.22, 0.22, 0.23]]);
@@ -108,7 +118,7 @@ export function materials(car, opts) {
 }
 
 /** how far the body is lowered, in the model's units; the Q models are drawn to other scales (model.unit: mm) */
-export const lowerUnits = (opts, model = {}) => (opts ? Math.max(0, Math.min(11, opts.lowerCm)) * LOWER_PER_CM * (model.unit ? UNIT / model.unit : 1) : 0);
+export const lowerUnits = (opts, model = {}) => (opts ? Math.max(0, Math.min(lowest(model).max, opts.lowerCm)) * LOWER_PER_CM * (model.unit ? UNIT / model.unit : 1) : 0);
 
 const masksCache = new WeakMap();
 /** what the body texture's texels are (computed once per file): 0 untouched, 1 body, 2 grille frame / roof rails (and
@@ -301,9 +311,11 @@ export function swapGlass(orig, model) {
  *  data/sline.json and data/rs4.json as its `sline` and `rs4`, for the bumpers. */
 export function baseCar(orig, model, opts, donor, own) {
   orig = swapGlass(orig, model);
-  if (opts.wheels === 'a5' && !donor) throw new Error(`the A5 wheels need ${DONOR.name}.kzb (from the backup)`);
-  const made = OWN[opts.wheels] ? ownWheels(orig, model, own, opts.wheels) : opts.wheels === 'a5' ? swapWheels(orig, model, donor) : { bytes: orig, atlas: null };
-  const base = { ...made, bytes: resize(made.bytes, model, opts) }, car = new CarFile(base.bytes, model);
+  // donor: the A5's file, or a function that gives a car menu file by its car
+  const file = typeof donor === 'function' ? donor : (id) => (id === 'AU493' ? donor : null), other = RIMS[opts.wheels]?.car || (opts.wheels === 'a5' ? 'AU493' : null);
+  if (other && !file(other)) throw new Error(`these rims need CARMENU_${other}.kzb (from the backup)`);
+  const made = isPut(opts.wheels) ? ownWheels(orig, model, own, opts.wheels, other && { bytes: file(other), model: MODELS[other] }) : other ? swapWheels(orig, model, file(other)) : { bytes: orig, atlas: null };
+  const base = { ...made, bytes: lean(resize(made.bytes, model, opts), model, opts) }, car = new CarFile(base.bytes, model);
   if (!BUMPERS[opts.bumpers] || opts.bumpers === 'a4') return { ...base, car };
   const { bytes, atlas: px, region } = otherBumpers(base.bytes, model, base.atlas || car.image('ATLAS').img, atlasMasks(car), own[opts.bumpers]);
   const changed = new CarFile(bytes, model);
@@ -316,7 +328,7 @@ export function buildSteps(model, opts) {
   opts = optionsFor(model, opts);
   const colour = paintModel(opts).rgb, time = { ARA: 0.5, OPS: 0.8, MEKKA_COMPASS: 0.6, MAINWIZARD: 0.4 };
   return [
-    ...(OWN[opts.wheels] || opts.wheels === 'a4' ? [['wheels', 0.1]] : []),
+    ...(isPut(opts.wheels) || opts.wheels === 'a4' ? [['wheels', 0.1]] : []),
     ...Object.keys(model.fileOf).flatMap((f) => (f === 'CARMENU' ? [['body', colour ? 2.2 : 1], ['pages', 0.6]] : [[f, time[f]]])),
     ...(opts.boot === 'off' ? [] : [['boot', 0.6]]),
   ];
@@ -325,7 +337,7 @@ export function buildSteps(model, opts) {
 /** the car menu file, modified (a new Uint8Array). base: from baseCar; step: told when the next of buildSteps begins */
 export async function buildCarmenu(orig, model, opts, base, log = () => {}, step = () => {}) {
   step('body');
-  log(`${OWN[opts.wheels] || opts.wheels.toUpperCase()} wheels, ${rimSize(opts, model.rims)} inch, in the 3D model`);
+  log(`${OWN[opts.wheels] || RIMS[opts.wheels]?.label || opts.wheels.toUpperCase()} wheels, ${rimSize(opts, model.rims)} inch, in the 3D model`);
   if (opts.bumpers !== 'a4') log(`${BUMPERS[opts.bumpers]} bumpers in the 3D model`);
   const out = Uint8Array.from(base.bytes);
   const car = new CarFile(out, model);
@@ -430,7 +442,7 @@ let last = {};
 function prepare(originals, model, wheels, opts) {
   const from = originals['CARMENU_' + model.id], key = JSON.stringify(opts);
   if (last.from !== from || last.key !== key) {
-    const base = baseCar(from, model, opts, originals[DONOR.name], wheels);
+    const base = baseCar(from, model, opts, (id) => originals['CARMENU_' + id], wheels);
     last = { from, key, base, camera: pictureCamera(base, model, opts) };
   }
   return last;

@@ -5,7 +5,6 @@ import { BOOT } from './boot.js';
 import { atlasMasks, baseCar, bootFile, buildAll } from './build.js';
 import { MODELS } from './models.js';
 import { sha256 } from './pack.js';
-import { DONOR } from './wheels.js';
 
 const originals = {};
 let wheels;
@@ -13,7 +12,7 @@ const regions = {};                 // by car and bumpers
 
 /** the meshes with the chosen wheels and bumpers, the body texture with them, and what its texels are */
 function prepare({ id, car, opts }) {
-  const carmenu = originals['CARMENU_' + car], base = baseCar(carmenu, MODELS[car], opts, originals[DONOR.name], wheels), region = regions[car + opts.bumpers] ||= atlasMasks(base.car);
+  const carmenu = originals['CARMENU_' + car], base = baseCar(carmenu, MODELS[car], opts, (id) => originals['CARMENU_' + id], wheels), region = regions[car + opts.bumpers] ||= atlasMasks(base.car);
   self.postMessage({ ready: id, shape: opts, tires: base.car.mesh('Tires'), exterior: base.car.mesh('Exterior'), body: (base.atlas || base.car.image('ATLAS').img).data, region });
 }
 

@@ -44,7 +44,7 @@ Which cars, all with the same firmware:
 | Q2 | `AU276` | not tried in a car yet |
 | Q5 (FY), Q7 (4M) | `AU426`, `AU736` | not tried in a car yet; not the plug-in hybrids (e-tron): they have a car menu file of their own |
 
-S line and RS4 bumpers are made for the A4 Avant and the sedan only, the A5's rims for the A4 (all three); everything else is there for every car.
+S line and RS4 bumpers are made for the A4 Avant and the sedan only; everything else is there for every car, also Audi's rims of the other cars.
 **If you try a car that nobody has tried yet, please [tell us how it went](https://github.com/wrngwrld/mmi-car-customizer/issues).**
 
 It changes five files of the MMI's user interface: the 3D model (car menu, Audi drive select) and the pictures
@@ -190,7 +190,7 @@ unzip `a4carmenu-rescue-card-….zip` and follow its `README.md` (also here:
    Each one gets a ✓ when it is recognised (by its checksum; names do not matter). They stay on your
    computer: the page does not upload anything. The browser keeps them for the next visit.
    The button below the preview saves what it shows as a picture to share.
-4. **2 Look:** paint (presets or any colour), gloss, black optic, rim design (A4, A5 or four own ones) and size, how
+4. **2 Look:** paint (presets or any colour), gloss, black optic, rim design (Audi's of every car, or four own ones) and size, how
    much lower, window tint, boot animation (left as it is unless you choose one). The 3D preview shows the drive select and car menu views, or turn the car freely; hold
    **Hold: stock** to compare with Audi's original. Below are the pictures of the other screens.
 5. **3 SD card package:** *Build package* (a few seconds on a computer, about half a minute on a phone), then *Download zip*.
@@ -230,7 +230,7 @@ needed in between.
   rims do not fit the wheel mesh.
 - **Own designs:** a five Y-spoke wheel (polished on black), a five-spoke rotor (matt grey, polished ends), five twin
   spokes (polished and grey) and ten Y-spokes (matt silver), modelled for this project. They need no extra file.
-- **Rim size:** 17 to 21 inch for every design, Audi's too (as they come, those are about 19 inch in the model). The
+- **Rim size:** 17 to 23 inch (Q2 to 22, Q5 and Q7 to 24) for every design, Audi's too (as they come, those are about 19 inch in the model). The
   tyre's side wall gets taller or flatter; its outside stays, so the car keeps its height.
 - **Boot animation:** Audi's animation with your paint, black optic, ride height and window tint, with the lettering *A4* or
   *A4 quattro*. If the MMI shows no animation at the moment, it may show this one. The rescue card replaces it
