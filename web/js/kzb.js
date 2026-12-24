@@ -118,13 +118,22 @@ export class CarFile {
     return img.slice(IMAGES.length);
   }
 
+  /** the reflections of a material: {name, faces: the pictures on the sides +x -x +y -y +z -z, at: where the file has their numbers}.
+   *  Which place is which side: found with real pictures of the MMI's screen */
+  cube(id) {
+    const name = this.ref[this.dv.getUint32(this.record('/Materials/' + this.mats[id], 'TextureCube')[0], true)];
+    if (!name) return null;
+    const [o] = this.body(name), at = [5, 4, 0, 1, 2, 3].map((k) => o + 4 * (5 + k));
+    return { name, at, faces: at.map((a) => this.ref[this.dv.getUint32(a, true)].slice(IMAGES.length)) };
+  }
+
   /** material values for the shaders */
   material(id) {
     const p = '/Materials/' + this.mats[id];
     const m = {
       diffuse: this.prop(p, P.DIFFUSE).slice(0, 3), ambient: this.prop(p, P.AMBIENT).slice(0, 3),
       cube: this.prop(p, P.CUBEMAP).slice(0, 3), spec: this.prop(p, P.SPECULAR).slice(0, 3),
-      exp: this.prop(p, P.SPEC_EXP)[0],
+      exp: this.prop(p, P.SPEC_EXP)[0], window: this.cube(id)?.name !== this.cube(MAT.PAINT).name,          // window: which reflections
     };
     if (isGlass(id)) {
       m.blend = this.prop(p, P.GLASS_OPACITY)[0];

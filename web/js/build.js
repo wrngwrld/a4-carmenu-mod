@@ -1,5 +1,5 @@
-// The modification itself, as functions of the options. Port of tools/build_au492_mod.py (3D model) and
-// tools/build_images_mod.py (pictures); with DEFAULTS and the A4's wheels it gives the ready-made look (A4 Avant).
+// The modification itself, as functions of the options. It began as a port of tools/build_au492_mod.py (3D model) and
+// tools/build_images_mod.py (pictures), which make the ready-made look (A4 Avant); paint and reflections are newer here.
 // `model` is the car, from models.js.
 // Everything is an in-place edit: file sizes and directories stay the same.
 import { CarFile, MAT, P } from './kzb.js';
@@ -16,7 +16,8 @@ import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, UNIT 
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
-  gloss: 0.75,             // the paint's reflections (3D): strength, and below 0.55 softness
+  finish: 'metallic',      // 'solid' | 'metallic': more light and shade in the colour
+  gloss: 0.75,             // the paint's reflections: how strong and how sharp
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
   wheels: 'rotor',         // rim design: 'a4' (Audi's for this car) | an own one (OWN in wheels.js) | another car's (RIMS in rims.js; 'a5' in the A4s: with its tyre)
   rimSize: 20,             // inches, see rimSize in wheels.js
@@ -59,20 +60,16 @@ function hexToRgb(hex) {
  *  paint's material, so it stays neutral and the paint is in the texture: `paint` is the colour of the body's
  *  texels. `rgb`: the texture has to be a colour one (neutral paints keep a grey one). */
 function paintModel(opts) {
-  const c = hexToRgb(opts.paint);
-  const max = Math.max(...c), min = Math.min(...c), sat = max > 1e-3 ? (max - min) / max : 0;
-  const sharp = clamp01((opts.gloss - 0.55) / 0.35), g = sharp ? 1 + 0.12 * sharp : opts.gloss / 0.55;
-  const rgb = sat > 0.07 && max - min > 0.015;
-  const white = Math.pow(max, 6) * (1 - sat), a = 0.48 + 0.36 * white;
-  return {
-    paint: (rgb ? c : [max, max, max]).map((v) => 0.03 + 0.97 * v), rgb, white,     // black: a trace of the panels' shading
-    // little base light and Audi's own reflection images: depth, dark at the bottom and bright on top.
-    // White needs more base light, or it reads as silver.
-    ambient: [a, a, a], diffuse: [0.75, 0.75, 0.77], cube: [0.6 * g, 0.6 * g, 0.62 * g],
-    blur: Math.max(0, 0.55 - opts.gloss) * 90,                    // less gloss: weaker and softer reflections
-    sharp,                                                        // more: hard edges in the reflection images ...
-    lamps: 1 - 0.92 * sharp,                                      // ... and without the lamps' spots, which are always soft
-  };
+  const c = hexToRgb(opts.paint), max = Math.max(...c), min = Math.min(...c), sat = max > 0.02 ? (max - min) / max : 0;
+  const rgb = sat > 0.07 && max - min > 0.015, metallic = opts.finish !== 'solid';
+  const white = Math.pow(max, 6) * (1 - sat);                    // white needs more base light, or it reads as silver
+  // Metallic: little base light and much from the lamps, so that the colour changes over the panels. On dark paints that hardly
+  // shows, but it would take light from the headlights
+  const a = metallic ? 0.22 + 0.18 * (1 - max) ** 2 + 0.6 * white : 0.4 + 0.42 * white, d = metallic ? 1 - 0.25 * white : 0.85 - 0.1 * white;
+  const shine = opts.gloss < 0.55 ? (0.96 * opts.gloss) / 0.55 : 0.96 + 0.2 * (opts.gloss - 0.55);
+  const k = shine * (0.62 - (metallic ? 0.24 : 0.2) * sat - 0.24 * white);         // what is reflected is white: on a colour less of it, or that turns milky
+  return { paint: rgb ? c : [max, max, max], rgb, white, metallic, ambient: [a, a, a], diffuse: [d, d, Math.min(1, d + 0.02)], cube: [k, k, k + 0.02 * shine],
+    lamps: [0.08, 0.08, 0.08] };                               // the lamps' own spots are soft and grey: their light is in the reflections
 }
 
 // ------------------------------------------------------------------ 3D model (CARMENU)
@@ -84,8 +81,7 @@ const ROOF_RAILS = [1208, 1246, 1310, 1290];
 function materialEdits(opts, model) {
   const p = paintModel(opts);
   const e = [
-    [MAT.PAINT, P.AMBIENT, p.ambient], [MAT.PAINT, P.DIFFUSE, p.diffuse], [MAT.PAINT, P.CUBEMAP, p.cube],
-    ...(p.sharp ? [[MAT.PAINT, P.SPECULAR, [p.lamps, p.lamps, p.lamps]]] : []),
+    [MAT.PAINT, P.AMBIENT, p.ambient], [MAT.PAINT, P.DIFFUSE, p.diffuse], [MAT.PAINT, P.CUBEMAP, p.cube], [MAT.PAINT, P.SPECULAR, p.lamps],
     ...(model.cladding ? [] : [      // cars with cladding keep its matt grey
       [MAT.PLASTIC, P.DIFFUSE, [0.06, 0.06, 0.065]], [MAT.PLASTIC, P.CUBEMAP, [0.35, 0.35, 0.35]],
       [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], ...(model.front ? [] : [[MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]]])]),        // in the A5 it is also in the wheel arches and the Cabriolet's roof: matt
@@ -145,12 +141,17 @@ export function atlasMasks(car) {
 }
 
 /** the colours of the body's texels for every brightness of Audi's (256 times [r, g, b], 0..255); step: coarser levels.
- *  Audi's texture is about 0.3 on the body and carries the shading of the panels */
+ *  Audi's texture is about 0.34 on the body and carries the shading of the panels: a colour gets deeper in the shade, not only darker */
 export function paintTable(opts, step = 1) {
-  const { paint, white } = paintModel(opts), top = 0.9 - 0.16 * white;                  // white: brighter, so that it does not read as silver
+  const { paint, white, metallic } = paintModel(opts), top = 0.9 - 0.16 * white, gain = metallic ? 1.35 - 0.35 * white : 1;
+  const [deep, full, light] = metallic ? [0.3, 1, 0.15] : [0.25, 1, 0.12];
   return Array.from({ length: 256 }, (_, v) => {
-    const k = Math.pow(Math.floor(v / step) * step / 255 / 0.34, 1.15);
-    return paint.map((c) => Math.round(255 * Math.min(1, c * (top * Math.min(k, 1) + 0.16 * Math.min(1, Math.max(0, k - 1))))));
+    const k = (Math.floor(v / step) * step) / 255 / 0.34, t = Math.min(1, k), over = clamp01(k - 1);
+    return paint.map((p) => {
+      const c = 0.012 + 0.988 * p, colour = c ** (1 + deep * (1 - t)) * t ** 1.35 * full + light * over * (0.7 * c + 0.3);
+      const plain = (0.03 + 0.97 * p) * (top * Math.min(1, k ** 1.15) + 0.16 * clamp01(k ** 1.15 - 1));             // white: only darker
+      return Math.round(255 * Math.min(1, gain * (colour * (1 - white) + plain * white)));
+    });
   });
 }
 const TITAN = 0.09;               // the same for the RS4's trims
@@ -183,35 +184,35 @@ export function atlas(car, img, opts, step = 1) {
   return out;
 }
 
-/** The studio lights the car reflects. The paint's (Cubemap/*) are Audi's own, blurred at low gloss, with hard edges at high gloss; the
- *  windows' lose their flat grey haze and half of the light above. */
-const CUBE_FACES = ['Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png'];
+/** What the car reflects. Audi lights two of the six sides, the other four are black: most of the paint reflects nothing. Here it stands
+ *  in a studio: all around a line of light above a dark floor, on top one large panel. Less gloss: softer, and above 75 % harder edges.
+ *  {side, top}: size x size grey, the side's rows from the top down. The same picture on all sides, so none can be in the wrong place. */
+const LINE = [[0, 0.01], [64, 0.02], [94, 0.12], [114, 0.52], [121, 0.64], [130, 0.07], [138, 0.015], [160, 0], [256, 0]];
+const surroundingsFor = {};
+export function surroundings({ gloss }) {
+  if (surroundingsFor[gloss]) return surroundingsFor[gloss];
+  const N = 256, hard = clamp01((gloss - 0.75) / 0.15), blur = Math.max(0, 0.75 - gloss) * 60;
+  const soft = (row) => (blur ? gaussianBlur(Float32Array.from(row), N, 1, blur) : row), over = (f) => Array.from({ length: N }, (_, i) => f(i + 0.5));
+  const line = LINE.map(([y, v]) => [y === 130 ? 130 - 5 * hard : y === 138 ? 138 - 6 * hard : y, v]);
+  const rows = soft(over((y) => { const k = Math.max(1, line.findIndex(([at]) => at >= y)), [a, p] = line[k - 1], [b, q] = line[k]; return p + ((q - p) * (y - a)) / (b - a); }));
+  const edge = 5 - 3 * hard, panel = (from, to) => soft(over((x) => smooth(clamp01((x - from + edge) / (2 * edge))) * (1 - smooth(clamp01((x - to + edge) / (2 * edge))))));
+  const wide = panel(64, 192), long = panel(16 + 1.5 * blur, 240 - 1.5 * blur);             // when soft, it still ends before the side begins
+  const side = new Uint8Array(N * N), top = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) {
+    side[i] = Math.round(255 * rows[Math.floor(i / N)]);
+    top[i] = Math.round(255 * Math.max(0.01, 0.95 * wide[i % N] * long[Math.floor(i / N)]));
+  }
+  return (surroundingsFor[gloss] = { side, top });
+}
 
-/** pixel data of a reflection image (grey or grey+alpha) for these options */
-export function cubeFace(img, name, opts) {
-  const { width: w, height: h, channels: ch } = img, n = w * h, out = Uint8Array.from(img.data);
-  if (name === 'Cubemap_Window/grau.png') return out.fill(0);          // all zero packs smallest; alpha is not used
-  if (name === 'Cubemap_Window/plus_y.png') {
-    for (let i = 0; i < n; i++) out[ch * i] = Math.round(0.45 * img.data[ch * i]);
-    return out;
-  }
-  const { blur, sharp } = paintModel(opts);
-  if (sharp) {
-    let max = 0;
-    for (let i = 0; i < n; i++) max = Math.max(max, img.data[ch * i]);
-    for (let i = 0; i < n; i++) {
-      const x = img.data[ch * i] / (max || 1);
-      const hard = name === 'Cubemap/plus_y.png' ? smooth(clamp01((x - 0.45) / 0.18)) : (0.35 + 0.65 * x) * smooth(clamp01((x - 0.4) / 0.12));
-      out[ch * i] = Math.round(max * (x + (hard - x) * sharp));
-    }
-    return out;
-  }
-  if (!blur) return out;
-  const v = new Float32Array(n);
-  for (let i = 0; i < n; i++) v[i] = img.data[ch * i];
-  const s = gaussianBlur(v, w, h, blur);
-  for (let i = 0; i < n; i++) out[ch * i] = Math.round(s[i]);
-  return out;
+/** the windows' reflection images lose half of the light above and their flat grey haze (all zero packs smallest; alpha is not used) */
+const windowFace = (img, top) => img.data.map((v, i) => (!top ? 0 : i % img.channels ? v : Math.round(0.45 * v)));
+
+/** the reflection images of the finished file: [[name, picture]] */
+function reflectionImages(car, opts) {
+  const { side, top } = surroundings(opts), body = car.cube(MAT.PAINT).faces, glass = car.cube(MAT.GLASS).faces;
+  const grey = (name, px) => { const { img } = car.image(name); return [name, { ...img, data: img.data.map((v, i) => (i % img.channels ? v : px[i / img.channels])) }]; };
+  return [grey(body[1], side), grey(body[2], top), ...[[glass[0], false], [glass[2], true]].map(([n, up]) => { const { img } = car.image(n); return [n, { ...img, data: windowFace(img, up) }]; })];
 }
 
 /** a picture of the car menu's pages with its bits of Audi's silver car changed (outlines: from model.doors). RGBA pictures store their colours multiplied with the alpha. */
@@ -388,13 +389,15 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
     out.set(png, at.off);
     log(`body texture: ${at.length} bytes${rgb ? ', in colour' : ''}, step ${step}`);
   }
-  for (const name of CUBE_FACES) {
-    const im = src.image(name), data = cubeFace(im.img, name, opts);
-    if (!data.some((v, i) => v !== im.img.data[i])) continue;
-    const { png, step } = await fitReflection({ ...im.img, data }, im.img.data, im.png, im.length, name);
+  for (const [name, img] of reflectionImages(src, opts)) {
+    const im = src.image(name), { png, step } = await fitReflection(img, im.img.data, im.png, im.length, name);
     out.set(png, im.off);
     log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
   }
+  // the file says which picture is on which side: the four black ones get the lit side's
+  const { at: sides, faces } = car.cube(MAT.PAINT), black = [0, 3, 4, 5];
+  if (black.some((i) => faces[i] !== faces[0]) || new Set(faces).size !== 3) throw new Error('unexpected reflections');
+  for (const i of black) car.dv.setUint32(sides[i], car.dv.getUint32(sides[1], true), true);
   step('pages');
   for (const [name, outlines] of Object.entries(model.doors)) {
     const im = src.image(name), { png, step } = await doorPng(im, name, outlines, opts);
@@ -407,14 +410,14 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
 
 // ------------------------------------------------------------------ pictures
 
-/** the reflection images for these options (null: Audi's): {cube: [side, up, down], cubeWindow: [side, up]}, grey */
+/** the reflection images for these options (null: as in the file): {cube, cubeWindow, cubeSoft}: the sides
+ *  +x -x +y -y +z -z, each 256 x 256 grey. cubeSoft: for the pictures from above, where a panel of light with an edge lies on the roof like a slab */
 export function reflections(car, opts) {
-  const face = (name) => {
-    const { img } = car.image(name);
-    return greyOf(opts && CUBE_FACES.includes(name) ? { ...img, data: cubeFace(img, name, opts) } : img);
-  };
-  return { cube: ['Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap/minus_y.png'].map(face),
-    cubeWindow: ['Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png'].map(face) };
+  const made = Object.fromEntries(opts ? reflectionImages(car, opts) : []), grey = {};
+  const of = (names) => names.map((n) => grey[n] ||= greyOf(made[n] || car.image(n).img));
+  const [, side, top] = car.cube(MAT.PAINT).faces;
+  const around = (s, t) => [s, s, t, s, s, s], soft = opts && surroundings({ gloss: Math.min(0.5, opts.gloss) });
+  return { cube: of(opts ? around(side, top) : car.cube(MAT.PAINT).faces), cubeWindow: of(car.cube(MAT.GLASS).faces), ...(soft && { cubeSoft: around(soft.side, soft.top) }) };
 }
 
 /** the pictures of one file ('MAINWIZARD', 'OPS' ...): [{id, off, length, png, img, kind}] */

@@ -134,7 +134,7 @@ precision highp float;
 in vec3 vPos; in vec3 vNrm; in vec2 vUv; in vec3 vAd; in vec3 vSp;
 uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 unlit, 4 glass, 5 only where it is
 uniform sampler2D uBW, uRGB; uniform samplerCube uCube, uCubeWin;
-uniform vec3 uCubeCol; uniform float uBlend;
+uniform vec3 uCubeCol; uniform float uBlend; uniform bool uWindow;
 uniform vec3 uRA;
 out vec4 o;
 void main() {
@@ -142,7 +142,7 @@ void main() {
   vec3 tex = (uMode == 1 || uMode == 3) ? texture(uRGB, vUv).rgb : texture(uBW, vUv).rgb;
   if (uMode == 2 || uMode == 3) { o = vec4(tex, 1.0); return; }
   vec3 R = reflect(normalize(vPos - uRA), normalize(vNrm));
-  if (uMode == 4) { o = vec4(vSp + texture(uCubeWin, R).r * uCubeCol, uBlend); return; }
+  if (uMode == 4) { o = vec4(vSp + (uWindow ? texture(uCubeWin, R).r : texture(uCube, R).r) * uCubeCol, uBlend); return; }
   o = vec4(vAd * tex + vSp + texture(uCube, R).r * uCubeCol, 1.0);
 }`;
 const BG_VS = `#version 300 es
@@ -377,8 +377,8 @@ export class Preview {
     let t = this.tex[key];
     if (!t) { t = this.tex[key] = gl.createTexture(); }
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
-    faces.forEach((f, i) => gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.R8, size, size, 0, gl.RED, gl.UNSIGNED_BYTE, f));
-    gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+    faces.forEach((f, i) => gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.LUMINANCE, size, size, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, f));
+    gl.generateMipmap(gl.TEXTURE_CUBE_MAP);        // some cars' files say no to this, but it is closer to pictures of the real screen, which the MMI smooths at the end
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -386,18 +386,17 @@ export class Preview {
   }
 
   /**
-   * look: {materials, atlasRGB {w,h,data}, cube [side, up, down] grey 256²,
-   *        cubeWindow [side, up], shadow {w,h,data}, dy, lights: {driveSelect, carMenu}}
+   * look: {materials, atlasRGB {w,h,data}, cube, cubeWindow (reflections() in build.js), shadow {w,h,data}, dy,
+   *        lights: {driveSelect, carMenu}}
    * Only what is given is replaced.
    */
   setLook(look) {
     this.look = { ...this.look, ...look };
     if (look.atlasRGB) this.texture2d('rgb', look.atlasRGB.w, look.atlasRGB.h, 'RGB', look.atlasRGB.data);
     if (look.shadow) this.texture2d('shadow', look.shadow.w, look.shadow.h, 'R', look.shadow.data);
-    // Textures/Car_Cube_Map: one picture each for a side light and the light above, the other four black. The
-    // side light is at -x (+x -x +y -y +z -z): found by comparing with photos of the real screen.
-    if (look.cube) { const [s, u, d] = look.cube; this.cube('cube', [d, s, u, d, d, d], 256); }
-    if (look.cubeWindow) { const [s, u] = look.cubeWindow; this.cube('cubeWin', [s, s, u, s, s, s], 256); }
+    if (look.cube) this.cube('cube', look.cube, 256);
+    if (look.cubeWindow) this.cube('cubeWin', look.cubeWindow, 256);
+    if (look.cubeSoft) this.cube('cubeSoft', look.cubeSoft, 256);
     this.draw();
   }
 
@@ -456,7 +455,7 @@ export class Preview {
     } };
   }
 
-  photo({ R, t, C, eye, F, cx, cy, lights, body, glass }, w, h, wantLamps) {
+  photo({ R, t, C, eye, F, cx, cy, lights, body, glass, soft }, w, h, wantLamps) {
     const gl = this.gl, W = 2 * w, H = 2 * h, n = 0.5;            // twice as large and with multisampling, then made smaller
     const target = (format, samples, width, height, depth) => {
       const fb = gl.createFramebuffer(), made = [];
@@ -483,7 +482,7 @@ export class Preview {
     };
     // upside down, so that the first row read is the top one
     const proj = frustum((-cx * n) / F, ((w - cx) * n) / F, (cy * n) / F, (-(h - cy) * n) / F, n, 100);
-    const cam = { R, t, s: 1, eye, refl: { body, glass }, lamps: lights }, vp = mul4(proj, view(C, eye));
+    const cam = { R, t, s: 1, eye, refl: { body, glass }, lamps: lights, soft }, vp = mul4(proj, view(C, eye));
     const clear = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, many.fb); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); };
     clear();
     this.drawCar(cam, vp, this.parts);
@@ -655,7 +654,7 @@ export class Preview {
     gl.uniform3fv(P.u.uLCol, lights.flatMap((l) => l.color));
     const nrm = new Float32Array([cam.R[0], cam.R[3], cam.R[6], cam.R[1], cam.R[4], cam.R[7], cam.R[2], cam.R[5], cam.R[8]]);
     gl.uniformMatrix3fv(P.u.uNrm, false, nrm);
-    [['uBW', 'bw', gl.TEXTURE_2D], ['uRGB', 'rgb', gl.TEXTURE_2D], ['uCube', 'cube', gl.TEXTURE_CUBE_MAP], ['uCubeWin', 'cubeWin', gl.TEXTURE_CUBE_MAP]]
+    [['uBW', 'bw', gl.TEXTURE_2D], ['uRGB', 'rgb', gl.TEXTURE_2D], ['uCube', cam.soft ? 'cubeSoft' : 'cube', gl.TEXTURE_CUBE_MAP], ['uCubeWin', 'cubeWin', gl.TEXTURE_CUBE_MAP]]
       .forEach(([u, k, target], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(target, this.tex[k]); gl.uniform1i(P.u[u], i); });
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
@@ -675,7 +674,7 @@ export class Preview {
           if (m) {
             gl.uniform3fv(P.u.uAmb, m.ambient); gl.uniform3fv(P.u.uDif, m.diffuse); gl.uniform3fv(P.u.uSpec, m.spec);
             gl.uniform3fv(P.u.uCubeCol, m.cube); gl.uniform1f(P.u.uExp, m.exp);
-            gl.uniform1f(P.u.uBlend, m.blend ?? 1);
+            gl.uniform1f(P.u.uBlend, m.blend ?? 1); gl.uniform1i(P.u.uWindow, m.window);
             gl.uniform1fv(P.u.uLAtt, glass ? m.lc : lights.map((l) => l.att));
           }
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.ibo);

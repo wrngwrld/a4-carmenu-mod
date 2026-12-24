@@ -3,10 +3,10 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { atlas, baseCar, bootFile, buildAll, buildCarmenu, buildPictures, cubeFace, DEFAULTS, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, stockTint } from '../web/js/build.js';
+import { atlas, baseCar, bootFile, buildAll, buildCarmenu, buildPictures, DEFAULTS, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { carPicture } from '../web/js/carpics.js';
-import { CarFile, HALF } from '../web/js/kzb.js';
+import { CarFile, HALF, MAT, P } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { carPages, driveModes } from '../web/js/pages.js';
 import { decodePng } from '../web/js/png.js';
@@ -55,6 +55,9 @@ if (built) for (const n of NAMES) {
     const car = new CarFile(orig[n], model);
     for (const name of Object.keys(DOORS)) { const im = car.image(name); inside.fill(1, im.off, im.off + im.length); }
     for (const p of carPages(car)) for (const off of [...(p.at || []), ...(p.rhd?.at || [])]) inside.fill(1, off, off + 4);      // moved with the body, checked below
+    // paint and reflections are newer than the Python build: checked below, too
+    for (const id of [P.AMBIENT, P.DIFFUSE, P.SPECULAR, P.CUBEMAP]) { const [off] = car.record('/Materials/' + car.mats[MAT.PAINT], id); inside.fill(1, off, off + 12); }
+    for (const off of car.cube(MAT.PAINT).at) inside.fill(1, off, off + 4);
   }
   for (const [, off, len] of ranges) inside.fill(1, off, off + len);
   let diff = 0;
@@ -63,7 +66,10 @@ if (built) for (const n of NAMES) {
   for (const [name, off, len] of ranges) {
     const pa = decodePng(a.subarray(off, off + len)), pb = decodePng(b.subarray(off, off + len));
     let sum = 0, big = 0;
+    if (/^Cubemap\//.test(name)) continue;
+    const stock = name === 'ATLAS' && new CarFile(orig[n], model).image('ATLAS').img.data;
     for (let i = 0; i < pa.data.length; i++) {
+      if (stock && pb.data[i] !== stock[i]) continue;                        // the body
       const d = Math.abs(pa.data[i] - pb.data[i]);
       sum += d; if (d > 24) big++;
     }
@@ -91,17 +97,28 @@ if (built) {
   check('colour: headlights as in stock', lamp === 0, lamp);
   check('colour: material stays neutral', Math.abs(car.material(336).cube[0] - car.material(336).cube[2]) < 0.05);
 }
-// gloss: Audi's reflection images from the default on, blurred below it; they must fit at every setting
+// what the paint reflects: the same picture all around, light above and a dark floor; on every gloss it fits
 if (built) {
-  const { cubeFace } = await import('../web/js/build.js'), { encodePngExact } = await import('../web/js/png.js');
-  const car = new CarFile(orig.CARMENU_AU492, model);
-  for (const name of ['Cubemap/minus_z.png', 'Cubemap/plus_y.png']) {
-    const im = car.image(name), at = (gloss) => cubeFace(im.img, name, { ...DEFAULTS, paint: '#1f4f9a', gloss });
-    check(name + ' stock at default gloss', at(0.55).every((v, i) => v === im.img.data[i]));
-    for (const g of [0.2, 0.3, 0.4, 0.5, 0.54, 0.6, 0.7, 0.8, 0.9]) {
-      const d = at(g), tries = await Promise.all([1, 2, 3, 4, 6, 8, 11, 16].map((s) => encodePngExact({ ...im.img, data: d.map((v, i) => (v !== im.img.data[i] ? Math.floor(v / s) * s : v)) }, im.png, im.length))), ok = tries.some(Boolean);
-      check(`${name} fits at gloss ${g}`, ok);
-    }
+  const car = new CarFile(built.CARMENU_AU492, model), was = new CarFile(orig.CARMENU_AU492, model), { faces } = car.cube(MAT.PAINT);
+  check('reflections: Audi has black on four sides', was.cube(MAT.PAINT).faces.map((f) => f.split('/').pop()).join() === 'minus_y.png,minus_z.png,plus_y.png,minus_y.png,minus_y.png,minus_y.png', was.cube(MAT.PAINT).faces.join());
+  check('reflections: one picture on all sides', faces.every((f, i) => f === (i === 2 ? 'Cubemap/plus_y.png' : 'Cubemap/minus_z.png')), faces.join());
+  check('reflections: the windows keep theirs', car.cube(MAT.GLASS).faces.join() === was.cube(MAT.GLASS).faces.join());
+  const shown = reflections(was, DEFAULTS), filed = reflections(car, null);
+  check('reflections: the preview shows what is in the file', ['cube', 'cubeWindow'].every((k) => shown[k].every((f, i) => f.every((v, j) => v === filed[k][i][j]))));
+  for (const gloss of [0.2, 0.4, 0.6, 0.75, 0.9]) {
+    const { side, top } = surroundings({ gloss }), row = (y) => side[256 * y + 100], max = (px) => px.reduce((a, v) => Math.max(a, v), 0);
+    check(`gloss ${gloss}: every row one tone`, side.every((v, i) => v === side[256 * Math.floor(i / 256)]));
+    check(`gloss ${gloss}: light above the horizon`, row(115) > 1.5 * row(170) && row(115) > row(40) && max(top) > 0.5 * 255, [row(40), row(115), row(170), max(top)].join());
+    check(`gloss ${gloss}: no seam where top and sides meet`, Math.abs(top[100] - side[100]) < 20 && Math.abs(top[256 * 128] - side[0]) < 20, [top[100], top[256 * 128], side[0]].join());
+  }
+}
+// solid or metallic: another light on the paint, the same on the headlights' glass; the material stays neutral
+if (built) {
+  const of = async (o) => new CarFile((await buildAll(orig, model, wheels, { ...DEFAULTS, ...o })).CARMENU_AU492, model);
+  for (const paint of ['#8a0f12', '#000000']) {
+    const [solid, metallic] = [await of({ paint, finish: 'solid' }), await of({ paint, finish: 'metallic' })].map((f) => f.material(MAT.PAINT));
+    check(`${paint}: metallic has more from the lamps and less base light`, metallic.diffuse[0] > solid.diffuse[0] && metallic.ambient[0] <= solid.ambient[0], JSON.stringify([solid, metallic]));
+    check(`${paint}: neutral, for the headlights`, [solid, metallic].every((m) => m.ambient[0] === m.ambient[2] && Math.abs(m.diffuse[0] - m.diffuse[2]) < 0.03 && m.spec[0] === m.spec[2]));
   }
 }
 // white: brighter than Audi's silver, still a grey texture; the headlights stay
@@ -471,7 +488,8 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
     const off = (a, b, ch = 1) => { let sum = 0; for (let i = 0; i < b.length; i += ch) sum += Math.abs(a[i] - b[i]); return (sum * ch) / b.length; };
     const body = off(now.image('ATLAS').img.data, atlas(base.car, base.car.image('ATLAS').img, o));
     check(`${m.label} ${paint}, own rims: fine`, body < 1.6, body.toFixed(2));
-    for (const f of ['Cubemap/minus_z.png', 'Cubemap/plus_y.png']) { const { img } = car.image(f), d = off(now.image(f).img.data, cubeFace(img, f, o), img.channels); check(`${m.label} satin: ${f}`, d < 2.5, d.toFixed(2)); }
+const shown = reflections(car, o), filed = reflections(now, null);
+    for (const [k, side] of [['cube', 1], ['cube', 2], ['cube', 4], ['cubeWindow', 2]]) { const d = off(filed[k][side], shown[k][side]); check(`${m.label} satin: ${k} ${side} as in the preview`, d < 2.5, d.toFixed(2)); }
   }
 }
 

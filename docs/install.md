@@ -52,7 +52,7 @@ needs a second SD card and your car's files from step 2.
    The easiest is all of them: then the rims of the other cars are there too. Your car's own files, which the page lists, are
    enough for everything else. Each file gets a ✓ when it is recognised, by its checksum; names do not matter. The browser
    keeps them for the next visit.
-3. **2 Look:** paint, gloss, black optic, rims and their size, bumpers, ride height, window tint and boot animation (left as it
+3. **2 Look:** paint, finish, gloss, black optic, rims and their size, bumpers, ride height, window tint and boot animation (left as it
    is unless you choose one). The preview shows drive select, every page of the car menu, or the car from all sides. Hold
    **Hold for stock** to compare with Audi's original. Below are the pictures of the other screens. *Save this view as a
    picture* saves what you see, to share it.

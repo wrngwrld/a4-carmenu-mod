@@ -52,7 +52,7 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4 }) {
         if (isGlass(mat) !== glass) continue;
         const flat = mat === MAT.INTERIOR_BW || mat === MAT.INTERIOR_RGB, m = look.materials[mat];
         if (!flat && !m) continue;
-        const tex = mat === MAT.REAR || mat === MAT.INTERIOR_RGB ? look.rgb : look.atlas, cube = glass ? look.cubeWindow : look.cube;
+        const tex = mat === MAT.REAR || mat === MAT.INTERIOR_RGB ? look.rgb : look.atlas, cube = m?.window ? look.cubeWindow : look.cube;
         const lit = new Float32Array(6 * n), done = new Uint8Array(n);       // light per vertex: ambient + diffuse, shine
         const light = (i) => {
           if (done[i]) return;

@@ -27,7 +27,7 @@ screenshots from the car: they match nearly pixel for pixel.
 
 | Option | What you can have |
 |---|---|
-| **Paint** | eight presets or any colour, from satin to high gloss |
+| **Paint** | eight presets or any colour, solid or metallic, from satin to high gloss |
 | **Black optic** | rings, badges, window trim, roof rails and grille frame in gloss black |
 | **Rims** | nine designs in every size from 17 to 23 inch (Q2 to 22, Q5 and Q7 to 24) |
 | **Bumpers** | Audi's standard ones, S line, or RS4 with its wide wings (A4 Avant and sedan) |
@@ -182,7 +182,6 @@ you share them.
 
 - **Changing your look** needs no restore in between. Other mods that use M.I.B.'s `custom.sh`, such as a CarPlay script, are replaced on the
   card only. What they installed in the car stays.
-- **Gloss** shows in the car menu and in drive select. The pictures on the other screens have their light baked in.
 - **Parking aid and trailer assist** keep the stock ride height, because the MMI draws its signs around the car.
 - **Some pictures of the car menu** are laid over the car, for example the seats or the headlights' glow. They are drawn for the stock
   height, so on those pages the car is raised again.

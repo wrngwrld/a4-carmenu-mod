@@ -1,6 +1,7 @@
 // Click test of the page in Chrome: choosing, building, another car, a picture to share, lost graphics memory; and the page as the
 // car gives it to the phone (wifi_card/server.py), from the PIN to the order for the installer.
-//   npm install --no-save puppeteer-core && node tests/test_page.mjs [page | car]
+// And is the preview what the MMI will show? See exact_view.js.
+//   npm install --no-save puppeteer-core && node tests/test_page.mjs [page | exact | car]
 // Needs Chrome (another place: CHROME=/path), python3 and Audi's files in files/ (make_files.sh). Not part of tests/all.sh.
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -50,14 +51,18 @@ async function tab(view) {
 
 // ------------------------------------------------------------------ on a computer
 
-async function page() {
+async function serve() {
   const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2' };
   const server = createServer((q, r) => {
     const path = join(ROOT, normalize(decodeURIComponent(q.url.split('?')[0])).replace(/\/$/, '/index.html'));
     try { const b = readFileSync(path); r.writeHead(200, { 'Content-Type': TYPES[extname(path)] || 'application/octet-stream' }).end(q.method === 'HEAD' ? '' : b); } catch { r.writeHead(404).end(); }
   }).listen(0, '127.0.0.1');
   await new Promise((ok) => server.on('listening', ok));
-  const p = await tab({ width: 1300, height: 1200 }), url = `http://localhost:${server.address().port}/web/?repo`;
+  return { url: `http://localhost:${server.address().port}/web/?repo`, close: () => server.close() };
+}
+
+async function page() {
+  const { url, close } = await serve(), p = await tab({ width: 1300, height: 1200 });
   await p.goto(url); await p.ready();
 
   // choosing: every choice is to be seen in the 3D views and in the main menu's picture
@@ -65,6 +70,7 @@ async function page() {
   const changed = async (what, fresh = [0, 3]) => { const now = await p.seen(); check(`${what} is to be seen`, fresh.every((i) => now[i] !== was[i]), now.join()); was = now; };
   check('starts with 20 inch', await p.text('rimOut') === '20″', await p.text('rimOut'));
   await p.tap('#swatches [data-v="#1f4f9a"]'); await changed('paint');
+  await p.tap('#finish [data-v=solid]'); await changed('solid paint'); await p.tap('#finish [data-v=metallic]'); await changed('metallic paint');
   await p.tap('#blackOptic'); await changed('chrome trim');
   for (const v of ['yspoke', 'blade', 'fork', 'a4']) { await p.tap(`#wheels [data-v=${v}]`); await changed(v); }
   for (const v of ['a5', 'rQ2', 'rQ5', 'rQ7']) { await p.tap(`#otherRims [data-v=${v}]`); await changed(v); check(`${v} is named`, /Audi's rim of the/.test(await p.text('wheelsHint'))); }
@@ -114,7 +120,40 @@ async function page() {
   }
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await wait(800);
   check('nothing is wider than a phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await p.close(); server.close();
+  await p.close(); close();
+}
+
+// ------------------------------------------------------------------ is it what the MMI will show?
+
+async function exact() {
+  const { url, close } = await serve(), p = await tab({ width: 1300, height: 1000 });
+  const LOOKS = [{ paint: '#000000' }, { paint: '#8a0f12', gloss: 0.3, wheels: 'a4', lowerCm: 0 }, { paint: '#1f4f9a', finish: 'solid', blackOptic: false }, { paint: '#e9e9e6', gloss: 0.9 }];
+  const cars = readdirSync(ROOT + 'files').flatMap((f) => /^CARMENU_(AU\d+)\.orig\.kzb$/.exec(f)?.[1] || []);
+  for (const [k, id] of cars.entries()) {
+    const looks = id === 'AU492' ? LOOKS : [LOOKS[k % 4], LOOKS[(k + 1) % 4]];
+    for (const look of looks) {
+      await p.goto(url); await p.evaluate((c, o) => { localStorage.setItem('a4carmenu.car', c); localStorage.setItem('a4carmenu.opts', JSON.stringify(o)); }, id, look);
+      await p.reload(); await p.ready();
+      const r = await p.evaluate(async (car) => {
+        const T = await import('../tests/exact_view.js'), B = await import('./js/build.js'), { MODELS } = await import('./js/models.js');
+        const q = window.a4.preview, m = MODELS[car], get = async (n) => new Uint8Array(await (await fetch(`../files/${n}.orig.kzb`)).arrayBuffer());
+        const json = async (n) => (await fetch(`data/${n}.json`)).json(), out = {}, W = 1024, H = 480, views = ['driveSelect', 'carMenu'];
+        const bytes = await get('CARMENU_' + car), shot = (v) => { const x = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d'); q.viewName = v; q.snapshot(x, 0, 0, W, H); return x.getImageData(0, 0, W, H).data; };
+        for (const v of views) out['Audi ' + v] = T.compare(...T.audisProgram(q, bytes, car, v, W, H), 2);
+        const before = views.map(shot), o = B.optionsFor(m, { ...B.DEFAULTS, ...JSON.parse(localStorage.getItem('a4carmenu.opts')) });
+        const base = B.baseCar(bytes, m, o, null, { ...await json('wheels'), sline: null, rs4: null });
+        T.fileView(q, await B.buildCarmenu(bytes, m, o, base), car, document.getElementById('page').value);
+        views.forEach((v, i) => { out['file ' + v] = T.compare(before[i], shot(v), 6); });
+        return out;
+      }, id);
+      for (const [what, { mean, over }] of Object.entries(r)) {
+        const [most, share] = what.startsWith('Audi') ? [0.01, 0.0005] : [0.6, 0.01];
+        if (process.env.VERBOSE) console.log(id, look.paint, what, mean.toFixed(4), (100 * over).toFixed(3) + ' %');
+        check(`${id} ${JSON.stringify(look)}: ${what.startsWith('Audi') ? "the preview's program draws what Audi's own draws" : 'the finished file looks like the preview'} (${what})`, mean < most && over < share, `mean ${mean.toFixed(3)}, ${(100 * over).toFixed(2)} % differ`);
+      }
+    }
+  }
+  await p.close(); close();
 }
 
 // ------------------------------------------------------------------ in the car
@@ -156,8 +195,9 @@ async function car() {
 }
 
 try {
-  if (ONLY !== 'car') await page();
-  if (ONLY !== 'page') await car();
+  if (!ONLY || ONLY === 'page') await page();
+  if (!ONLY || ONLY === 'exact') await exact();
+  if (!ONLY || ONLY === 'car') await car();
 } catch (e) { check('ran to the end', false, e.stack); }
 await browser.close();
 rmSync(T, { recursive: true, force: true });

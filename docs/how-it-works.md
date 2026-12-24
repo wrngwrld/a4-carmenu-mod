@@ -83,8 +83,7 @@ has to know about the change.
   its material, so the material stays bright and the body is made dark (or the paint's brightness) in the
   texture; grille frame and roof rails black. The rims
   are in the tyre mesh (`AU492_Tires`), the rest in `AU492_Exterior`.
-- **Reflection images** (`Cubemap/*`, `Cubemap_Window/*`): the paint's are Audi's own, blurred below 55 % gloss, with
-  harder edges above it; the
+- **Reflection images** (`Cubemap/*`, `Cubemap_Window/*`): what the paint reflects is drawn anew, see *Paint* below; the
   flat grey haze on all glass removed.
 - **Ride height**: translation y of the Exterior, Glas and Interior nodes (left- and right-hand drive).
 - **Pictures**: the car in them is drawn anew from the 3D model. Every PNG is replaced by one with the same
@@ -96,6 +95,28 @@ Node transform: 0x6b2 = [flags, sx, sy, sz, rx, ry, rz, tx, ty, tz]; 0x6b4/5/6 =
 Meshes: half-float positions, normals and UVs, one index list per material.
 KZB format and tools: Toprr's database,
 https://github.com/Toprr/audi-a6-a7-c7-mib2-high-diy-info-database-carplay-cockpit-overlay-vehicle-data-3d-car-model-kzb-mods (GPL-3.0).
+
+**Paint (`paintModel`, `paintTable` and `surroundings` in `web/js/build.js`).** The MMI's shader adds up: body texture x light + the
+lamps' spots + what the car reflects, equally strong at every angle. The car stands in a box of six pictures. Audi fills two of
+them, one light from the side and one from above; the other four are the same black one, so in drive select half of the visible paint
+reflects nothing, and 79 % on the car menu's first page. The customizer draws a studio instead: all around a line of light above a
+dark floor, on top one large panel, softer with less gloss. The file's list of which picture is on which side
+(`Textures/Car_Cube_Map`) gives the lit side's picture to the four black ones; as it is the same all around, none can be in the wrong
+place. Coloured paints reflect less (the light is white, too much of it turns them milky) and get deeper, not only darker, in the shade.
+*Metallic* takes base light away and gives more to the lamps, so that the colour changes over the panels. All of that is in the
+body texture and in neutral material values, because the headlights share the paint's material: a coloured shine would colour them, too.
+
+The shader itself stays as it is. Its text is in the file, but beside it is the compiled program for the MMI's graphics chip, which is
+probably what runs; a mistake there could keep the MMI from starting.
+
+**Is the preview what the MMI shows?** Three steps, two of them are tests (`tests/test_page.mjs exact`, with `tests/exact_view.js`):
+
+1. The finished file, drawn just as it is, looks like the preview: the same in black, about 0.2 of 255 levels apart in colours,
+   whose texture has to be packed a little coarser.
+2. The preview's program for the car draws what Audi's own draws. Its text from the car's file runs in the browser as it is:
+   fewer than one in ten thousand pixels differ, on all nine cars.
+3. A file that was in a real car, rebuilt with the same checksum, against that car's screenshots (drive select and parking aid): the paint is
+   0 to 1 levels apart, from black to the brightest reflection. Edges differ, because the MMI smooths them in its own way.
 
 **Rim design (`web/js/wheels.js`).** The firmware has five rim designs, one per model family (A4, A5, Q2, Q5,
 Q7). The A5's wheel mesh (`AU493_Wheels` in `CARMENU_AU493.kzb`: 13520 vertices, 1280 tyre and 5176 rim
@@ -191,7 +212,7 @@ tests/test_web_package.sh /bin/ksh   # a customizer package (red, 6 cm) with the
 tests/test_boot.sh /bin/ksh          # a customizer package with a boot animation; needs both .canim files in files/
 tests/test_release.sh dash ksh       # no Audi files needed: syntax, release zips, backup on unknown files
 node tests/random_looks.mjs 10         # ten random looks for each car: does everything fit? (slow, not part of all.sh)
-node tests/test_page.mjs             # click test of the page in Chrome, on a computer and as in the car (not part of all.sh)
+node tests/test_page.mjs             # click test of the page in Chrome, on a computer and as in the car; is the preview exact? (not part of all.sh)
 ```
 
 All but `test_release.sh` need the `.kzb` files (build them first); the customizer's tests need Node, the click test also Chrome and
@@ -207,8 +228,7 @@ All but `test_release.sh` need the `.kzb` files (build them first); the customiz
   lettering. If the MMI shows no animation at the moment, it may show this one. The rescue card replaces it
   with Audi's black one.
   Changing the start-up screen's coding can bring back Audi's. Tried in a car with both letterings.
-- The pictures (main menu, compass, parking aid, trailer assist) have their light baked in: the gloss does not change
-  them. The paint only goes on the painted panels (`NOT_PAINT` in `web/js/build.js`).
+- The pictures from above (parking aid) always have soft reflections: a panel of light with an edge would lie on the roof like a slab.
 - Every paint is made the same way: it is in the body texture, so that the headlights and reflections, which share
   its material, stay white. Coloured paints need a colour version of Audi's grey texture for that. Tried in a car
   in blue. Black, silver and white keep a grey one.
@@ -233,8 +253,8 @@ All but `test_release.sh` need the `.kzb` files (build them first); the customiz
 ## The ready-made look
 
 The repository also has a fixed look, made by the Python scripts in `tools/`: gloss black, black optic,
-Audi's silver rims, about 9 cm lower, darker windows. The customizer's
-defaults give the same look, but with the 20 inch rotor wheels.
+Audi's silver rims, about 9 cm lower, darker windows. It is older than
+the customizer's paint and reflections; else the customizer's defaults are the same look, but with the 20 inch rotor wheels.
 
 ![Stock against a black look](img/ready-made.jpg)
 
