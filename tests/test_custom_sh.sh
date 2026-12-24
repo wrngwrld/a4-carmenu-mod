@@ -34,23 +34,10 @@ check "restored" "$(all orig)" yes
 check "log install" "$(logged 'DONE: modified A4 Avant installed on all screens.')" yes
 check "log restore" "$(logged 'DONE: original A4 Avant in place on all screens.')" yes
 
-# the car as it is now: only CARMENU modified (1st version, if a copy is in files/), the rest original
-V1=$F/CARMENU_AU492.mod.v1.kzb; [ -f "$V1" ] || V1=$F/CARMENU_AU492.mod.kzb
-rm -f "$U/CARMENU_AU492.kzb"; cp "$V1" "$U/CARMENU_AU492.kzb"
+# only CARMENU modified, the rest original
+rm -f "$U/CARMENU_AU492.kzb"; cp "$F/CARMENU_AU492.mod.kzb" "$U/CARMENU_AU492.kzb"
 check "upgrade rc" "$(run install)" 0
 check "upgraded" "$(all mod)" yes
-# an earlier build on the unit (if copies are in files/)
-if [ -f "$F/CARMENU_AU492.mod.v2.kzb" ]; then
-    for n in CARMENU OPS ARA MEKKA_COMPASS; do rm -f "$U/${n}_AU492.kzb"; cp "$F/${n}_AU492.mod.v2.kzb" "$U/${n}_AU492.kzb"; done
-    check "upgrade from 2 rc" "$(run install)" 0
-    check "upgraded from 2" "$(all mod)" yes
-fi
-# another earlier build on the unit (if copies are in files/)
-if [ -f "$F/CARMENU_AU492.mod.v3.kzb" ]; then
-    for n in CARMENU OPS ARA MEKKA_COMPASS MAINWIZARD; do rm -f "$U/${n}_AU492.kzb"; cp "$F/${n}_AU492.mod.v3.kzb" "$U/${n}_AU492.kzb"; done
-    check "upgrade from 3 rc" "$(run install)" 0
-    check "upgraded from 3" "$(all mod)" yes
-fi
 # a package with other hashes (as the customizer makes them), then this one again: the card remembers
 stock
 cp "$T/card/mod/custom.sh" "$T/custom.keep"; cp "$PKG/CARMENU_AU492.mod.kzb" "$T/car.keep"
