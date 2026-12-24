@@ -364,6 +364,11 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
     }
     car.dv.setFloat32(off + 32, -lower, true);
   }
+  if (model.driveShine) model.nodes.forEach((node, i) => {                  // body, glass and inside, first left-hand then right-hand drive
+    if (!car.has(node, 'ReflectionAdjustment_DS')) return;
+    const [off] = car.record(node, 'ReflectionAdjustment_DS');
+    model.driveShine[i % (model.nodes.length / 2)].forEach((v, k) => car.dv.setFloat32(off + 4 * k, v, true));
+  });
   const moved = new Set();                      // two pages can share a value
   for (const page of carPages(src)) {
     for (const p of [page, page.rhd]) {
@@ -422,6 +427,9 @@ export function reflections(car, opts) {
   const around = (s, t) => [s, s, t, s, s, s], soft = opts && surroundings({ ...opts, gloss: Math.min(0.5, opts.gloss) });
   return { cube: of(opts ? around(side, top) : car.cube(MAT.PAINT).faces), cubeWindow: of(car.cube(MAT.GLASS).faces), ...(soft && { cubeSoft: around(soft.side, soft.top) }) };
 }
+
+/** where drive select's reflections are looked up from in this look (null: as in the file): [body, glass] */
+export const driveShine = (car, opts) => (opts && car.model.driveShine) || car.driveReflections();
 
 /** the pictures of one file ('MAINWIZARD', 'OPS' ...): [{id, off, length, png, img, kind}] */
 export function pictures(bytes, model, file) {

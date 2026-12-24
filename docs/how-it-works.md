@@ -107,6 +107,9 @@ place. Coloured paints reflect less (the light is white, too much of it turns th
 *Metallic* takes base light away and gives more to the lamps, so that the colour changes over the panels. All of that is in the
 body texture and in neutral material values, because the headlights share the paint's material: a coloured shine would colour them, too.
 
+Where the reflections are looked up from in drive select (`ReflectionAdjustment_DS`) is zero in the A5 Sportback's file, and in the left-hand drive Q5
+a place that shows hardly any. They get the Coupé's and the right-hand drive Q5's (`driveShine` in `web/js/models.js`).
+
 The shader itself stays as it is. Its text is in the file, but beside it is the compiled program for the MMI's graphics chip, which is
 probably what runs; a mistake there could keep the MMI from starting.
 
@@ -135,7 +138,8 @@ texture; parts with a picture of their own, such as the drum, get their mean bri
 left out if the car keeps its own.
 
 **Low cars (`lean` in `web/js/wheels.js`).** When a car goes very low, its wheels lean in by up to 5 degrees around their hubs. How
-far they may stand out is measured on the car's own wings, in a view from the side.
+far they may stand out is measured on the car's own wings, in a view from the side. The top of the tyre, which the wing hides, gives way where
+the wing gets narrower, so the wheel itself stays outside.
 
 **Own wheels.** They come from `tools/make_wheels.py`, which models them from measured outlines and paints their
 texture (no Audi data) into `web/data/wheels.json`: 860 to 1182 triangles per wheel. `resize` scales any rim around its hub and

@@ -12,7 +12,9 @@ const itp = (X, Y, x) => { if (x <= X[0]) return Y[0]; for (let i = 1; i < X.len
 
 // ---- the wider body
 /** the wheels' move outwards */
-export const TRACK = 0.055;                                   // the tyres 3 to 4 mm inside the arches, as on Audi's car
+// how far the wheels move out, front and rear: the tyres are flush with the widest part of the body, as on photos from straight ahead and
+// behind. Audi's track is wider at the front, too (1598 and 1588 mm)
+export const TRACK = [0.0745, 0.055];
 const LIMIT = 1.396;                                          // the real car: 1866 mm wide
 const REAR = { AU492: { x: 2.834, y: 0 }, AU491: { x: 2.875, y: 0.019 } };      // the rear lamps' edge towards the wheels at y 1.386, and how much higher they sit
 const table = (Y, V) => {                                    // a smooth curve through points
@@ -401,7 +403,7 @@ export function build(E, atlas, region, id, tires) {
   for (const x of [-1.50, 1.30]) { const Y = [.40, .60, .80, 1.0, 1.22]; put(Y.map((y) => { const z = flank(x, y) || 1.25, o = z + push(x, y, z) - .008; return [[x, y, .80], [x, y, (o + .80) / 2], [x, y, o]]; }), tone('black'), { rows: 5, cols: 3, mat: 337, n: [-1, 0, 0] }); }
   const lo = (x) => .352 + .012 * (x + 1.5), hi = (x) => lo(x) + .036 * Math.min(1, (x + 1.52) / .35, (1.31 - x) / .30) + .002, X = [-1.52, -1.40, -1.0, -.5, 0, .5, 1.0, 1.20, 1.31], Z = X.map((x) => { const z = Math.max(1.25, flank(x, .386)); return z + push(x, .386, z); });
   put([X.map((x, i) => [x, hi(x) + .013, Z[i] - .002]), X.map((x, i) => [x, hi(x), Z[i] + .018]), X.map((x, i) => [x, lo(x), Z[i] + .026]), X.map((x, i) => [x, lo(x) - .008, Z[i] - .004])], tone('trim'), { rows: 4, cols: 9 });
-  const mesh = { positions: Float64Array.from(pos), subs: subs.map((s) => ({ mat: s.mat, indices: s.indices })) }, wheels = { ...tires, positions: tires.positions.map((v, i) => (i % 3 === 2 ? v + Math.sign(v) * TRACK : v)) };
+  const mesh = { positions: Float64Array.from(pos), subs: subs.map((s) => ({ mat: s.mat, indices: s.indices })) }, wheels = { ...tires, positions: tires.positions.map((v, i, all) => (i % 3 === 2 ? v + Math.sign(v) * TRACK[all[i - 2] < 0 ? 0 : 1] : v)) };
   const picture = bake();
   function bake() {
     // Audi's rule: how bright its bumpers' texture is, from what a point sees of sky and ground and where it faces

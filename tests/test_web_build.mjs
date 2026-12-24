@@ -460,6 +460,7 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
     for (let y = cy - 10; y < cy + 10; y++) for (let x = cx - 10; x < cx + 10; x++) { const c = px(x, y); if (Math.max(...c) !== Math.min(...c) || Math.abs(c[0] - was.data[y * S + x]) > 4) lamp++; }
     check(`${what}: body painted, headlight not`, painted / S / S > 0.1 && painted / S / S < 0.45 && lamp === 0, `${(painted / S / S).toFixed(3)} ${lamp}`);
     check(`${what}: windows darker`, (m.windows || [344]).every((id) => Math.abs(now.material(id).blend - full.windowTint) < 1e-6));
+    check(`${what}: drive select's reflections have a place`, now.driveReflections().every((p, i) => Math.hypot(...p) > 5 && (!m.driveShine || p.every((v, k) => Math.abs(v - m.driveShine[i][k]) < 1e-4))), JSON.stringify(now.driveReflections()));
     if (m.glassSwapped) { const box = (c, mat) => { const g = c.mesh('Glas'), s = g.subs.find((q) => q.mat === mat); return Math.max(...[...s.indices].map((i) => g.positions[3 * i + 1])); }; check(`${what}: the windows have the windows' glass`, box(car, 344) < 1.3 && box(now, 344) > 1.9 && box(now, 345) < 1.3); }
     for (const f of Object.keys(m.pictures)) for (const [i, p] of pictures(b[m.fileOf[f]], m, f).entries()) {
       const o = pictures(files[m.fileOf[f]], m, f)[i].img, { width: w, height: h, channels: ch, data: d } = p.img;
@@ -552,8 +553,10 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) for (const kind 
     let else_ = 0;
     for (let i = 0; i < b[name].length; i++) if (b[name][i] !== plain[name][i] && !soft.some((x) => i >= x.off && i < x.off + x.length) && !(i >= L.base && i < end) && !(i >= at.off && i < at.off + at.length) && !(wide && i >= lo && i < hi)) else_++;
     check(`${what}: nothing else changed`, else_ === 0, else_);
-    const wheel = (c) => { const t = c.mesh('Tires'); let v = 0; for (let i = 2; i < t.positions.length; i += 3) v = Math.max(v, t.positions[i]); return v; }, out = wheel(car) - wheel(new CarFile(plain[name], m));
-    check(`${what}: wheels ${wide ? 'moved out' : 'where they were'}`, wide ? Math.abs(out - 0.055) < 0.003 : out === 0, out);
+    // how far out the front and the rear wheels are; the RS4's lean out a little at the bottom at this height
+    const wheel = (c, end) => { const t = c.mesh('Tires'); let v = 0; for (let i = 0; i < t.positions.length; i += 3) if (Math.sign(t.positions[i]) === end) v = Math.max(v, t.positions[i + 2]); return v; };
+    const [front, rear] = [-1, 1].map((end) => wheel(car, end) - wheel(new CarFile(plain[name], m), end));
+    check(`${what}: wheels ${wide ? 'moved out, more in front' : 'where they were'}`, wide ? front > 0.07 && front < 0.085 && rear > 0.05 && rear < 0.07 : front === 0 && rear === 0, [front, rear].join());
     const flank = (g, x) => { let v = 0; for (const s of g.subs) for (const i of s.indices) if (Math.abs(g.positions[3 * i] - x) < 0.15 && g.positions[3 * i + 1] < 0.75) v = Math.max(v, g.positions[3 * i + 2]); return v; };
     check(`${what}: doors as before`, Math.abs(flank(N, 0) - flank(E, 0)) < 0.002, flank(N, 0) - flank(E, 0));
     if (wide) check(`${what}: wider at the wheels`, flank(N, 1.45) - flank(E, 1.45) > 0.02, flank(N, 1.45) - flank(E, 1.45));

@@ -1,5 +1,5 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { buildSteps, DEFAULTS, optionsFor, rimsFor, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
+import { buildSteps, DEFAULTS, driveShine, optionsFor, rimsFor, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, viewsFor } from './carpics.js';
 import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard } from './car.js';
@@ -233,7 +233,7 @@ let comparing = false, picturesLater = 0;
 function repaint() {
   if (!car || !shown || comparing) return;
   preview.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1);
-  preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts, model), ...cubesFor(opts) });
+  preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts, model), driveRefl: driveShine(car, opts), ...cubesFor(opts) });
   clearTimeout(picturesLater);
   picturesLater = setTimeout(() => { if (comparing) return; showPage(opts); drawPictures(opts); picturesLater = setTimeout(() => showBoot(opts), 250); }, 200);
 }
@@ -349,7 +349,7 @@ function start() {
   const rgb = car.image('ATLAS_RGB').img, sh = car.image(car.exists('/Resource Files/Images/Car_Tex/Schatten.png') ? 'Car_Tex/Schatten.png' : 'Car_Tex/car_Schatten.png').img;
   const lights = { driveSelect: car.lights('driveSelect'), carMenu: car.lights('carMenu') };
   if (preview.look) preview.look.materials = null;          // nothing is drawn before the paint is there
-  preview.setLook({ ...cubesFor(opts), lights, driveRefl: car.driveReflections(), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: greyOf(sh) } });
+  preview.setLook({ ...cubesFor(opts), lights, driveRefl: driveShine(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: greyOf(sh) } });
   const pic = (name) => car.image(name).img;
   preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('Reflection'),
     images: { grid: pic('Gridtexture/grid_new.png'), horizon: pic('Gridtexture/horizon_new.png'), shade: pic('Overlays_AU491/WeicheMaske2.png'), shadow: sh, pole: pic('Overlays_AU491/Saule_rechts.png') } });
@@ -467,7 +467,7 @@ function controls() {
       if (!hasStock) { preview.setBody('stock', car.image('ATLAS').img.data, null); hasStock = true; }
       setShape({ Tires: car.mesh('Tires'), Exterior: car.mesh('Exterior'), ...(model.glassSwapped ? { Glas: new CarFile(carmenu(), model).mesh('Glas') } : {}) });
       preview.paint('stock', paintTable(opts), 1);
-      preview.setLook({ materials: materials(car, null), ...cubesFor(null), dy: car.rideHeight() });
+      preview.setLook({ materials: materials(car, null), ...cubesFor(null), driveRefl: driveShine(car, null), dy: car.rideHeight() });
       showPage(null); drawPictures(null); showBoot(null);
     } else { setShape({ ...shape, ...(model.glassSwapped ? { Glas: car.mesh('Glas') } : {}) }); repaint(); }
   };

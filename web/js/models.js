@@ -196,6 +196,7 @@ export const MODELS = {
       A5_quattro_NavigationPlus: 'fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec' },
     ...A5, front: { x: 347.3, y: 1447.5 },
     meshes: { Exterior: 'AU493_Exterior', Glas: 'AU493_Glass', Interior: 'AU493_Interior', Tires: 'AU493_Wheels', Reflection: 'AU493_Mirror' },
+    driveShine: [[0, -35, 100], [-20, 9, 26]],          // where drive select's reflections are looked up from: Audi left it at zero, these are the Coupé's
     images: { ...CUBE, ATLAS: 'Car_Tex/AU493_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU493_A5_RGB_Atlas_22_07_2015.png' },
     nodes: nodes(['AU493/Q7/AU493/AU493_', 'AU493_RHD/Q7/AU493/AU493_'], ['Exterior', 'Glass', 'Interior']),
     doors: {},
@@ -370,6 +371,7 @@ export const MODELS = {
       Q5_quattro_NavigationPlus: '08dbb005398fbf4070942bdf686e1d5cc76b035cb0b10e07abb836ce62d83722' },
     ...Q, scene: 'Q5', unit: 615.8, low: { max: 25, lean: 14, by: 3 }, rims: { min: 18, max: 24, audi: 20, start: 21 }, front: { x: 339.6, y: 1448.5 }, bootBox: { x: 88, y: 36, w: 492, h: 386 }, bootDx: { a4: -16, quattro: -71 }, bootLabels: { a4: 'Q5', quattro: 'Q5 quattro' },
     meshes: { Exterior: 'AU426_Exterieur', Glas: 'AU426_Glass', Interior: 'AU426_Interior', Tires: 'AU426_Tires', Reflection: 'AU426_Reflection' },
+    driveShine: [[16, 19.5, 36.5], [0, 0, 80]],         // Audi's own from the right-hand drive car: the other one shows hardly any reflections
     images: { ...CUBE, ATLAS: 'Car_Tex/AU426_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU426_Atlas_RGB.png' },
     nodes: nodes(['Q5_car/Q5/Q5_new/Q5_', 'Q5_car_RHD/Q5/Q5_'], ['Exterior', 'Glass', 'Interior']),
     mats: { ...Q_MATS, 335: SHADER + 'Chrom', 350: SHADER + 'Singleframe', 351: SHADER + 'Q7_Grillstreben', 352: SHADER + 'Reiling', 360: SHADER + 'Scheinwerfer_dunkler',
