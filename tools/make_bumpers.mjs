@@ -28,7 +28,7 @@ const px = ([x, y, w, h], parts) => parts.map(([a, b, c, d]) => [Math.ceil(x + a
 const KINDS = {
   sline: { lift: LIFT, make: (m, E, img, region, id) => buildRear(build(m, img, region, id), E, id),
     pics: (id) => [[SPOT[id], opening], [SPOTR[id], rearPicture]], trims: (id) => [...px(SPOT[id], TRIMS), ...px(SPOTR[id], TRIMSR)], paint: () => [] },
-  rs4: { lift: LIFT, track: rs4.TRACK, make: (E, img, region, id) => rs4.build(E, img, region, id),
+  rs4: { lift: LIFT, track: rs4.TRACK, make: (E, img, region, id, tires) => rs4.build(E, img, region, id, tires),
     pics: (id) => [...['g', 't'].map((k) => [rs4.PLACE[id][k], (w, h) => rs4.picture(k, w, h)]), [rs4.RAMP[id], rs4.ramp]],
     trims: () => [], paint: (id) => px(rs4.RAMP[id], [[0, 0, 1, 1]]), titan: (id) => px(rs4.PLACE[id].t, [[4 / 6, 0, 5 / 6, 1]]) },
 };
@@ -41,7 +41,7 @@ for (const id of ['AU492', 'AU491']) {
   if (K.track) for (let i = 0; i < runs.length; i += 3) for (let o = runs[i] * 2048 + runs[i + 1]; o < runs[i] * 2048 + runs[i + 2]; o++) lit[o] = Math.max(lit[o], K.lift);
   const thinned = (m, t) => ({ ...m, subs: m.subs.map((s) => (s.mat === PAINT ? { ...s, indices: t.indices } : s)) });
   let r, t;
-  if (K.track) { r = K.make(E, lit, region, id); t = thin(r, Math.max(0, sizes(r)[PAINT] - room[PAINT]), { limit: 4 }); r = thinned(r, t); }      // wider: nearly every point is new, merged last
+  if (K.track) { r = K.make(E, lit, region, id, car.mesh('Tires')); t = thin(r, Math.max(0, sizes(r)[PAINT] - room[PAINT]), { limit: 4 }); r = thinned(r, t); }      // wider: nearly every point is new, merged last
   else {
     const make = (m) => K.make(m, E, lit, region, id), over = sizes(make(E))[PAINT] - room[PAINT];
     t = thin(E, Math.max(0, over + 4), { locked: ([x, y]) => (x < -2.55 && y < 0.86) || (x > 2.85 && y < 0.8) }); r = make(thinned(E, t));
@@ -109,12 +109,13 @@ for (const id of ['AU492', 'AU491']) {
       moved.push(...found, ...[0, 1, 2, 3, 4, 5].map((k) => toHalf(half[k] - was[k])));
     } else if (found) cut.push(...found); else own.push(slot, ...v.map(toHalf));
   }
-  const pics = K.pics(id).map(([box, draw]) => {
+  const baked = r.baked;
+  const pics = [...K.pics(id), ...(baked ? [[baked.box, () => baked.grey]] : [])].map(([box, draw]) => {
     const [x, y, w, h] = box;
     for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (region[j * 2048 + i]) throw new Error(id + ': the pictures\' place is in use');
     return { box, grey: pack(draw(w, h)) };
   });
-  out[id] = { tris, own: pack(Uint16Array.from(own)), cut: pack(Uint16Array.from(cut)), ...(moved.length ? { moved: pack(Uint16Array.from(moved)) } : {}), shadow: pack(Uint16Array.from(runs)), pics, trims: K.trims(id), ...(K.titan ? { paint: K.paint(id), titan: K.titan(id) } : {}) };
+  out[id] = { tris, own: pack(Uint16Array.from(own)), cut: pack(Uint16Array.from(cut)), ...(moved.length ? { moved: pack(Uint16Array.from(moved)) } : {}), shadow: pack(Uint16Array.from(runs)), pics, trims: K.trims(id), ...(K.titan ? { paint: [...K.paint(id), ...(baked ? px(baked.box, [[0, 0, 1, 1]]) : [])], titan: K.titan(id) } : {}) };
   console.log(kind, id, 'triangles', JSON.stringify(now), 'of', JSON.stringify(room), 'own points', own.length / 9, 'on the old surface', cut.length / 6, 'moved', moved.length / 12, 'spare', spare.length,
     'merged', t.gone, 'worst', t.curve.at(-1)?.[1], 'shadow runs', runs.length / 3);
 }

@@ -32,6 +32,16 @@ export function viewScene(car, model, name) {
     body: SHINE[name], glass: page.glass.map((v, i) => v + EYE[i]) };
 }
 
+// Audi's car fills its pictures to the edge; the RS4 is wider and is drawn a little smaller in two of them: [scale, x, y]
+const SMALLER = { rs4: { MAINWIZARD0: [0.96, 5.3, 6], MEKKA_COMPASS0: [0.96, 2.9, 4.7] } };
+/** the model with the pictures' cameras for these bumpers */
+export function viewsFor(model, bumpers) {
+  const small = SMALLER[bumpers];
+  if (!small) return model;
+  const views = Object.fromEntries(Object.entries(model.views).map(([n, v]) => { const [k, x, y] = small[n] || [1, 0, 0]; return [n, { ...v, F: k * v.F, cx: k * v.cx + x, cy: k * v.cy + y }]; }));
+  return { ...model, views, small };
+}
+
 /** the materials as the pictures use them */
 export function viewMaterials(from, blackOptic) {
   const m = { ...from };
@@ -51,7 +61,7 @@ export function cpuCamera(car, model, look, blackOptic) {
   const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, car.mesh(n)]));
   const drawn = { materials: viewMaterials(look.materials, blackOptic), rgb: car.image('ATLAS_RGB').img, cube: [d, s, u, d, d, d], cubeWindow: [ws, ws, wu, ws, ws, ws],
     atlas: { width: 2048, height: 2048, channels: atlasBW.length > 2048 * 2048 ? 3 : 1, data: atlasBW } };
-  return { dy, view(name, w, h, low = dy) {
+  return { dy, small: model.small, view(name, w, h, low = dy) {
     const { R, t, C: K, eye, F, cx: mx, cy: my, ...scene } = viewScene(car, model, name);
     const turn = (p) => [R[0] * p[0] + R[1] * p[1] + R[2] * p[2], R[3] * p[0] + R[4] * p[1] + R[5] * p[2], R[6] * p[0] + R[7] * p[1] + R[8] * p[2]];
     return drawCar({ meshes, w, h, ss: w * h < 40000 ? 4 : w * h < 100000 ? 3 : 2, look: { ...drawn, dy: low }, scene: { ...scene, eye, turn,
@@ -106,15 +116,16 @@ function affine([[x0, y0], [x1, y1], [x2, y2]], b) {
 function mainMenu(camera, model, img, blackOptic) {
   const { width: w, height: h } = img, { scale, dx, dy } = model.menu;
   const { data, lamps } = camera.view('MAINWIZARD0', w, h);
-  const put = ([x, y]) => [scale * x + dx, scale * y + dy], low = -camera.dy * DOWN * scale;
+  const [k, kx, ky] = camera.small?.MAINWIZARD0 || [1, 0, 0];                 // the car drawn smaller than Audi's
+  const put = ([x, y]) => [scale * x + dx, scale * y + dy], now = ([x, y]) => [k * x + kx, k * y + ky], low = -camera.dy * DOWN * scale * k;
   const audi = (x, y, c) => {
     const x0 = Math.floor(x - 0.5), y0 = Math.floor(y - 0.5), fx = x - 0.5 - x0, fy = y - 0.5 - y0;
     const px = (a, b) => (a >= 0 && b >= 0 && a < w && b < h ? img.data[4 * (b * w + a) + c] / 255 : 0);
     return (px(x0, y0) * (1 - fx) + px(x0 + 1, y0) * fx) * (1 - fy) + (px(x0, y0 + 1) * (1 - fx) + px(x0 + 1, y0 + 1) * fx) * fy;
   };
-  const toAudi = LAMPS.map((l) => affine(l.to.map(put), l.from.map(put)));
-  const [rx, ry] = [RINGS.shift[0] * scale, RINGS.shift[1] * scale + low];
-  const rings = polyMask(w, h, [RINGS.box.map(put).map(([x, y]) => [x + rx, y + ry])], 1, 0.8);
+  const toAudi = LAMPS.map((l) => affine(l.to.map(put).map(now), l.from.map(put)));
+  const [rx, ry] = [RINGS.shift[0] * scale * k, RINGS.shift[1] * scale * k + low];
+  const rings = polyMask(w, h, [RINGS.box.map(put).map(now).map(([x, y]) => [x + rx, y + ry])], 1, 0.8);
   for (let i = 0; i < w * h; i++) {
     const x = (i % w) + 0.5, y = Math.floor(i / w) + 0.5, a = data[4 * i + 3], m = lamps[i], ring = rings[i];
     if (!a || (!m && !ring)) continue;
@@ -122,7 +133,7 @@ function mainMenu(camera, model, img, blackOptic) {
     for (let c = 0; c < 3; c++) {
       let v = data[4 * i + c];
       if (from) v = v * (1 - m) + audi(from[0], from[1], c) * m * a;
-      if (ring > 0) v = Math.max(v, ring * (blackOptic ? 0.75 * audi(x - rx, y - ry, c) ** 1.5 : audi(x - rx, y - ry, c)));
+      if (ring > 0) v = Math.max(v, ring * (blackOptic ? 0.75 * audi((x - rx - kx) / k, (y - ry - ky) / k, c) ** 1.5 : audi((x - rx - kx) / k, (y - ry - ky) / k, c)));
       data[4 * i + c] = v;
     }
   }

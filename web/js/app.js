@@ -1,7 +1,7 @@
 // The page: load the originals, preview while choosing, build the SD card package.
 import { buildSteps, DEFAULTS, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
-import { carPicture } from './carpics.js';
+import { carPicture, viewsFor } from './carpics.js';
 import { findUpdate, IN_CAR, install, original, restore, update as updateCard } from './car.js';
 import { CarFile } from './kzb.js';
 import { MODELS } from './models.js';
@@ -269,7 +269,7 @@ function show(canvas, { width, height, channels: ch }, px) {
 }
 /** the pictures of the car on the other screens in this look, or Audi's (o: null) */
 function drawPictures(o) {
-  const camera = o && preview.photographer(car, model, o.blackOptic);
+  const camera = o && preview.photographer(car, viewsFor(model, o.bumpers), o.blackOptic);
   for (const p of picCache) show(p.canvas, p.img, o ? carPicture(camera, model, p, o.blackOptic) : p.img.data);
 }
 
@@ -284,7 +284,7 @@ function showBoot(o, play = false) {
   cancelAnimationFrame(bootRun);
   if (!on) return;
   if (o && !shown) return;         // not ready yet
-  const anim = o ? bootLook(originals, model, o.boot, preview.photographer(car, model, o.blackOptic)) : readAnimation(originals[model.boot[opts.boot]]);
+  const anim = o ? bootLook(originals, model, o.boot, preview.photographer(car, viewsFor(model, o.bumpers), o.blackOptic)) : readAnimation(originals[model.boot[opts.boot]]);
   const { order, duration, alpha } = bootFrames(anim), g = $('bootCanvas').getContext('2d');
   for (const l of order) {
     l.canvas = new OffscreenCanvas(l.img.w, l.img.h);

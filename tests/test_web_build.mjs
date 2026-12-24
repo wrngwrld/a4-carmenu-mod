@@ -376,7 +376,7 @@ for (const m of Object.values(MODELS)) for (const kind of ['sline', 'rs4']) {
     for (let i = 0; i < b[name].length; i++) if (b[name][i] !== plain[name][i] && !(i >= L.base && i < end) && !(i >= at.off && i < at.off + at.length) && !(wide && i >= lo && i < hi)) else_++;
     check(`${what}: nothing else changed`, else_ === 0, else_);
     const wheel = (c) => { const t = c.mesh('Tires'); let v = 0; for (let i = 2; i < t.positions.length; i += 3) v = Math.max(v, t.positions[i]); return v; }, out = wheel(car) - wheel(new CarFile(plain[name], m));
-    check(`${what}: wheels ${wide ? 'moved out' : 'where they were'}`, wide ? Math.abs(out - 0.036) < 0.003 : out === 0, out);
+    check(`${what}: wheels ${wide ? 'moved out' : 'where they were'}`, wide ? Math.abs(out - 0.055) < 0.003 : out === 0, out);
     const flank = (g, x) => { let v = 0; for (const s of g.subs) for (const i of s.indices) if (Math.abs(g.positions[3 * i] - x) < 0.15 && g.positions[3 * i + 1] < 0.75) v = Math.max(v, g.positions[3 * i + 2]); return v; };
     check(`${what}: doors as before`, Math.abs(flank(N, 0) - flank(E, 0)) < 0.002, flank(N, 0) - flank(E, 0));
     if (wide) check(`${what}: wider at the wheels`, flank(N, 1.45) - flank(E, 1.45) > 0.02, flank(N, 1.45) - flank(E, 1.45));

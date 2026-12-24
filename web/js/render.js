@@ -443,7 +443,7 @@ export class Preview {
   /** takes the pictures of the other screens in the present look, as cpuCamera in carpics.js */
   photographer(car, model, blackOptic) {
     const { look } = this, materials = viewMaterials(look.materials, blackOptic);
-    return { dy: look.dy, view: (name, w, h, dy = look.dy) => {
+    return { dy: look.dy, small: model.small, view: (name, w, h, dy = look.dy) => {
       this.look = { ...look, materials, dy };
       try { return this.photo(viewScene(car, model, name), w, h, name === 'MAINWIZARD0'); } finally { this.look = look; }
     } };

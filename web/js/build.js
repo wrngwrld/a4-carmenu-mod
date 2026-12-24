@@ -6,7 +6,7 @@ import { CarFile, MAT, MAT_NAMES, P } from './kzb.js';
 import { colourHeader, encodePngExact, NATIVE } from './png.js';
 import { inScene } from './render.js';
 import { bootLook, packAnimation } from './boot.js';
-import { carPicture, cpuCamera } from './carpics.js';
+import { carPicture, cpuCamera, viewsFor } from './carpics.js';
 import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
 import { carPages } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
@@ -372,7 +372,7 @@ export function pictures(bytes, model, file) {
 }
 
 /** what the pictures are drawn with, see carpics.js: once for all of them. base: from baseCar */
-export const pictureCamera = ({ car, atlas: px }, model, opts) => cpuCamera(car, model, { materials: materials(car, opts),
+export const pictureCamera = ({ car, atlas: px }, model, opts) => cpuCamera(car, viewsFor(model, opts.bumpers), { materials: materials(car, opts),
   atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts) }, opts.blackOptic);
 
 /** one file's pictures, drawn anew. camera: from pictureCamera */

@@ -352,6 +352,10 @@ painted into places of the body texture that nothing uses.
 on several photos at once, which gives their place in space, and the surfaces were drawn between them
 (`tools/bumpers/rs4_parts.json`). Honeycomb grille and intakes are painted; there are black grilles beside the lamps and no A4
 badge. From the lamps to the doors the body is wider, up to the real car's 1866 mm, and the wheels move out with it.
+The new panels have their own picture in a place of the body texture that nothing uses, as fine as
+Audi's own: `tools/bumpers/bake.mjs` works out how much sky and ground each point sees, and the rule from that to a
+brightness is fitted to Audi's bumpers, so that the shading matches; gaps, lids and sensors are drawn in. The light
+directions of the large panels are one low polynomial each, which cannot have waves.
 `tools/bumpers/refine.mjs` splits Audi's triangles only where the new shape bends, then the flat ones are merged until all
 fits. In `web/data/rs4.json` a point of the wider body is three of the file's points, two weights and how far it moves, so
 there is no Audi data in it either. With the black optic the trims stay a dark grey, or a black car would show nothing of
