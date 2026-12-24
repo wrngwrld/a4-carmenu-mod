@@ -16,6 +16,7 @@ import { toHalf } from '../web/js/wheels.js';
 import * as rs4 from './bumpers/rs4.mjs';
 import { build, LIFT, opening, shadow, SPOT, TRIMS } from './bumpers/sline_front.mjs';
 import { buildRear, rearPicture, SPOTR, TRIMSR } from './bumpers/sline_rear.mjs';
+import { grille } from './bumpers/sline_grille.mjs';
 import { thin } from './bumpers/thin.mjs';
 
 const dir = process.argv[2] || 'files', PAINT = 336;
@@ -26,7 +27,7 @@ const px = ([x, y, w, h], parts) => parts.map(([a, b, c, d]) => [Math.ceil(x + a
 /** per kind: the mesh, how bright the old openings' shadow becomes, pictures in the body texture [place, what draws them], and
  *  which parts of them are trim or paint */
 const KINDS = {
-  sline: { lift: LIFT, make: (m, E, img, region, id) => buildRear(build(m, img, region, id), E, id),
+  sline: { lift: LIFT, make: (m, E, img, region, id) => grille(buildRear(build(m, img, region, id), E, id), E),
     pics: (id) => [[SPOT[id], opening], [SPOTR[id], rearPicture]], trims: (id) => [...px(SPOT[id], TRIMS), ...px(SPOTR[id], TRIMSR)], paint: () => [] },
   rs4: { lift: LIFT, track: rs4.TRACK, make: (E, img, region, id, tires) => rs4.build(E, img, region, id, tires),
     pics: (id) => [...['g', 't'].map((k) => [rs4.PLACE[id][k], (w, h) => rs4.picture(k, w, h)]), [rs4.RAMP[id], rs4.ramp]],

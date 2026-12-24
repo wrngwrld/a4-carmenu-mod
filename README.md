@@ -341,9 +341,10 @@ texture is a plain front view of the wheel, so any design can be painted there. 
 place, moves the tyre's inner rings outwards and keeps the hub cap's texels from the car's own file.
 
 **S line bumpers (`web/js/bumpers.js`).** Front and rear bumper of model year 2019, modelled by `tools/make_bumpers.mjs` from
-outlines measured on photos; Audi's grille stays. The mesh in the file has a fixed number of triangles per material, and
+outlines measured on photos. Audi's grille slats stay; each gets a new front edge with the 2019 car's inserts and creases, and
+there are ribs between them (`tools/bumpers/sline_grille.mjs`). The mesh in the file has a fixed number of triangles per material, and
 Audi's has no hidden ones to spare: the new parts take the old bumpers' place, matt ones go to the plastic (which has
-room), and about 950 more come from merging triangles where the body is nearly flat (normals within 1 degree, texture
+room), and about 1400 more come from merging triangles where the body is nearly flat (normals within 1 degree, texture
 within 1 texel). `web/data/sline.json` has no Audi data: which triangles change, the new parts' own points, and for cuts
 in Audi's surface only between which three of the file's points they lie. The intakes' honeycomb and the diffuser are
 painted into places of the body texture that nothing uses.
