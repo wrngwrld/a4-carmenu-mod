@@ -16,7 +16,6 @@ import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, UNIT 
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
-  finish: 'metallic',      // 'solid' | 'metallic': more light and shade in the colour
   gloss: 0.75,             // the paint's reflections: how strong and how sharp
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
   wheels: 'rotor',         // rim design: 'a4' (Audi's for this car) | an own one (OWN in wheels.js) | another car's (RIMS in rims.js; 'a5' in the A4s: with its tyre)
@@ -61,14 +60,14 @@ function hexToRgb(hex) {
  *  texels. `rgb`: the texture has to be a colour one (neutral paints keep a grey one). */
 function paintModel(opts) {
   const c = hexToRgb(opts.paint), max = Math.max(...c), min = Math.min(...c), sat = max > 0.02 ? (max - min) / max : 0;
-  const rgb = sat > 0.07 && max - min > 0.015, metallic = opts.finish !== 'solid';
+  const rgb = sat > 0.07 && max - min > 0.015;
   const white = Math.pow(max, 6) * (1 - sat);                    // white needs more base light, or it reads as silver
-  // Metallic: little base light and much from the lamps, so that the colour changes over the panels. On dark paints that hardly
-  // shows, but it would take light from the headlights
-  const a = metallic ? 0.22 + 0.18 * (1 - max) ** 2 + 0.6 * white : 0.4 + 0.42 * white, d = metallic ? 1 - 0.25 * white : 0.85 - 0.1 * white;
+  // as a metallic paint: little base light and much from the lamps, so that the colour changes over the panels. On dark paints that
+  // hardly shows, but it would take light from the headlights
+  const a = 0.22 + 0.18 * (1 - max) ** 2 + 0.6 * white, d = 1 - 0.25 * white;
   const shine = opts.gloss < 0.55 ? (0.96 * opts.gloss) / 0.55 : 0.96 + 0.2 * (opts.gloss - 0.55);
-  const k = shine * (0.62 - (metallic ? 0.24 : 0.2) * sat - 0.24 * white);         // what is reflected is white: on a colour less of it, or that turns milky
-  return { paint: rgb ? c : [max, max, max], rgb, white, metallic, ambient: [a, a, a], diffuse: [d, d, Math.min(1, d + 0.02)], cube: [k, k, k + 0.02 * shine],
+  const k = shine * (0.62 - 0.24 * sat - 0.24 * white);         // what is reflected is white: on a colour less of it, or that turns milky
+  return { paint: rgb ? c : [max, max, max], rgb, white, ambient: [a, a, a], diffuse: [d, d, Math.min(1, d + 0.02)], cube: [k, k, k + 0.02 * shine],
     lamps: [0.08, 0.08, 0.08] };                               // the lamps' own spots are soft and grey: their light is in the reflections
 }
 
@@ -143,12 +142,11 @@ export function atlasMasks(car) {
 /** the colours of the body's texels for every brightness of Audi's (256 times [r, g, b], 0..255); step: coarser levels.
  *  Audi's texture is about 0.34 on the body and carries the shading of the panels: a colour gets deeper in the shade, not only darker */
 export function paintTable(opts, step = 1) {
-  const { paint, white, metallic } = paintModel(opts), top = 0.9 - 0.16 * white, gain = metallic ? 1.35 - 0.35 * white : 1;
-  const [deep, full, light] = metallic ? [0.3, 1, 0.15] : [0.25, 1, 0.12];
+  const { paint, white } = paintModel(opts), top = 0.9 - 0.16 * white, gain = 1.35 - 0.35 * white;
   return Array.from({ length: 256 }, (_, v) => {
     const k = (Math.floor(v / step) * step) / 255 / 0.34, t = Math.min(1, k), over = clamp01(k - 1);
     return paint.map((p) => {
-      const c = 0.012 + 0.988 * p, colour = c ** (1 + deep * (1 - t)) * t ** 1.15 * full + light * over * (0.7 * c + 0.3);
+      const c = 0.012 + 0.988 * p, colour = c ** (1 + 0.3 * (1 - t)) * t ** 1.15 + 0.15 * over * (0.7 * c + 0.3);
       const plain = (0.03 + 0.97 * p) * (top * Math.min(1, k ** 1.15) + 0.16 * clamp01(k ** 1.15 - 1));             // white: only darker
       return Math.round(255 * Math.min(1, gain * (colour * (1 - white) + plain * white)));
     });

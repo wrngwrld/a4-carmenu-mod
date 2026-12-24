@@ -70,7 +70,6 @@ async function page() {
   const changed = async (what, fresh = [0, 3]) => { const now = await p.seen(); check(`${what} is to be seen`, fresh.every((i) => now[i] !== was[i]), now.join()); was = now; };
   check('starts with 20 inch', await p.text('rimOut') === '20″', await p.text('rimOut'));
   await p.tap('#swatches [data-v="#1f4f9a"]'); await changed('paint');
-  await p.tap('#finish [data-v=solid]'); await changed('solid paint'); await p.tap('#finish [data-v=metallic]'); await changed('metallic paint');
   await p.tap('#blackOptic'); await changed('chrome trim');
   for (const v of ['yspoke', 'blade', 'fork', 'a4']) { await p.tap(`#wheels [data-v=${v}]`); await changed(v); }
   for (const v of ['a5', 'rQ2', 'rQ5', 'rQ7']) { await p.tap(`#otherRims [data-v=${v}]`); await changed(v); check(`${v} is named`, /Audi's rim of the/.test(await p.text('wheelsHint'))); }
@@ -127,7 +126,7 @@ async function page() {
 
 async function exact() {
   const { url, close } = await serve(), p = await tab({ width: 1300, height: 1000 });
-  const LOOKS = [{ paint: '#000000' }, { paint: '#8a0f12', gloss: 0.3, wheels: 'a4', lowerCm: 0 }, { paint: '#1f4f9a', finish: 'solid', blackOptic: false }, { paint: '#e9e9e6', gloss: 0.9 }];
+  const LOOKS = [{ paint: '#000000' }, { paint: '#8a0f12', gloss: 0.3, wheels: 'a4', lowerCm: 0 }, { paint: '#1f4f9a', blackOptic: false }, { paint: '#e9e9e6', gloss: 0.9 }];
   const cars = readdirSync(ROOT + 'files').flatMap((f) => /^CARMENU_(AU\d+)\.orig\.kzb$/.exec(f)?.[1] || []);
   for (const [k, id] of cars.entries()) {
     const looks = id === 'AU492' ? LOOKS : [LOOKS[k % 4], LOOKS[(k + 1) % 4]];

@@ -52,7 +52,7 @@ function loadOpts() {
     const kept = JSON.parse(localStorage.getItem('a4carmenu.opts') || '{}'), o = { ...DEFAULTS, ...kept };
     if (kept.wheels && !kept.rimSize) o.rimSize = rimSize({ wheels: kept.wheels });      // from before sizes could be chosen: as it was
     if (!BUMPERS[o.bumpers]) o.bumpers = DEFAULTS.bumpers;
-    delete o.track; delete o.rims; delete o.rearLights;  // options of v1.0 and v1.1
+    delete o.track; delete o.rims; delete o.rearLights; delete o.finish;  // options of v1.0, v1.1 and v1.5-beta2
     return o;
   } catch { return { ...DEFAULTS }; }
 }
@@ -389,7 +389,6 @@ function syncControls() {
   const preset = SWATCHES.find(([, hex]) => hex === opts.paint);
   $('paintHex').textContent = preset ? preset[0] : opts.paint.toUpperCase();
   for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.v ? b.dataset.v === opts.paint : !preset);
-  markSeg('finish', opts.finish);
   $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
   $('blackOptic').checked = opts.blackOptic;
   const stock = $('wheels').querySelector('[data-v=a4]'), from = rimFile(opts.wheels), haveDonor = !from || !!originals[from];
@@ -442,7 +441,6 @@ function controls() {
   for (const id of ['gloss', 'rimSize', 'lowerCm', 'windowTint']) {
     $(id).oninput = (e) => { opts[id] = +e.target.value; update(); };
   }
-  $('finish').onclick = (e) => { if (e.target.dataset.v) { opts.finish = e.target.dataset.v; update(); } };
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
   for (const [v, label] of [['a5', 'A5'], ...Object.entries(RIMS).map(([k, r]) => [k, r.label])]) { const b = document.createElement('button'); b.dataset.v = v; b.textContent = label; $('otherRims').append(b); }
   $('wheels').onclick = $('otherRims').onclick = (e) => {
@@ -525,7 +523,7 @@ async function sharePicture() {
 // ------------------------------------------------------------------ package
 
 function summary(m, o) {
-  return [m.label, `paint ${o.paint} ${o.finish}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
+  return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
     `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
 }

@@ -19,7 +19,7 @@ const PAINTS = ['#000000', '#3c3f44', '#a9adb2', '#e9e9e6', '#14223f', '#1f4f9a'
 
 let bad = 0, all = 0;
 for (const m of Object.values(MODELS).filter((x) => !only || x.id === only)) for (let k = 0; k < count; k++) {
-  const opts = optionsFor(m, { ...DEFAULTS, paint: random() < 0.5 ? pick(PAINTS) : '#' + Math.floor(random() * 0xffffff).toString(16).padStart(6, '0'), finish: pick(['solid', 'metallic']), gloss: between(0.2, 0.9),
+  const opts = optionsFor(m, { ...DEFAULTS, paint: random() < 0.5 ? pick(PAINTS) : '#' + Math.floor(random() * 0xffffff).toString(16).padStart(6, '0'), gloss: between(0.2, 0.9),
     blackOptic: random() < 0.5, wheels: pick(['a4', 'a4', 'a5', ...Object.keys(OWN), ...rimsFor(m)]), rimSize: Math.round(between(17, 24)), bumpers: pick(['a4', 'sline', 'rs4']),
     lowerCm: Math.round(between(0, 31)), windowTint: between(0.3, 0.95), boot: pick(['off', 'a4', 'quattro']) });
   const log = [];

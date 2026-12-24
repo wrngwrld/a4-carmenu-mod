@@ -113,14 +113,11 @@ if (built) {
     check(`gloss ${gloss}: no seam where top and sides meet`, Math.abs(top[100] - side[100]) < 20 && Math.abs(top[256 * 128] - side[0]) < 20, [top[100], top[256 * 128], side[0]].join());
   }
 }
-// solid or metallic: another light on the paint, the same on the headlights' glass; the material stays neutral
+// the light on the paint is neutral, for the headlights that share its material, and a coloured car gets more of it from the lamps than a black one
 if (built) {
-  const of = async (o) => new CarFile((await buildAll(orig, model, wheels, { ...DEFAULTS, ...o })).CARMENU_AU492, model);
-  for (const paint of ['#8a0f12', '#000000']) {
-    const [solid, metallic] = [await of({ paint, finish: 'solid' }), await of({ paint, finish: 'metallic' })].map((f) => f.material(MAT.PAINT));
-    check(`${paint}: metallic has more from the lamps and less base light`, metallic.diffuse[0] > solid.diffuse[0] && metallic.ambient[0] <= solid.ambient[0], JSON.stringify([solid, metallic]));
-    check(`${paint}: neutral, for the headlights`, [solid, metallic].every((m) => m.ambient[0] === m.ambient[2] && Math.abs(m.diffuse[0] - m.diffuse[2]) < 0.03 && m.spec[0] === m.spec[2]));
-  }
+  const [red, black] = (await Promise.all(['#8a0f12', '#000000'].map((paint) => buildAll(orig, model, wheels, { ...DEFAULTS, paint })))).map((f) => new CarFile(f.CARMENU_AU492, model).material(MAT.PAINT));
+  check('paint: neutral light', [red, black].every((m) => m.ambient[0] === m.ambient[2] && Math.abs(m.diffuse[0] - m.diffuse[2]) < 0.03 && m.spec[0] === m.spec[2]), JSON.stringify([red, black]));
+  check('paint: black keeps light for its headlights, a colour turns milky with much reflection', black.ambient[0] > red.ambient[0] + 0.05 && black.cube[0] > red.cube[0] + 0.1, JSON.stringify([red, black]));
 }
 // white: brighter than Audi's silver, still a grey texture; the headlights stay
 if (built) {

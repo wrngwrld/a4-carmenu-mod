@@ -104,7 +104,7 @@ dark floor, on top one large panel that is brighter at one end, softer with less
 Audi's, which hard edges of light would show). The file's list of which picture is on which side
 (`Textures/Car_Cube_Map`) gives the lit side's picture to the four black ones; as it is the same all around, none can be in the wrong
 place. Coloured paints reflect less (the light is white, too much of it turns them milky) and get deeper, not only darker, in the shade.
-*Metallic* takes base light away and gives more to the lamps, so that the colour changes over the panels. All of that is in the
+As on a metallic paint there is little base light and much from the lamps, so that the colour changes over the panels. All of that is in the
 body texture and in neutral material values, because the headlights share the paint's material: a coloured shine would colour them, too.
 
 Where the reflections are looked up from in drive select (`ReflectionAdjustment_DS`) is zero in the A5 Sportback's file, and in the left-hand drive Q5
