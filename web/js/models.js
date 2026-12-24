@@ -26,7 +26,7 @@ const CUBE = { 'Cubemap/minus_z.png': 'Cubemap/Mo_2/carCube_minus_z.png', 'Cubem
   'Cubemap_Window/grau.png': 'Cubemap/Window/carCube_grau.png', 'Cubemap_Window/plus_y.png': 'Cubemap/Window/carCube_plus_y.png',
   'Gridtexture/grid_new.png': 'Gridtexture/car_grid_new.png', 'Overlays_AU491/Saule_rechts.png': 'Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'WeicheMaske2.png' };
 // the three A5: headlights, their picture from above, the third brake light, grey tones for parts inside; no roof rails
-const A5 = { scene: 'A5', tint: 0.3, low: { max: 15, lean: 10, by: 4 }, rims: { min: 17, max: 23, audi: 20 }, keep: [[415, 770, 860, 934], [750, 925, 865, 1000], [803, 1253, 1000, 1275], [1246, 1483, 1360, 1500]],
+const A5 = { scene: 'A5', tint: 0.3, low: { max: 17, lean: 10, by: 4 }, rims: { min: 17, max: 23, audi: 20 }, keep: [[415, 770, 860, 934], [750, 925, 865, 1000], [803, 1253, 1000, 1275], [1246, 1483, 1360, 1500]],
   housing: [[941, 1093], [1295, 1087], [1295, 1203], [1342, 1242], [1323, 1261], [1210, 1238], [1062, 1199], [938, 1121]],      // the headlights' inside
   frame: [510, 935, 840, 1186], rails: [],
   bootLabels: { a4: 'A5', quattro: 'A5 quattro' } };
@@ -154,7 +154,7 @@ export const MODELS = {
     boot: { quattro: 'A4_allroad_quattro_NavigationPlus' },
     bootSums: {
       A4_allroad_quattro_NavigationPlus: '08c0d5485012e258212e48a2e814a426a1a688f55a6a2a54c473dfde3cf85a96' },
-    cladding: true, bootDx: { quattro: -51 }, bootLabels: { quattro: 'A4 allroad' },
+    cladding: true, low: { max: 19, lean: 11, by: 3 }, bootDx: { quattro: -51 }, bootLabels: { quattro: 'A4 allroad' },
     meshes: { Exterior: 'AU_496_Exterior', Glas: 'AU492_Glas', Interior: 'AU_496_Interior', Tires: 'AU_496_Tires', Reflection: 'AU_496_Reflectionmodel' },
     images: { ATLAS: 'Car_Tex/AU496_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU492_Atlas_RGB.png' },
     nodes: nodes(['AU496/b9/Au496/', 'AU496_RHD/b9/Au496/'], ['Exterior', 'Glas', 'Interior']),
@@ -239,7 +239,7 @@ export const MODELS = {
     bootSums: {
       A5_NavigationPlus: 'db75657b9a64eb1cb39181ef6b4c13cfe56864fa56fd43227bc80d69501d7460',
       A5_quattro_NavigationPlus: 'fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec' },
-    ...A5, front: { x: 347.4, y: 1447.8 }, glassSwapped: true, low: { max: 15, lean: 9, by: 4 },
+    ...A5, front: { x: 347.4, y: 1447.8 }, glassSwapped: true, low: { max: 17, lean: 9, by: 4 },
     meshes: { Exterior: 'AU494_Exterior', Glas: 'AU494_Glas', Interior: 'AU494_Interior', Tires: 'AU494_Tires', Reflection: 'AU494_ReflModel' },
     images: { ...CUBE, ATLAS: 'Car_Tex/AU494_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU494_Atlas_RGB_512x.png' },
     nodes: nodes(['AU494/A5/AU494/AU494_', 'AU494_car_RHD/A5/AU494/AU494_'], ['Exterior', 'Glas', 'Interior']),
@@ -326,7 +326,7 @@ export const MODELS = {
     bootSums: {
       Q2_NavigationPlus: 'ca9e9a31dfe8694c98c0ffb014d1f1121331397a2e68be33b60548b93f7c868f',
       Q2_quattro_NavigationPlus: 'e6d372860a13f3602319a6fa2e7ee155b44db256f74e556e05c340a2706a8357' },
-    ...Q, scene: 'Q2', unit: 574.7, rims: { min: 17, max: 22, audi: 19, start: 19 }, front: { x: 174.8, y: 702.4 }, bootBox: { x: 88, y: 36, w: 492, h: 386 }, bootDx: { a4: 0, quattro: -69 }, bootLabels: { a4: 'Q2', quattro: 'Q2 quattro' },
+    ...Q, scene: 'Q2', unit: 574.7, low: { max: 24, lean: 14, by: 3 }, rims: { min: 17, max: 22, audi: 19, start: 19 }, front: { x: 174.8, y: 702.4 }, bootBox: { x: 88, y: 36, w: 492, h: 386 }, bootDx: { a4: 0, quattro: -69 }, bootLabels: { a4: 'Q2', quattro: 'Q2 quattro' },
     meshes: { Exterior: 'AU276_Exterieur', Glas: 'AU276_Glass', Interior: 'AU276_Interior', Tires: 'AU276_Tires', Reflection: 'AU276_Reflection' },
     images: { ...CUBE, 'Overlays_AU491/Saule_rechts.png': 'Overlays/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png', ATLAS: 'Car_Tex/Q1_Atlas_BW_1024.png', ATLAS_RGB: 'Car_Tex/Q1_Atlas_RGB_1024.jpg' },
     nodes: nodes(['AU276_car/Q7/Q2/AU276_', 'AU276_car_RHD/Q7/AU276_'], ['Exterior', 'Glass', 'Interior']),
@@ -369,7 +369,7 @@ export const MODELS = {
     bootSums: {
       Q5_NavigationPlus: 'dee071cea6f4a9a287c898642bd00f5129a04def704df9c1ffef08b3befa0e9f',
       Q5_quattro_NavigationPlus: '08dbb005398fbf4070942bdf686e1d5cc76b035cb0b10e07abb836ce62d83722' },
-    ...Q, scene: 'Q5', unit: 615.8, rims: { min: 18, max: 24, audi: 20, start: 21 }, front: { x: 339.6, y: 1448.5 }, bootBox: { x: 88, y: 36, w: 492, h: 386 }, bootDx: { a4: -16, quattro: -71 }, bootLabels: { a4: 'Q5', quattro: 'Q5 quattro' },
+    ...Q, scene: 'Q5', unit: 615.8, low: { max: 25, lean: 14, by: 3 }, rims: { min: 18, max: 24, audi: 20, start: 21 }, front: { x: 339.6, y: 1448.5 }, bootBox: { x: 88, y: 36, w: 492, h: 386 }, bootDx: { a4: -16, quattro: -71 }, bootLabels: { a4: 'Q5', quattro: 'Q5 quattro' },
     meshes: { Exterior: 'AU426_Exterieur', Glas: 'AU426_Glass', Interior: 'AU426_Interior', Tires: 'AU426_Tires', Reflection: 'AU426_Reflection' },
     images: { ...CUBE, ATLAS: 'Car_Tex/AU426_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU426_Atlas_RGB.png' },
     nodes: nodes(['Q5_car/Q5/Q5_new/Q5_', 'Q5_car_RHD/Q5/Q5_'], ['Exterior', 'Glass', 'Interior']),
@@ -416,7 +416,7 @@ export const MODELS = {
     boot: { quattro: 'Q7_quattro_NavigationPlus' },
     bootSums: {
       Q7_quattro_NavigationPlus: '66ff25992a3da6fd98e7a5bd82fbfbe6c7681ac47f7a8bef4374331420313e74' },
-    ...Q, scene: 'Q7', unit: 667.2, rims: { min: 20, max: 24, audi: 22, start: 22 }, front: { x: 339.4, y: 1446.5 }, bootBox: { x: 88, y: 36, w: 492, h: 396 }, bootLabels: { quattro: 'Q7 quattro' },
+    ...Q, scene: 'Q7', unit: 667.2, low: { max: 31, lean: 16, by: 3 }, rims: { min: 20, max: 24, audi: 22, start: 22 }, front: { x: 339.4, y: 1446.5 }, bootBox: { x: 88, y: 36, w: 492, h: 396 }, bootLabels: { quattro: 'Q7 quattro' },
     meshes: { Exterior: 'Q7_Exterior', Rear: 'Q7_Rearlights', Glas: 'Q7_Glass', Interior: 'Q7_Interior', Tires: 'Q7_tires', Reflection: 'Q7_Reflectionmodel' },
     images: { ...CUBE, ATLAS: 'Car_Tex/Q7_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/Q7_Atlas_RGB.png' },
     nodes: nodes(['Q7_car/Q7/Q7_new/Q7_', 'Q7_car_RHD/Q7/Q7_'], ['Exterior', 'Glass', 'Interior', 'Rearlights']),

@@ -12,7 +12,7 @@ import { carPages } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
-import { DONOR, isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, TRACK, UNIT } from './wheels.js';
+import { DONOR, isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, UNIT } from './wheels.js';
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
@@ -21,8 +21,7 @@ export const DEFAULTS = {
   wheels: 'rotor',           // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493) | 'yspoke' | 'rotor' | 'blade' | 'fork', see wheels.js
   rimSize: 20,             // inches, 17..23
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4', see bumpers.js
-  track: 0,                // mm wider (or narrower) on each side, -20..80
-  lowerCm: 9,              // 0..15, the Q models 0..20
+  lowerCm: 9,              // from 0 down to the ground, see lowest in wheels.js
   windowTint: 0.82,        // glass opacity, stock 0.6
   boot: 'off',             // boot animation: 'off' (left as it is) | 'a4' | 'quattro' (the lettering), see boot.js
 };
@@ -44,8 +43,7 @@ export function optionsFor(model, opts) {
   if (RIMS[o.wheels] && sameRim(model.id, RIMS[o.wheels].car)) o.wheels = 'a4';       // the car's own
   if (o.boot !== 'off' && !model.boot[o.boot]) o.boot = model.boot.quattro ? 'quattro' : 'off';
   o.rimSize = rimSize(o, model.rims);
-  o.lowerCm = Math.min(lowest(model).max, o.lowerCm);
-  o.track = Math.max(TRACK.min, Math.min(TRACK.max, Math.round(o.track || 0)));
+  o.lowerCm = Math.min(lowest(model, o.bumpers).max, o.lowerCm);
   o.windowTint = Math.max(stockTint(model), o.windowTint);
   return o;
 }
@@ -120,7 +118,7 @@ export function materials(car, opts) {
 }
 
 /** how far the body is lowered, in the model's units; the Q models are drawn to other scales (model.unit: mm) */
-export const lowerUnits = (opts, model = {}) => (opts ? Math.max(0, Math.min(lowest(model).max, opts.lowerCm)) * LOWER_PER_CM * (model.unit ? UNIT / model.unit : 1) : 0);
+export const lowerUnits = (opts, model = {}) => (opts ? Math.max(0, Math.min(lowest(model, opts.bumpers).max, opts.lowerCm)) * LOWER_PER_CM * (model.unit ? UNIT / model.unit : 1) : 0);
 
 const masksCache = new WeakMap();
 /** what the body texture's texels are (computed once per file): 0 untouched, 1 body, 2 grille frame / roof rails (and

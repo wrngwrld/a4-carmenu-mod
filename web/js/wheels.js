@@ -206,34 +206,31 @@ export function resize(bytes, model, opts) {
   return out;
 }
 
-/** the lowest a car can go in cm, and from where on its wheels lean in at the top (as with an air suspension), by how many degrees at
- *  the lowest. The Q models have more room */
-export const LOW = { a4: { max: 15, lean: 11, by: 3 }, q: { max: 20, lean: 14, by: 3 } };
-export const lowest = (model) => model.low || (model.unit ? LOW.q : LOW.a4);
+/** the lowest a car can go in cm: down to the ground, as with an air suspension; and from where on its wheels lean in at the top, by how
+ *  many degrees at the lowest at least. The RS4's sills are lower */
+const LOW = { max: 20, lean: 11, by: 3 }, RS4 = 17;
+export const lowest = (model, bumpers) => { const low = model.low || LOW; return bumpers === 'rs4' ? { ...low, lean: 9, max: Math.min(low.max, RS4) } : low; };
 /** how much the wheels lean, in degrees */
-export const camber = (model, lowerCm) => { const { max, lean, by } = lowest(model); return (by * Math.max(0, Math.min(max, lowerCm) - lean)) / (max - lean); };
+export const camber = (model, lowerCm, bumpers) => { const { max, lean, by } = lowest(model, bumpers); return (by * Math.max(0, Math.min(max, lowerCm) - lean)) / (max - lean); };
 
 const CELL = 0.008, GAP = 0.004, WIDER = 0.045;                // measuring grid; what stays free under the wing; how far wheels may move out at most
-/** the track in mm for each side: 0 is Audi's */
-export const TRACK = { min: -20, max: 80 };
-const MOST = Math.tan((14 * Math.PI) / 180);                  // and they never lean more than this
-/** the car menu file with the chosen track (opts.track). Where a wing is in the way the wheel leans in at the top, around its hub, just
- *  so much that it fits below, each axle by itself. The wheels of a very low car lean a little anyway and stand flush with the wings.
+const MOST = Math.tan((5 * Math.PI) / 180);                   // more would look odd
+/** the car menu file with the wheels of a very low car flush with the wings: they lean in at the top, around their hubs, a little or as
+ *  much as it takes to fit under the wing (up to a limit, then they move in), each axle by itself.
  *  dy: how far the body is lowered, in the model's units */
 export function lean(bytes, model, opts, dy) {
-  const slope = Math.tan((camber(model, opts.lowerCm) * Math.PI) / 180);
-  const track = Math.max(TRACK.min, Math.min(TRACK.max, opts.track || 0)) / (model.unit || UNIT);
-  if (!slope && !track) return bytes;
+  const slope = Math.tan((camber(model, opts.lowerCm, opts.bumpers) * Math.PI) / 180);
+  if (!slope) return bytes;
   const out = Uint8Array.from(bytes), dv = new DataView(out.buffer), src = new CarFile(bytes, model), L = src.meshLayout(TIRES), T = src.mesh(TIRES), E = src.mesh('Exterior');
   const centre = wheelCentres(T, MAT.RUBBER), wide = T.positions.reduce((q, v, i) => (i % 3 === 2 ? Math.max(q, v) : q), 0);
-  const shift = {}, tilt = {};
+  const shift = {}, tilt = {}, limit = {};
   for (const k of ['-11', '11']) {                               // the front and the rear wheel on the side z > 0
     const [cx, cy] = centre[k], n = Math.ceil((2.6 * cy) / CELL), x0 = cx - 1.3 * cy, skin = new Float32Array(n * n).fill(-9), wheel = new Float32Array(n * n).fill(-9);
-    // the outermost point of each cell of a side view
-    const paint = (buf, p) => {
+    // the outermost point of each cell of a side view (paint), or the highest of a view from above (over)
+    const draw = (buf, p, rows) => {
       const e = [p[1][0] - p[0][0], p[1][1] - p[0][1]], f = [p[2][0] - p[0][0], p[2][1] - p[0][1]], area = e[0] * f[1] - e[1] * f[0];
       if (Math.abs(area) < 1e-9) return;
-      const range = (a, o) => [Math.max(0, Math.floor((Math.min(p[0][a], p[1][a], p[2][a]) - o) / CELL)), Math.min(n - 1, Math.ceil((Math.max(p[0][a], p[1][a], p[2][a]) - o) / CELL))];
+      const range = (a, o) => [Math.max(0, Math.floor((Math.min(p[0][a], p[1][a], p[2][a]) - o) / CELL)), Math.min((a ? rows : n) - 1, Math.ceil((Math.max(p[0][a], p[1][a], p[2][a]) - o) / CELL))];
       const [xa, xb] = range(0, x0), [ya, yb] = range(1, 0);
       for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
         const X = (x + 0.5) * CELL + x0 - p[0][0], Y = (y + 0.5) * CELL - p[0][1], u = (X * f[1] - Y * f[0]) / area, w = (e[0] * Y - e[1] * X) / area;
@@ -242,6 +239,7 @@ export function lean(bytes, model, opts, dy) {
         if (z > buf[y * n + x]) buf[y * n + x] = z;
       }
     };
+    const paint = (buf, p) => draw(buf, p, n), over = (buf, p) => draw(buf, p, Math.ceil(1.7 / CELL));
     const near = (p) => p.some((q) => Math.abs(q[0] - cx) < 1.3 * cy) && p.every((q) => q[2] > 0);
     const corner = (g, i) => [g.positions[3 * i], g.positions[3 * i + 1], g.positions[3 * i + 2]];
     for (const { mat, indices } of E.subs) {
@@ -261,15 +259,29 @@ export function lean(bytes, model, opts, dy) {
     const cells = [];
     for (let i = 0; i < n * n; i++) if (skin[i] > 0 && wheel[i] > 0) cells.push([skin[i] - wheel[i] - GAP, (Math.floor(i / n) + 0.5) * CELL - cy]);
     const room = (s) => cells.reduce((q, [free, up]) => Math.min(q, free + up * s), 9);
-    const axle = k[0] === '-' ? -1 : 1, base = slope && cells.length ? Math.min(room(slope), WIDER) : 0, want = base + track;
+    const axle = k[0] === '-' ? -1 : 1, want = cells.length ? Math.max(0, Math.min(room(slope), WIDER)) : 0;
     let s = slope;
-    for (const [free, up] of cells) if (up > 0.1 * cy && want - free > up * s) s = Math.min(MOST, (want - free) / up);
+    for (const [free, up] of cells) if (up > 0.4 * cy && want - free > up * s) s = Math.min(MOST, (want - free) / up);
     tilt[axle] = s;
-    shift[axle] = cells.length && want > 0 ? Math.min(want, Math.max(room(s), Math.min(0, base))) : want;
+    shift[axle] = cells.length ? Math.min(want, room(s)) : want;
+    // from above: how high a wheel may reach below the wing and the bonnet
+    const zn = Math.ceil(1.7 / CELL), roof = new Float32Array(n * zn).fill(-9);
+    for (const { mat, indices } of E.subs) {
+      if (mat !== MAT.PAINT && mat !== MAT.PLASTIC && mat !== MAT.PLASTIC_DARK) continue;
+      for (let i = 0; i < indices.length; i += 3) {
+        const v = [indices[i], indices[i + 1], indices[i + 2]], p = v.map((q) => corner(E, q));
+        if (!near(p) || Math.min(p[0][1], p[1][1], p[2][1]) < cy || v.reduce((q, a) => q + E.normals[3 * a + 1] / 3, 0) < 0.12) continue;
+        over(roof, p.map(([x, y, z]) => [x, z, y + dy]));
+      }
+    }
+    limit[axle] = (x, z) => { let y = 9; for (let a = -4; a <= 4; a += 2) for (let b = -4; b <= 4; b += 2) { const X = Math.floor((x - x0) / CELL) + a, Z = Math.floor(z / CELL) + b, r = X >= 0 && Z >= 0 && X < n && Z < zn ? roof[Z * n + X] : -9; if (r > 0) y = Math.min(y, r); } return y - 7 * GAP; };
   }
   for (let i = 0; i < L.nv; i++) {
     const [x, y, z] = [0, 1, 2].map((a) => T.positions[3 * i + a]), side = Math.sign(z), axle = Math.sign(x), [, cy] = centre[`${axle}${side}`];
-    dv.setUint16(L.base + i * L.stride + 4, toHalf(z + side * (shift[axle] - (y - cy) * tilt[axle])), true);
+    const Z = z + side * (shift[axle] - (y - cy) * tilt[axle]);
+    dv.setUint16(L.base + i * L.stride + 4, toHalf(Z), true);
+    // very low there is less room under the wing than the tyre is high: up there, where nobody sees it, it is pressed flat
+    if (y > cy) { const top = limit[axle](x, Math.abs(Z)); if (y > top) dv.setUint16(L.base + i * L.stride + 2, toHalf(Math.max(cy, top)), true); }
   }
   return out;
 }
