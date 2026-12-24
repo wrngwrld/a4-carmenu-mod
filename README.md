@@ -190,8 +190,8 @@ unzip `a4carmenu-rescue-card-….zip` and follow its `README.md` (also here:
    Each one gets a ✓ when it is recognised (by its checksum; names do not matter). They stay on your
    computer: the page does not upload anything. The browser keeps them for the next visit.
    The button below the preview saves what it shows as a picture to share.
-4. **2 Look:** paint (presets or any colour), gloss, black optic, rim design (Audi's of every car, or four own ones) and size, how
-   much lower, window tint, boot animation (left as it is unless you choose one). The 3D preview shows the drive select and car menu views, or turn the car freely; hold
+4. **2 Look:** paint (presets or any colour), gloss, black optic, rim design (Audi's of every car, or four own ones) and size,
+   track width, how much lower, window tint, boot animation (left as it is unless you choose one). The 3D preview shows the drive select and car menu views, or turn the car freely; hold
    **Hold: stock** to compare with Audi's original. Below are the pictures of the other screens.
 5. **3 SD card package:** *Build package* (a few seconds on a computer, about half a minute on a phone), then *Download zip*.
 

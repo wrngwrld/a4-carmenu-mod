@@ -215,12 +215,12 @@ let cubes = {};                    // the reflection images by gloss: only it ch
 const cubesFor = (o) => cubes[o ? o.gloss : 'stock'] ||= reflections(car, o);
 
 let shape = {}, shown = '';        // the meshes with the chosen wheels and bumpers, and which the graphics card has
-const shapeOf = (o) => `${o.wheels} ${o.rimSize} ${o.bumpers} ${camber(model, o.lowerCm)}`;
+const shapeOf = (o) => `${o.wheels} ${o.rimSize} ${o.bumpers} ${o.track} ${o.track > 0 || camber(model, o.lowerCm) ? o.lowerCm : ''}`;          // how low only matters where the wings limit the wheels
 /** asks the worker for the chosen wheels and bumpers, if the preview does not have them yet */
 function askShape() {
   if (shown === shapeOf(opts)) return;
   $('busy').hidden = false;
-  worker.postMessage({ prepare: { id: ++asked, car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, lowerCm: opts.lowerCm } } });
+  worker.postMessage({ prepare: { id: ++asked, car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, lowerCm: opts.lowerCm, track: opts.track } } });
 }
 function shapeReady({ shape: of, tires, exterior, body, region }) {
   $('busy').hidden = true;
@@ -419,6 +419,7 @@ function syncControls() {
     ? `Needs ${model.bootFiles.join('.canim and ')}.canim: backup mode copies them to a4carmenu_backup/. Add them above.`
     : opts.boot === 'off' ? "The animation on your MMI stays as it is."
     : "The start-up animation with your paint, trim and ride height. Choose the lettering of your car.";
+  $('track').value = opts.track; $('trackOut').textContent = opts.track ? `${opts.track > 0 ? '+' : '−'}${Math.abs(opts.track)} mm a side` : 'stock';
   $('lowerCm').max = lowest(model).max;
   $('lowerCm').value = opts.lowerCm; $('lowerOut').textContent = opts.lowerCm ? `${opts.lowerCm} cm` : 'stock height';
   $('windowTint').min = stockTint(model);
@@ -438,7 +439,7 @@ function controls() {
     $('swatches').insertBefore(b, $('swatches').querySelector('.custom'));
   }
   $('paint').oninput = (e) => { opts.paint = e.target.value; update(); };
-  for (const id of ['gloss', 'rimSize', 'lowerCm', 'windowTint']) {
+  for (const id of ['gloss', 'rimSize', 'track', 'lowerCm', 'windowTint']) {
     $(id).oninput = (e) => { opts[id] = +e.target.value; update(); };
   }
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
@@ -525,7 +526,7 @@ async function sharePicture() {
 function summary(o) {
   return [model.label, `paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, model.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${model.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
+    ...(o.track ? [`track ${o.track > 0 ? '+' : ''}${o.track} mm a side`] : []), `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${model.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
 }
 
 /** the MMI has its order and stops answering: nothing more to do here */

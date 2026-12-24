@@ -12,7 +12,7 @@ import { carPages } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
-import { DONOR, isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, UNIT } from './wheels.js';
+import { DONOR, isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, TRACK, UNIT } from './wheels.js';
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
@@ -21,6 +21,7 @@ export const DEFAULTS = {
   wheels: 'rotor',           // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493) | 'yspoke' | 'rotor' | 'blade' | 'fork', see wheels.js
   rimSize: 20,             // inches, 17..23
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4', see bumpers.js
+  track: 0,                // mm wider (or narrower) on each side, -20..80
   lowerCm: 9,              // 0..15, the Q models 0..20
   windowTint: 0.82,        // glass opacity, stock 0.6
   boot: 'off',             // boot animation: 'off' (left as it is) | 'a4' | 'quattro' (the lettering), see boot.js
@@ -44,6 +45,7 @@ export function optionsFor(model, opts) {
   if (o.boot !== 'off' && !model.boot[o.boot]) o.boot = model.boot.quattro ? 'quattro' : 'off';
   o.rimSize = rimSize(o, model.rims);
   o.lowerCm = Math.min(lowest(model).max, o.lowerCm);
+  o.track = Math.max(TRACK.min, Math.min(TRACK.max, Math.round(o.track || 0)));
   o.windowTint = Math.max(stockTint(model), o.windowTint);
   return o;
 }
@@ -88,7 +90,7 @@ export function materialEdits(opts, model) {
     ...(p.sharp ? [[MAT.PAINT, P.SPECULAR, [p.lamps, p.lamps, p.lamps]]] : []),
     ...(model.cladding ? [] : [      // cars with cladding keep its matt grey
       [MAT.PLASTIC, P.DIFFUSE, [0.06, 0.06, 0.065]], [MAT.PLASTIC, P.CUBEMAP, [0.35, 0.35, 0.35]],
-      [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], [MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]]]),
+      [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], ...(model.front ? [] : [[MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]]])]),        // in the A5 it is also in the wheel arches and the Cabriolet's roof: matt
     ...(model.windows || [MAT.GLASS]).map((id) => [id, P.GLASS_OPACITY, [opts.windowTint]]),
     // the Q models' windows have much stronger lights on them, which look like fog: the A4's values
     ...(model.unit ? model.windows : []).flatMap((id) => [[id, P.SPECULAR, [0.11, 0.119, 0.125]], [id, P.SPEC_EXP, [10]], [id, P.CUBEMAP, [0.145, 0.145, 0.145]]]),
@@ -315,10 +317,12 @@ export function baseCar(orig, model, opts, donor, own) {
   const file = typeof donor === 'function' ? donor : (id) => (id === 'AU493' ? donor : null), other = RIMS[opts.wheels]?.car || (opts.wheels === 'a5' ? 'AU493' : null);
   if (other && !file(other)) throw new Error(`these rims need CARMENU_${other}.kzb (from the backup)`);
   const made = isPut(opts.wheels) ? ownWheels(orig, model, own, opts.wheels, other && { bytes: file(other), model: MODELS[other] }) : other ? swapWheels(orig, model, file(other)) : { bytes: orig, atlas: null };
-  const base = { ...made, bytes: lean(resize(made.bytes, model, opts), model, opts) }, car = new CarFile(base.bytes, model);
-  if (!BUMPERS[opts.bumpers] || opts.bumpers === 'a4') return { ...base, car };
-  const { bytes, atlas: px, region } = otherBumpers(base.bytes, model, base.atlas || car.image('ATLAS').img, atlasMasks(car), own[opts.bumpers]);
-  const changed = new CarFile(bytes, model);
+  const base = { ...made, bytes: resize(made.bytes, model, opts) };
+  const low = (bytes) => lean(bytes, model, opts, -lowerUnits(opts, model));          // last: it measures the wheels against the body
+  if (!BUMPERS[opts.bumpers] || opts.bumpers === 'a4') { const bytes = low(base.bytes); return { ...base, bytes, car: new CarFile(bytes, model) }; }
+  const car = new CarFile(base.bytes, model);
+  const { bytes: with_, atlas: px, region } = otherBumpers(base.bytes, model, base.atlas || car.image('ATLAS').img, atlasMasks(car), own[opts.bumpers]);
+  const bytes = low(with_), changed = new CarFile(bytes, model);
   masksCache.set(changed, region);
   return { bytes, atlas: px, car: changed };
 }

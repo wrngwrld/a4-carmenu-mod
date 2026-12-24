@@ -463,7 +463,7 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
   }
 }
 
-// Audi's rims of the other cars on every car, and very low cars, whose wheels lean in
+// Audi's rims of the other cars on every car, very low cars, whose wheels lean in, and the track
 if (part('others')) {
   const files = {}, file = (id) => files[id] ||= new Uint8Array(readFileSync(`${root}files/CARMENU_${id}.orig.kzb`));
   let there = true;
@@ -486,10 +486,15 @@ if (part('others')) {
       } catch (e) { why = e.message; }
       check(`${m.label} with the rims of the ${RIMS[k].label}`, !why, why);
     }
-    const low = lowest(m).max, base = baseCar(orig, m, { ...DEFAULTS, lowerCm: low }, null, wheels).car.mesh('Tires'), flat = baseCar(orig, m, { ...DEFAULTS, lowerCm: 5 }, null, wheels).car.mesh('Tires');
-    let top = 0, bottom = 0;
-    for (let i = 0; i < flat.count; i++) { const d = Math.abs(flat.positions[3 * i + 2]) - Math.abs(base.positions[3 * i + 2]); if (flat.positions[3 * i + 1] > 0.8) top = Math.max(top, d); if (Math.abs(flat.positions[3 * i + 1]) < 0.02) bottom = Math.max(bottom, Math.abs(d)); }
-    check(`${m.label}: wheels lean in when it is very low`, camber(m, low) > 4 && camber(m, 5) === 0 && top > 0.05 && bottom < 0.005, `${camber(m, low)} ${top} ${bottom}`);
+    // very low: the wheels lean a little around their hubs and stay flush with the wings; the track: as asked for, but not through the wings
+    const low = lowest(m).max, tires = (o) => baseCar(orig, m, { ...DEFAULTS, ...o }, null, wheels).car.mesh('Tires'), flat = tires({ lowerCm: 0 }), leant = tires({ lowerCm: low }), mm = 1 / (m.unit || 668.4);
+    const out = (g, ok) => { let q = 0, n = 0; for (let v = 0; v < flat.count; v++) if (ok(flat.positions[3 * v + 1])) { q += Math.abs(g.positions[3 * v + 2]) - Math.abs(flat.positions[3 * v + 2]); n++; } return q / n; };
+    const hub = high(flat) / 2, top = out(leant, (y) => y > 1.7 * hub), mid = out(leant, (y) => Math.abs(y - hub) < 0.1), foot = out(leant, (y) => y < 0.3 * hub);
+    check(`${m.label}: very low wheels lean in and stay wide`, camber(m, low) >= 3 && camber(m, 5) === 0 && top < mid - 0.01 && foot > mid + 0.01 && mid > -0.03, `${top.toFixed(3)} ${mid.toFixed(3)} ${foot.toFixed(3)}`);
+    const wide = out(tires({ lowerCm: 0, track: 40 }), () => true), narrow = out(tires({ lowerCm: 0, track: -20 }), () => true);
+    check(`${m.label}: track`, Math.abs(wide - 40 * mm) < 0.002 && Math.abs(narrow + 20 * mm) < 0.002, `${(wide / mm).toFixed(1)} ${(narrow / mm).toFixed(1)}`);
+    const cm = m.unit ? 14 : 9, far = tires({ lowerCm: cm, track: 60 }), at = (ok) => out(far, ok) / mm;
+    check(`${m.label}: wide and low: the wheels lean under the wings`, Math.abs(at((y) => Math.abs(y - hub) < 0.1) - 45) < 25 && at((y) => y > 1.8 * hub) < at((y) => y < 0.2 * hub) - 15, `${at((y) => y > 1.8 * hub).toFixed(0)} ${at((y) => Math.abs(y - hub) < 0.1).toFixed(0)} ${at((y) => y < 0.2 * hub).toFixed(0)}`);
   }
 }
 

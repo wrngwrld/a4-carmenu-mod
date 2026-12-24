@@ -26,7 +26,7 @@ const CUBE = { 'Cubemap/minus_z.png': 'Cubemap/Mo_2/carCube_minus_z.png', 'Cubem
   'Cubemap_Window/grau.png': 'Cubemap/Window/carCube_grau.png', 'Cubemap_Window/plus_y.png': 'Cubemap/Window/carCube_plus_y.png',
   'Gridtexture/grid_new.png': 'Gridtexture/car_grid_new.png', 'Overlays_AU491/Saule_rechts.png': 'Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'WeicheMaske2.png' };
 // the three A5: headlights, their picture from above, the third brake light, grey tones for parts inside; no roof rails
-const A5 = { scene: 'A5', tint: 0.3, rims: { min: 17, max: 23, audi: 20 }, keep: [[415, 770, 860, 934], [750, 925, 865, 1000], [803, 1253, 1000, 1275], [1246, 1483, 1360, 1500]],
+const A5 = { scene: 'A5', tint: 0.3, low: { max: 15, lean: 10, by: 4 }, rims: { min: 17, max: 23, audi: 20 }, keep: [[415, 770, 860, 934], [750, 925, 865, 1000], [803, 1253, 1000, 1275], [1246, 1483, 1360, 1500]],
   housing: [[941, 1093], [1295, 1087], [1295, 1203], [1342, 1242], [1323, 1261], [1210, 1238], [1062, 1199], [938, 1121]],      // the headlights' inside
   frame: [510, 935, 840, 1186], rails: [],
   bootLabels: { a4: 'A5', quattro: 'A5 quattro' } };
@@ -239,7 +239,7 @@ export const MODELS = {
     bootSums: {
       A5_NavigationPlus: 'db75657b9a64eb1cb39181ef6b4c13cfe56864fa56fd43227bc80d69501d7460',
       A5_quattro_NavigationPlus: 'fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec' },
-    ...A5, front: { x: 347.4, y: 1447.8 }, glassSwapped: true, low: { max: 15, lean: 8 },
+    ...A5, front: { x: 347.4, y: 1447.8 }, glassSwapped: true, low: { max: 15, lean: 9, by: 4 },
     meshes: { Exterior: 'AU494_Exterior', Glas: 'AU494_Glas', Interior: 'AU494_Interior', Tires: 'AU494_Tires', Reflection: 'AU494_ReflModel' },
     images: { ...CUBE, ATLAS: 'Car_Tex/AU494_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU494_Atlas_RGB_512x.png' },
     nodes: nodes(['AU494/A5/AU494/AU494_', 'AU494_car_RHD/A5/AU494/AU494_'], ['Exterior', 'Glas', 'Interior']),
@@ -283,7 +283,7 @@ export const MODELS = {
     bootSums: {
       A5_NavigationPlus: 'db75657b9a64eb1cb39181ef6b4c13cfe56864fa56fd43227bc80d69501d7460',
       A5_quattro_NavigationPlus: 'fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec' },
-    ...A5, front: { x: 347.4, y: 1447.4 },
+    ...A5, front: { x: 347.4, y: 1447.4 }, housing: [[938, 1121], [1295, 1121], [1295, 1203], [1342, 1242], [1323, 1261], [1210, 1238], [1062, 1199]],      // its fuel flap lies above
     meshes: { Exterior: 'AU495_Exterieur', Glas: 'AU495_Glass', Interior: 'AU495_Interieur', Tires: 'AU495_Tires', Reflection: 'AU495_Reflection' },
     images: { ...CUBE, ATLAS: 'Car_Tex/AU495_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU494_Atlas_RGB_512x.png' },
     nodes: nodes(['AU495/Q7/AU495/AU495_', 'AU495_RHD/Q7/AU495/AU495_'], ['Exterieur', 'Glass', 'Interieur']),
