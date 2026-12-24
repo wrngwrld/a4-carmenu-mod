@@ -206,8 +206,8 @@ async function fromRepo() {
 
 // ------------------------------------------------------------------ preview
 
-let cubes = {};                    // the reflection images by gloss: only it changes them
-const cubesFor = (o) => cubes[o ? o.gloss : 'stock'] ||= reflections(car, o);
+let cubes = {};                    // the reflection images: only gloss and bumpers change them
+const cubesFor = (o) => cubes[o ? `${o.gloss} ${o.bumpers}` : 'stock'] ||= reflections(car, o);
 
 let shape = {}, shown = '';        // the meshes with the chosen wheels and bumpers, and which the graphics card has
 const shapeOf = (o) => `${o.wheels} ${o.rimSize} ${o.bumpers} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean

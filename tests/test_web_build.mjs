@@ -58,6 +58,7 @@ if (built) for (const n of NAMES) {
     // paint and reflections are newer than the Python build: checked below, too
     for (const id of [P.AMBIENT, P.DIFFUSE, P.SPECULAR, P.CUBEMAP]) { const [off] = car.record('/Materials/' + car.mats[MAT.PAINT], id); inside.fill(1, off, off + 12); }
     for (const off of car.cube(MAT.PAINT).at) inside.fill(1, off, off + 4);
+    { const [off] = car.record('/Materials/' + car.mats[MAT.PLASTIC], P.CUBEMAP); inside.fill(1, off, off + 12); check('black parts reflect less than in the Python build', new CarFile(a, model).material(MAT.PLASTIC).cube.every((v) => Math.abs(v - 0.2) < 1e-6)); }
   }
   for (const [, off, len] of ranges) inside.fill(1, off, off + len);
   let diff = 0;
@@ -547,8 +548,9 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) for (const kind 
     // in the car menu file only the mesh and the pictures differ from the same look with Audi's bumpers
     const at = car.image('ATLAS'), end = L.subs.at(-1).off + L.subs.at(-1).cnt * 2;
     const more = ['Glas', 'Tires'].map((n) => was.meshLayout(n)), lo = Math.min(...more.map((l) => l.base)), hi = Math.max(...more.map((l) => l.base + l.nv * l.stride));      // RS4: windows and wheels move too
+    const soft = wide ? ['Cubemap/minus_z.png', 'Cubemap/plus_y.png'].map((n) => was.image(n)) : [];           // the RS4 has softer reflections
     let else_ = 0;
-    for (let i = 0; i < b[name].length; i++) if (b[name][i] !== plain[name][i] && !(i >= L.base && i < end) && !(i >= at.off && i < at.off + at.length) && !(wide && i >= lo && i < hi)) else_++;
+    for (let i = 0; i < b[name].length; i++) if (b[name][i] !== plain[name][i] && !soft.some((x) => i >= x.off && i < x.off + x.length) && !(i >= L.base && i < end) && !(i >= at.off && i < at.off + at.length) && !(wide && i >= lo && i < hi)) else_++;
     check(`${what}: nothing else changed`, else_ === 0, else_);
     const wheel = (c) => { const t = c.mesh('Tires'); let v = 0; for (let i = 2; i < t.positions.length; i += 3) v = Math.max(v, t.positions[i]); return v; }, out = wheel(car) - wheel(new CarFile(plain[name], m));
     check(`${what}: wheels ${wide ? 'moved out' : 'where they were'}`, wide ? Math.abs(out - 0.055) < 0.003 : out === 0, out);
