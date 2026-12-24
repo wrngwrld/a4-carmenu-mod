@@ -53,6 +53,7 @@ export function otherBumpers(from, model, img, region, set) {
     const px = bytes(grey);
     for (let j = 0; j < h; j++) data.set(px.subarray(j * w, (j + 1) * w), (y + j) * S + x);
   }
+  for (const [x0, y0, x1, y1] of d.plain || []) for (let y = y0; y < y1; y++) what.fill(0, y * S + x0, y * S + x1);         // as drawn, in the place of the old grille
   for (const [x0, y0, x1, y1] of d.trims) for (let y = y0; y < y1; y++) what.fill(2, y * S + x0, y * S + x1);      // trims: dark with the black optic
   for (const [x0, y0, x1, y1] of d.titan || []) for (let y = y0; y < y1; y++) what.fill(3, y * S + x0, y * S + x1);         // trims: only darker with the black optic
   for (const [x0, y0, x1, y1] of d.paint || []) for (let y = y0; y < y1; y++) what.fill(1, y * S + x0, y * S + x1);         // the paint's colour

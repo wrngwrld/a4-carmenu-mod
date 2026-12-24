@@ -1,10 +1,11 @@
 // The RS 4's front, rear, sills and wider body (B9, 2018) for the A4's 3D model. The new parts were modelled in Blender: points
 // and edges found on several photos at once, surfaces drawn between the edges. rs4_parts.json has them as grids of points.
 import { readFileSync } from 'node:fs';
+import { honeycomb, toLine } from './comb.mjs';
 import { seen, tree } from './bake.mjs';
 import { lampUV, refine, ss } from './refine.mjs';
 const { front: F, rear: R } = JSON.parse(readFileSync(new URL('./rs4_parts.json', import.meta.url)));
-const S = 2048, AXLES = [-2.223, 2.005];
+const S = 2048, COMB = [686, 1496, 400, 294], COMBS = [1090, 1636, 312, 148], AXLES = [-2.223, 2.005];
 const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], sub = (a, b) => a.map((v, i) => v - b[i]);
 const itp = (X, Y, x) => { if (x <= X[0]) return Y[0]; for (let i = 1; i < X.length; i++) if (x <= X[i]) return Y[i - 1] + (Y[i] - Y[i - 1]) * (x - X[i - 1]) / (X[i] - X[i - 1] || 1); return Y.at(-1); };
@@ -34,21 +35,17 @@ export const widen = (id) => (x, y, z) => {
 };
 
 // ---- pictures in the body texture: honeycomb, plain tones, the paint's brightnesses
-/** places in the body texture: honeycomb, plain tones */
-export const PLACE={AU492:{g:[1312,1336,228,104],t:[1010,1330,120,12]},AU491:{g:[1071,1263,228,104],t:[940,1290,120,12]}};
-const TONES={black:4,gloss:12,dark:30,ring:70,trim:215,pipe:215},PERIOD=[96,80];                       // the honeycomb's piece in texels: one cell and its gap wide, four rows high
-/** which: g honeycomb, t tones; grey w x h */
-export function picture(which,w,h){const out=new Uint8Array(w*h),K=4;
- if(which==='t')return out.map((_,i)=>Object.values(TONES)[Math.floor((i%w)/20)]);
- const shade={
-  g(i,j){const u=i/PERIOD[0],v=j/PERIOD[1]*4;let d=[9,9],c=0;const r=Math.round(v);           // flat, wide cells: long level edges, short slanted ones
-   for(let q=r-2;q<=r+2;q++){const o=q&1?.5:0,k=Math.round(u-o);for(let e=-1;e<=1;e++){const l=Math.hypot(u-(k+e)-o,(v-q)*.19);if(l<d[0]){d=[l,d[0]];c=v-q}else if(l<d[1])d[1]=l}}
-   const e=d[1]-d[0];if(e<.030)return 120;if(e<.11&&c>.25)return 62;                             // the walls' edge, and the lower wall seen from above
-   return 10+16*Math.max(0,c)}}[which];
- for(let j=0;j<h;j++)for(let i=0;i<w;i++){let s=0;for(let a=0;a<K;a++)for(let b=0;b<K;b++)s+=shade(i+(a+.5)/K,j+(b+.5)/K);out[j*w+i]=Math.round(Math.max(0,Math.min(255,s/K/K)))}return out}
+/** places in the body texture: black to grey, plain tones */
+export const PLACE={AU492:{g:[1312,1336,90,12],t:[1010,1330,120,12]},AU491:{g:[1071,1290,90,12],t:[940,1290,120,12]}};
+const TONES={black:4,gloss:12,dark:30,ring:70,edge:100,trim:215,pipe:215,glint:215};
+const GREYS=[4,78,140];                         // black to grey: from, width in texels, brightest
+/** which: g black to grey, t tones; grey w x h */
+export function picture(which,w,h){const out=new Uint8Array(w*h);
+ if(which==='t')return out.map((_,i)=>Object.values(TONES)[Math.floor((i%w)/15)]);
+ return out.map((_,i)=>Math.round(GREYS[2]*Math.max(0,Math.min(1,(i%w-GREYS[0])/GREYS[1]))))}
 
 /** a strip of the paint's brightnesses, dark to bright: the new panels take the tone of the metal next to them */
-export const RAMP={AU492:[1010,1312,200,12],AU491:[940,1272,120,12]},SHADES=[30,130];
+export const RAMP={AU492:[1010,1317,200,12],AU491:[940,1275,120,12]},SHADES=[30,130];
 export const ramp=(w,h)=>Uint8Array.from({length:w*h},(_,i)=>Math.round(SHADES[0]+(SHADES[1]-SHADES[0])*Math.max(0,Math.min(1,((i%w)-3)/(w-7)))));
 // ---- the panels' own picture: shading, gaps and lids, in a place of the body texture that nothing uses, about as fine as
 // Audi's picture of the body. Across: the way around the corner; down: the height. Both sides of the car share it
@@ -172,7 +169,8 @@ export function build(E, atlas, region, id, tires) {
     const [ax, ay, aw, ah] = RAMP[id], t = bright(p, n);
     return [(ax + 3.5 + (aw - 7) * Math.max(0, Math.min(1, (t + more - SHADES[0]) / (SHADES[1] - SHADES[0])))) / S, 1 - (ay + ah / 2) / S];
   };
-  const tone = (k) => { const [a, b, , h] = PLACE[id].t; return [(a + 20 * Object.keys(TONES).indexOf(k) + 10) / S, 1 - (b + h / 2) / S]; };
+  const grey = (v) => { const [a, b, , h] = PLACE[id].g; return [(a + GREYS[0] + GREYS[1] * v / GREYS[2] + .5) / S, 1 - (b + h / 2) / S]; };
+  const tone = (k) => { const [a, b, , h] = PLACE[id].t; return [(a + 15 * Object.keys(TONES).indexOf(k) + 7.5) / S, 1 - (b + h / 2) / S]; };
 
   const across = (G) => (i, j) => norm(cross(sub(G[i][Math.min(G[0].length - 1, j + 1)], G[i][Math.max(0, j - 1)]), sub(G[Math.min(G.length - 1, i + 1)][j], G[Math.max(0, i - 1)][j])));
   /** 1 or -1: which of the grid's directions is outwards */
@@ -265,7 +263,7 @@ export function build(E, atlas, region, id, tires) {
     };
     for (const side of [1, -1]) {
       const at = pos.length / 3, I = list(mat).indices;
-      for (const i of ri) for (const j of ci) { const p = G[i][j], v = fixed || N(i, j); add([p[0], p[1], p[2] * side, v[0], v[1], v[2] * side, ...(typeof uv === 'function' ? uv(p, v) : uv)]); }
+      for (const i of ri) for (const j of ci) { const p = G[i][j], v = fixed || N(i, j); add([p[0], p[1], p[2] * side, v[0], v[1], v[2] * side, ...(typeof uv === 'function' ? uv(p, v, i / (A - 1)) : uv)]); }
       for (let a = 0; a + 1 < ri.length; a++) for (let b = 0; b + 1 < w; b++) { const e = at + a * w + b; I.push(e, e + 1, e + w + 1, e, e + w + 1, e + w); }
     }
   };
@@ -276,8 +274,8 @@ export function build(E, atlas, region, id, tires) {
     const raw = across(G), end = Math.sign(G[0][0][0]), out = way(G, raw, end), i = height(G[0]) > height(G.at(-1)) ? 0 : G.length - 1, back = (d, up) => G[i].map((p, j) => { const n = raw(i, j).map((x) => x * out); return [p[0] - d * n[0], p[1] + up, p[2] - d * n[2]]; });
     put([back(.004, -.012), back(.006, .010)], chart, { rows: 2, cols, soft: .06, stock: end < 0 ? 'front' : 'rear', free: true });
   }
-  for (const [k, G] of Object.entries(F.blade)) put(G, tone('gloss'), { rows: k === 'shelf' ? 3 : 2, cols: k.startsWith('up') ? 6 : 18, ...(k === 'shelf' || k === 'nose' ? { n: norm([-.62, -.78, .1]) } : {}) });
-  for (const [k, G] of Object.entries(F.lip)) put(G, tone(k === 'duct' ? 'black' : 'gloss'), { rows: 2, cols: 14, ...(k === 'duct' ? { mat: 337 } : {}), n: norm({ duct: [-.6, -.8, 0], top: [-.80, -.55, 0], front: [-.95, -.3, .1], under: [-.2, -.98, 0] }[k]) });
+  for (const [k, G] of Object.entries(F.blade)) put(G, k === 'shelf' || k === 'nose' ? (p, _, t) => grey((112 - 66 * ss((Math.abs(p[2]) - .35) / .9)) * (.35 + .65 * t)) : tone({ upright_out: 'ring', upright: 'dark' }[k] || 'gloss'), { rows: k === 'shelf' ? 3 : 2, cols: k.startsWith('up') ? 6 : 18, ...(k === 'shelf' || k === 'nose' ? { n: norm([-.62, -.78, .1]) } : {}) });
+  for (const [k, G] of Object.entries(F.lip)) put(G, tone({ duct: 'black', top: 'edge', front: 'dark' }[k] || 'gloss'), { rows: 2, cols: 14, ...(k === 'duct' ? { mat: 337 } : {}), n: norm({ duct: [-.6, -.8, 0], top: [-.80, -.55, 0], front: [-.95, -.3, .1], under: [-.2, -.98, 0] }[k]) });
   const sizeB = (k) => (k === 'diff' ? [7, 15] : k === 'band_o' ? [3, 20] : k === 'bar' ? [4, 3] : k.startsWith('fin') ? [4, 2] : [2, 7]);
   for (const [k, G] of Object.entries(R.black)) put(G, tone(k.startsWith('fin') || k === 'bar' ? 'ring' : 'gloss'), { rows: sizeB(k)[0], cols: sizeB(k)[1], ...(k.startsWith('band') ? { n: norm([.72, -.69, 0]) } : {}), ...(k === 'diff' ? { mat: 337, n: norm([.72, -.69, 0]) } : {}) });
   put(R.under, tone('black'), { rows: 2, cols: 8, mat: 337, n: [.2, -.98, 0] }); put(R.trim, tone('trim'), { rows: 4, cols: 34 });
@@ -300,26 +298,24 @@ export function build(E, atlas, region, id, tires) {
   for (const i of new Set(E.subs.find((s) => s.mat === 335).indices)) { if (E.positions[3 * i] > -3.38) continue; const e = Math.abs(atlas[Math.floor(wrap(1 - E.uvs[2 * i + 1]) * S) * S + Math.floor(wrap(E.uvs[2 * i]) * S)] - 235); if (e < best) { best = e; alu = [E.uvs[2 * i], E.uvs[2 * i + 1]]; } }
   const loop = (P, d) => P.map(([z, y]) => [fx(z, y) + d, y, z]);
   put([loop(FO.map(([z, y], i) => [z + (i > 1 && i < FO.length - 2 ? .016 : 0), y]), .014), loop(FO, -.002)], alu, { rows: 2, cols: 40, mat: 335 }); put([loop(FO, -.002), loop(FI, -.006)], alu, { rows: 2, cols: 40, mat: 335, n: norm([-1, .15, 0]) });
-  put([loop(FI, -.006), loop(FI, .03)], tone('black'), { rows: 2, cols: 40, mat: 337, n: norm([-.8, -.6, 0]) });
-  /** fills the convex outline G [z, y] with the honeycomb's piece, w wide; at: the point in space */
-  const comb = (G, w, at, n, z0, y0) => {
-    const h = w * .757, [a, b] = PLACE[id].g, I = list(337).indices, zs = G.map((p) => p[0]), ys = G.map((p) => p[1]);
-    if (G.reduce((s, p, i) => { const q = G[(i + 1) % G.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) < 0) G = G.slice().reverse();
-    for (let r = Math.floor((Math.min(...ys) - y0) / h); y0 + r * h < Math.max(...ys); r++) for (let c = Math.floor((Math.min(...zs) - z0) / w); z0 + c * w < Math.max(...zs); c++) {
-      const Z = z0 + c * w, Y = y0 + r * h; let q = [[Z, Y], [Z + w, Y], [Z + w, Y + h], [Z, Y + h]];
-      for (let e = 0; e < G.length && q.length; e++) { const A = G[e], B = G[(e + 1) % G.length], f = (p) => (B[0] - A[0]) * (p[1] - A[1]) - (B[1] - A[1]) * (p[0] - A[0]), o = []; for (let k = 0; k < q.length; k++) { const p = q[k], m = q[(k + 1) % q.length], x = f(p), y = f(m); if (x >= 0) o.push(p); if (x >= 0 !== y >= 0) o.push(lerp(p, m, x / (x - y))); } q = o; }
-      if (q.length < 3) continue;
-      const ids = q.map((p) => add([...at(p), ...n, (a + PERIOD[0] * (1 + (p[0] - Z) / w)) / S, 1 - (b + 12 + PERIOD[1] * (1 - (p[1] - Y) / h)) / S]));
-      for (let k = 1; k + 1 < ids.length; k++) I.push(ids[0], ids[k], ids[k + 1]);
-    }
-  };
-  comb([...FI.slice(1, -1), ...FI.slice(1, -1).reverse().map(([z, y]) => [-z, y])], .107, ([z, y]) => [fx(Math.abs(z), y) + .022, y, z], norm([-.93, -.36, 0]), 0, .9);
+  put([loop(FI, -.006), loop(FI, .056)], tone('glint'), { rows: 2, cols: 40, mat: 337, n: norm([-.8, -.6, 0]) });
+  const pics = [], spread = (box, z0, y1, unit) => (p) => [(box[0] + (Math.abs(p[2]) - z0) * unit) / S, 1 - (box[1] + (y1 - p[1]) * unit) / S];
+  { // the grille's: in the shadow of bonnet and frame, brightest in its middle, a shadow under the rings
+    const unit = 500, z0 = -.006, y1 = 1.056, Y = [1.047, 1.037, 1.0, .95, .91, .885, .80, .70, .60, .52, .50, .4935], edge = (y) => { let b = 0; for (let i = 1; i < FI.length; i++) { const [a, c] = [FI[i - 1], FI[i]]; if ((a[1] - y) * (c[1] - y) <= 0 && a[1] !== c[1]) b = Math.max(b, a[0] + (c[0] - a[0]) * (y - a[1]) / (c[1] - a[1])); } return b; };
+    put(Y.map((y) => Array.from({ length: 9 }, (_, i) => { const z = edge(y) * i / 8; return [fx(z, y) + .050, y, z]; })), spread(COMB, z0, y1, unit), { rows: Y.length, cols: 9, n: norm([-.62, -.78, 0]) });
+    pics.push({ box: COMB, grey: honeycomb(COMB, { z0, y1, unit, size: .107, top: 190, shade: (z, y) => {
+      const d = toLine([z, y], FI), rings = Math.hypot(Math.max(0, z - .20) / .09, (y - .915) / .085);
+      return (.30 + .70 * ss(d / .10)) * (.45 + .55 * ss((1.05 - y) / .22)) * (1 - .30 * ss((z - .15) / .6)) * (1 - .45 * Math.exp(-(rings ** 2))); } }) });
+  }
   { // intakes: honeycomb behind the opening, the opening's walls
     const e = F.edges, some = (L, n) => pick(L.length, n).map((i) => L[i]), P = (z) => itp(F.plan.map((p) => p[0]), F.plan.map((p) => p[1]), z);
     const q = [...some(e.rim_in, 3), ...some(e.rim_top, 6), ...some(e.rim_side, 4), ...some(F.blade.shelf[0], 4)].map((p) => [p[2], p[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const half = (Q) => { const o = []; for (const p of Q) { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (p[1] - o.at(-2)[1]) - (o.at(-1)[1] - o.at(-2)[1]) * (p[0] - o.at(-2)[0]) <= 0) o.pop(); o.push(p); } return o.slice(0, -1); }, hull = [...half(q), ...half(q.slice().reverse())];
-    for (const s of [1, -1]) comb(hull.map(([z, y]) => [z * s, y]), .112, ([z, y]) => [P(Math.abs(z)) + .030, y, z], norm([-.9, -.4, .15 * s]), .8 * s, .5);
-    for (const k of ['rim_top', 'rim_side', 'rim_in']) put([e[k], e[k].map((p) => [p[0] + .034, p[1], p[2] - .004])], tone('gloss'), { rows: 2, cols: 14, mat: 337, n: norm([-.6, -.78, 0]) });
+    const half = (Q) => { const o = []; for (const p of Q) { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (p[1] - o.at(-2)[1]) - (o.at(-1)[1] - o.at(-2)[1]) * (p[0] - o.at(-2)[0]) <= 0) o.pop(); o.push(p); } return o.slice(0, -1); }, hull = [...half(q), ...half(q.slice().reverse())].map(([z, y]) => [z - .004 * (1 - ss((z - .9) / .15)), y - .010 * (1 - ss((y - .5) / .1))]);      // reaches behind the opening's inner and lower edge
+    const zs = hull.map((p) => p[0]), z0 = Math.min(...zs), z1 = Math.max(...zs), y1 = Math.max(...hull.map((p) => p[1])), low = Math.min(...hull.map((p) => p[1])), unit = Math.min((COMBS[2] - 4) / (z1 - z0), (COMBS[3] - 4) / (y1 - low)), line = [...hull, hull[0]];
+    const at = (z) => { const o = []; for (let i = 1; i < line.length; i++) { const [a, c] = [line[i - 1], line[i]]; if ((a[0] - z) * (c[0] - z) <= 0 && a[0] !== c[0]) o.push(a[1] + (c[1] - a[1]) * (z - a[0]) / (c[0] - a[0])); } return [Math.max(...o), Math.min(...o)]; }, Z = Array.from({ length: 13 }, (_, i) => z0 + (z1 - z0) * Math.max(.002, Math.min(.998, i / 12)));
+    put([0, .5, 1].map((t) => Z.map((z) => { const [a, b] = at(z); return [P(z) + .034, a + (b - a) * t, z]; })), spread(COMBS, z0 - 2 / unit, y1 + 2 / unit, unit), { rows: 3, cols: 13, n: norm([-.62, -.78, 0]) });
+    pics.push({ box: COMBS, grey: honeycomb(COMBS, { z0: z0 - 2 / unit, y1: y1 + 2 / unit, unit, size: .112, top: 150, shade: (z, y) => (.30 + .70 * ss(toLine([z, y], line) / .07)) * (.5 + .5 * ss((at(Math.max(z0, Math.min(z1, z)))[0] - y) / .12)) }) });
+    for (const k of ['rim_top', 'rim_side', 'rim_in']) put([e[k], e[k].map((p) => [p[0] + .040, p[1], p[2] - .004])], tone('glint'), { rows: 2, cols: 14, mat: 337, n: norm([-.6, -.78, 0]) });
     const b = F.slot_back; if (b) put([[b[0], b[1]], [b[3], b[2]]], tone('black'), { rows: 2, cols: 2, n: norm([-.6, -.78, 0]) });
   }
   // grilles beside the lamps, sills
@@ -397,5 +393,5 @@ export function build(E, atlas, region, id, tires) {
     for (let round = 0; round < 6; round++) { const was = Uint8Array.from(out); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!was[y * w + x]) { let q = 0, g = 0; for (const [a, b] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < w && Y < h && was[Y * w + X]) { q += was[Y * w + X]; g++; } } if (g) out[y * w + x] = Math.round(q / g); } }
     return { box: CHART[id], grey: out };
   }
-  return { baked: picture, positions: Float64Array.from(pos), normals: Float64Array.from(nor), uvs: Float64Array.from(uvs), src: Float64Array.from(src), count: pos.length / 3, subs: subs.map((s) => ({ mat: s.mat, indices: Uint32Array.from(s.indices) })) };
+  return { baked: picture, pics, positions: Float64Array.from(pos), normals: Float64Array.from(nor), uvs: Float64Array.from(uvs), src: Float64Array.from(src), count: pos.length / 3, subs: subs.map((s) => ({ mat: s.mat, indices: Uint32Array.from(s.indices) })) };
 }

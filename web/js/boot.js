@@ -35,7 +35,7 @@ export function readAnimation(bytes) {
 const X0 = 88, Y0 = 56, CW = 492, CH = 366;                 // the part of the picture with the car (model.views.boot)
 const SHADOW = [[60, 318], [432, 318], [440, 352], [52, 352]];         // on the floor under the car
 /** Audi's scene is at night: the light is on the front, around the lamps, and fades towards the roof. y: 0 (roof) .. 1 */
-const night = (v, y) => (0.3 + 0.65 * Math.exp(-(((y - 0.58) / (y < 0.58 ? 0.2 : 0.3)) ** 2))) * Math.pow(v, 1.05);
+const night = (v, y) => (0.3 + 0.65 * Math.exp(-(((y - 0.58) / (y < 0.58 ? 0.2 : 0.62)) ** 2))) * Math.pow(v, 0.94);
 const DOWN = 161;                                           // rows per mesh unit that the front moves down when lowered
 
 /** the floor without a car, 0..1: right of the quattro's car it is free, the left side is its mirror image */

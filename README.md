@@ -350,7 +350,8 @@ painted into places of the body texture that nothing uses.
 
 **RS4.** Front, rear, sills and body of the 2018 car, modelled in Blender from photos: the same points and edges were found
 on several photos at once, which gives their place in space, and the surfaces were drawn between them
-(`tools/bumpers/rs4_parts.json`). Honeycomb grille and intakes are painted; there are black grilles beside the lamps and no A4
+(`tools/bumpers/rs4_parts.json`). Honeycomb grille and intakes are pictures with depth, drawn by following
+the view into every cell (`tools/bumpers/comb.mjs`), in the place of the old grille's picture; there are black grilles beside the lamps and no A4
 badge. From the lamps to the doors the body is wider, up to the real car's 1866 mm, and the wheels move out with it.
 The new panels have their own picture in a place of the body texture that nothing uses, as fine as
 Audi's own: `tools/bumpers/bake.mjs` works out how much sky and ground each point sees, and the rule from that to a

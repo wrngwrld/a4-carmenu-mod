@@ -30,7 +30,7 @@ const KINDS = {
     pics: (id) => [[SPOT[id], opening], [SPOTR[id], rearPicture]], trims: (id) => [...px(SPOT[id], TRIMS), ...px(SPOTR[id], TRIMSR)], paint: () => [] },
   rs4: { lift: LIFT, track: rs4.TRACK, make: (E, img, region, id, tires) => rs4.build(E, img, region, id, tires),
     pics: (id) => [...['g', 't'].map((k) => [rs4.PLACE[id][k], (w, h) => rs4.picture(k, w, h)]), [rs4.RAMP[id], rs4.ramp]],
-    trims: () => [], paint: (id) => px(rs4.RAMP[id], [[0, 0, 1, 1]]), titan: (id) => px(rs4.PLACE[id].t, [[4 / 6, 0, 5 / 6, 1]]) },
+    trims: () => [], paint: (id) => px(rs4.RAMP[id], [[0, 0, 1, 1]]), titan: (id) => px(rs4.PLACE[id].t, [[5 / 8, 0, 6 / 8, 1]]) },
 };
 for (const [kind, K] of Object.entries(KINDS)) {
 const out = { lift: K.lift, ...(K.track ? { track: K.track } : {}) };
@@ -110,12 +110,13 @@ for (const id of ['AU492', 'AU491']) {
     } else if (found) cut.push(...found); else own.push(slot, ...v.map(toHalf));
   }
   const baked = r.baked;
-  const pics = [...K.pics(id), ...(baked ? [[baked.box, () => baked.grey]] : [])].map(([box, draw]) => {
+  const pics = [...K.pics(id), ...(baked ? [[baked.box, () => baked.grey]] : []), ...(r.pics || []).map((p) => [p.box, () => p.grey, true])].map(([box, draw, old]) => {
     const [x, y, w, h] = box;
-    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (region[j * 2048 + i]) throw new Error(id + ': the pictures\' place is in use');
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (!old && region[j * 2048 + i]) throw new Error(id + ': the pictures\' place is in use');
     return { box, grey: pack(draw(w, h)) };
   });
-  out[id] = { tris, own: pack(Uint16Array.from(own)), cut: pack(Uint16Array.from(cut)), ...(moved.length ? { moved: pack(Uint16Array.from(moved)) } : {}), shadow: pack(Uint16Array.from(runs)), pics, trims: K.trims(id), ...(K.titan ? { paint: [...K.paint(id), ...(baked ? px(baked.box, [[0, 0, 1, 1]]) : [])], titan: K.titan(id) } : {}) };
+  pics.forEach(({ box: [x, y, w, h] }, i) => { if (pics.slice(0, i).some(({ box: [a, b, c, d] }) => x < a + c && a < x + w && y < b + d && b < y + h)) throw new Error(id + ': two pictures in one place'); });
+  out[id] = { tris, own: pack(Uint16Array.from(own)), cut: pack(Uint16Array.from(cut)), ...(moved.length ? { moved: pack(Uint16Array.from(moved)) } : {}), shadow: pack(Uint16Array.from(runs)), pics, trims: K.trims(id), ...(r.pics ? { plain: r.pics.map(({ box: [x, y, w, h] }) => [x, y, x + w, y + h]) } : {}), ...(K.titan ? { paint: [...K.paint(id), ...(baked ? px(baked.box, [[0, 0, 1, 1]]) : [])], titan: K.titan(id) } : {}) };
   console.log(kind, id, 'triangles', JSON.stringify(now), 'of', JSON.stringify(room), 'own points', own.length / 9, 'on the old surface', cut.length / 6, 'moved', moved.length / 12, 'spare', spare.length,
     'merged', t.gone, 'worst', t.curve.at(-1)?.[1], 'shadow runs', runs.length / 3);
 }
