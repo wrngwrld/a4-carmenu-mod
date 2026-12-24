@@ -135,6 +135,7 @@ function showModel() {
   if (complete(model)) { start(); return; }
   document.body.classList.remove('loaded');
   $('studio').classList.add('disabled');
+  $('share').hidden = true;
   car = null;
   syncControls();
 }
@@ -366,6 +367,7 @@ function start() {
     }
   }
   $('studio').classList.remove('disabled');
+  $('share').hidden = !preview.snapshot;
   setView(preview.viewName || 'driveSelect');
   update();
 }
@@ -483,7 +485,29 @@ function controls() {
   });
   $('fromRepo').onclick = fromRepo;
   $('build').onclick = build;
+  $('share').onclick = sharePicture;
   $('forget').onclick = async () => { await clearFiles().catch(() => {}); location.reload(); };
+}
+
+// ------------------------------------------------------------------ a picture to share
+
+/** the preview as it is now, large, with the car's name below: downloaded, or given to the phone's share sheet */
+async function sharePicture() {
+  const w = 1800, h = 1080, foot = 110, c = Object.assign(document.createElement('canvas'), { width: w, height: h + foot }), g = c.getContext('2d');
+  g.fillStyle = '#121317'; g.fillRect(0, 0, w, h + foot);
+  preview.snapshot(g, 0, 0, w, h);
+  await document.fonts.ready;
+  g.textBaseline = 'middle';
+  g.fillStyle = '#d9dce1'; g.font = "640 44px 'Archivo', sans-serif"; g.fillText(`Audi ${model.label}`, 48, h + foot / 2);
+  g.fillStyle = '#8f949c'; g.font = "480 28px 'Archivo', sans-serif"; g.textAlign = 'right'; g.fillText('wrngwrld.github.io/mmi-car-customizer', w - 48, h + foot / 2);
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92)), name = `mmi-${model.key}-${opts.paint.slice(1)}.jpg`;
+  const file = new File([blob], name, { type: 'image/jpeg' });
+  if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
 // ------------------------------------------------------------------ package

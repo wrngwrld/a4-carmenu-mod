@@ -132,7 +132,9 @@ h2 {
 }
 #gl:active { cursor: grabbing; }
 body:not(.loaded) #gl, body:not(.loaded) .hud, body:not(.loaded) .hold,
-body:not(.loaded) .caption, body:not(.loaded) .pics-title { display: none; }
+body:not(.loaded) .caption, body:not(.loaded) #share { margin: 14px 4px 0; }
+#share[hidden] { display: none; }
+.pics-title { display: none; }
 body.loaded .intro { display: none; }
 
 .intro {

@@ -537,7 +537,7 @@ export class Preview {
     const gl = this.gl, L = this.look;
     if (!this.parts || !L || !L.materials) return;
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
-    const cw = Math.round(this.canvas.clientWidth * dpr), ch = Math.round(this.canvas.clientHeight * dpr);
+    const [cw, ch] = this.size || [Math.round(this.canvas.clientWidth * dpr), Math.round(this.canvas.clientHeight * dpr)];
     if (cw && ch && (this.canvas.width !== cw || this.canvas.height !== ch)) { this.canvas.width = cw; this.canvas.height = ch; }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     const cam = this.camera();
@@ -547,6 +547,12 @@ export class Preview {
     const page = cam.win && !cam.drive ? this.page : {};
     if (!page.hidden) this.drawCar(page.lift ? { ...cam, t: apply(cam.R, [0, page.lift, 0], cam.t) } : cam, vp, this.parts);
     if (cam.drive) this.drawDrive(cam.win, true); else if (cam.win) this.drawOverlays(cam.win);
+  }
+
+  /** what the preview shows now, w x h pixels, drawn onto a 2D canvas (at x, y) */
+  snapshot(g, x, y, w, h) {
+    this.size = [w, h];
+    try { this.draw(); g.drawImage(this.canvas, x, y); } finally { this.size = null; this.draw(); }
   }
 
   /** plain background with the car's shadow */
