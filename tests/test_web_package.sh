@@ -43,7 +43,7 @@ if [ -f "$ROOT/files/CARMENU_AU491.orig.kzb" ]; then
     for n in $NAMES $SEDAN; do rm -f "$T/unit/$n.kzb"; cp "$ROOT/files/$n.orig.kzb" "$T/unit/$n.kzb"; done
     orig() { for n in $1; do cmp -s "$T/unit/$n.kzb" "$ROOT/files/$n.orig.kzb" || { echo "no: $n"; return; }; done; echo yes; }
     use "$ROOT/sd_package/mod"; rm -f "$T/card/mod/a4carmenu"/*.kzb; echo backup > "$T/card/mod/a4carmenu/MODE"
-    check "backup of both cars rc" "$(run)" 0
+    check "backup of all cars rc" "$(run)" 0
     check "backup has both" "$(for n in $NAMES $SEDAN; do cmp -s "$T/card/a4carmenu_backup/$n.kzb" "$ROOT/files/$n.orig.kzb" || echo no; done)" ""
     check "backup names both" "$(grep -c 'A4 Avant, A4 sedan' "$T/out")" 1
     use "$T/sedan/mod"

@@ -1,5 +1,5 @@
 # On every push to main: the checks that work without Audi's files.
-# On a tag v*: the same checks, then a GitHub release with the SD card and rescue card zips.
+# On a tag v*: the same checks, then a GitHub release with the zips of the SD card, the Wi-Fi card and the rescue card.
 # Make a release: write release_notes/v1.1.md (first line: one-line summary, then the notes; the install
 # section is added by tools/release_notes.sh), commit it, then  git tag v1.1 && git push origin v1.1
 # A test version: git tag v1.5-beta1 and so on. It takes the notes of v1.5.md and becomes a pre-release, which cards only get

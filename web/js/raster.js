@@ -33,6 +33,20 @@ export function fillTriangles(mask, w, h, tris) {
   return mask;
 }
 
+/** where a mesh has its picture: a mask (S x S) of its triangles' texture coordinates; use(material): which of them */
+export function uvMask({ subs, uvs }, S, use = () => true) {
+  const tris = [];
+  for (const { mat, indices } of subs) {
+    if (!use(mat)) continue;
+    for (let i = 0; i < indices.length; i += 3) {
+      const v = [indices[i], indices[i + 1], indices[i + 2]];
+      const u0 = Math.floor(Math.min(uvs[2 * v[0]], uvs[2 * v[1]], uvs[2 * v[2]])), v0 = Math.floor(Math.min(uvs[2 * v[0] + 1], uvs[2 * v[1] + 1], uvs[2 * v[2] + 1]));
+      for (const k of v) tris.push((uvs[2 * k] - u0) * S, (1 - (uvs[2 * k + 1] - v0)) * S);
+    }
+  }
+  return fillTriangles(new Uint8Array(S * S), S, S, tris);
+}
+
 /** square dilation (PIL MaxFilter(k)), k odd */
 export function maxFilter(mask, w, h, k) {
   const r = (k - 1) >> 1;
@@ -122,5 +136,7 @@ export function polyMask(w, h, polys, scale = 1 / 4, blur = 0.6) {
   return gaussianBlur(out, w, h, blur);
 }
 
+/** the first channel of a picture */
+export const greyOf = ({ width, height, channels, data }) => Uint8Array.from({ length: width * height }, (_, i) => data[i * channels]);
 export const smooth = (t) => t * t * (3 - 2 * t);
 export const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);

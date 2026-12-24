@@ -40,7 +40,7 @@ from one look to another without restoring in between.
 | `files/` | `SHA256SUMS` (the original and the ready-made files), `dir_AU492.json` (file directory of the car menu file, input for the build); after setup also the `.kzb` files |
 | `docs/` | this page, the guide for a computer and the README's pictures (`customizer.jpg` and `wifi.jpg` in the root belong to the notes of old releases) |
 | `make_files.sh` | builds all `.kzb` files from the firmware archive and checks them |
-| `tools/` | `qnx6_extract.py` (reads the firmware image), `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `render_car.py` and `render_screens.py` (preview image) |
+| `tools/` | `qnx6_extract.py` (reads the firmware image), `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `make_bumpers.mjs` and `make_wheels.py` (the bumpers and rims in `web/data/`), `make_release.sh`, `make_wifi_card.sh` and `release_notes.sh` (releases) |
 | `screenshot_card/` | a second M.I.B. script that takes screenshots of the MMI while you go through the menus (its own README) |
 | `tests/` | host tests of the script, the rescue card and the customizer |
 
@@ -179,17 +179,6 @@ properties, pictures) are 1-based numbers, first all files, then the property na
 `web/js/models.js` has what a car needs beside that: the names of its parts, the originals' checksums, and outlines
 measured in its pictures. A new car is a new entry there, and its files' checksums in `custom.sh` (`info`, `CARS`).
 
-### Preview image
-
-`docs/img/ready-made.png` is made of screenshots of the customizer: *Hold for stock* and the default look. An older way to draw the
-ready-made files without a browser:
-
-```sh
-python3 tools/render_screens.py OBJ_DIR out.png
-```
-
-`OBJ_DIR`: the meshes as OBJ, made with `kzb_extract.py` from Toprr's repository on `CARMENU_AU492.kzb`.
-
 ### Tests
 
 ```sh
@@ -201,9 +190,12 @@ tests/test_screens.sh /bin/ksh       # the screenshot script with a stand-in for
 tests/test_web_package.sh /bin/ksh   # a customizer package (red, 6 cm) with the real script
 tests/test_boot.sh /bin/ksh          # a customizer package with a boot animation; needs both .canim files in files/
 tests/test_release.sh dash ksh       # no Audi files needed: syntax, release zips, backup on unknown files
+node tests/random_looks.mjs 10         # ten random looks for each car: does everything fit? (slow, not part of all.sh)
+node tests/test_page.mjs             # click test of the page in Chrome, on a computer and as in the car (not part of all.sh)
 ```
 
-All but the last need the `.kzb` files (build them first); the customizer's tests need Node.
+All but `test_release.sh` need the `.kzb` files (build them first); the customizer's tests need Node, the click test also Chrome and
+`npm install --no-save puppeteer-core`.
 
 ## Limits
 
@@ -244,7 +236,7 @@ The repository also has a fixed look, made by the Python scripts in `tools/`: gl
 Audi's silver rims, about 9 cm lower, darker windows. The customizer's
 defaults give the same look, but with the 20 inch rotor wheels.
 
-![Stock against a black look](img/ready-made.png)
+![Stock against a black look](img/ready-made.jpg)
 
 Stock (left) and the customizer's defaults (right): the main menu picture and Audi drive select.
 

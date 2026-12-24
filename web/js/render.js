@@ -1,6 +1,6 @@
 // WebGL2 preview of the car menu model with the MMI's own data: meshes, materials, textures, reflection
 // images and the lights of the two scenes. Shading is a per-pixel port of car_cubeMapShader and GlassShader
-// (as tools/render_car.py). Reflections are looked up from the scene's ReflectionAdjustment point (REFL).
+// Reflections are looked up from the scene's ReflectionAdjustment point (REFL).
 import { viewMaterials, viewScene } from './carpics.js';
 import { isGlass, MAT } from './kzb.js';
 
@@ -42,7 +42,7 @@ function mul4(a, b) {
   }
   return o;
 }
-function lookAtRot(eye, target) {   // camera-to-world rotation (row-major), as render_car.look_at
+function lookAtRot(eye, target) {   // camera-to-world rotation (row-major)
   const f = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
   const fl = Math.hypot(...f); f.forEach((v, i) => (f[i] = v / fl));
   let r = [f[1] * 0 - f[2] * 1, f[2] * 0 - f[0] * 0, f[0] * 1 - f[1] * 0];   // f x up
@@ -56,7 +56,7 @@ function lookAtRot(eye, target) {   // camera-to-world rotation (row-major), as 
 // Where the reflections are looked up from (the shaders' ReflectionAdjustment, in world space). The car's nodes
 // bind it to a point + (18.2, 3.6, 4.5): in drive select their own ReflectionAdjustment_DS, in the car menu the
 // (Window)ReflectionAdjustmentNode, which every page's animation clip places (here: 0_Default_Position).
-export const refl = (body, glass) => ({ body: [body[0] + 18.2, body[1] + 3.6, body[2] + 4.5], glass: [glass[0] + 18.2, glass[1] + 3.6, glass[2] + 4.5] });
+const refl = (body, glass) => ({ body: [body[0] + 18.2, body[1] + 3.6, body[2] + 4.5], glass: [glass[0] + 18.2, glass[1] + 3.6, glass[2] + 4.5] });
 const REFL = { driveSelect: refl([64, 21, 92], [-20, 9, 26]), carMenu: refl([-29, -20, 38], [0, 7, 0]) };
 
 // The car menu's sub-pages: the scene fills the 1024 pixel wide screen (camera B9_masterCam, 48.46 degrees across,
@@ -101,7 +101,7 @@ function driveFloor() {
   return { width: w, height: h, channels: 1, data };
 }
 
-export const VIEWS = {
+const VIEWS = {
   driveSelect: { lights: 'driveSelect', turn: 51, scale: 0.936, eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 34, crop: [325, 195, 630, 371] },
   carMenu: { lights: 'carMenu', turn: 0, scale: 1, eye: [18.2, 3.6, 4.5], cam: mul3(mat3RotY(92), mat3RotX(-7.7)), fov: 30, crop: [560, 180, 800, 319] },
 };
@@ -206,6 +206,15 @@ export class Preview {
     const gl = canvas.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true });
     if (!gl) throw new Error('WebGL2 is not available in this browser');
     this.gl = gl;
+    this.viewName = 'driveSelect';
+    this.orbit = { yaw: -40, pitch: 12, dist: 15 };
+    this.setUp();
+  }
+
+  /** what is on the graphics card from the start. Again when a phone has taken it all away in the meantime (webglcontextrestored): then
+   *  the meshes and pictures have to be given again, too */
+  setUp() {
+    const { gl } = this;
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     this.car = program(gl, VS, FS);
     this.bg = program(gl, BG_VS, BG_FS);
@@ -221,8 +230,8 @@ export class Preview {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.floor);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-4.2, -1.95, 4.2, -1.95, 4.2, 1.95, -4.2, -1.95, 4.2, 1.95, -4.2, 1.95]), gl.STATIC_DRAW);
     this.tex = {};
-    this.viewName = 'driveSelect';
-    this.orbit = { yaw: -40, pitch: 12, dist: 15 };
+    this.parts = this.painted = null;
+    this.scene = false;
   }
 
   /** meshes of the car (once per file) */
@@ -377,13 +386,12 @@ export class Preview {
   }
 
   /**
-   * look: {materials, atlasBW (2048² grey), atlasRGB {w,h,data}, cube [side, up, down] grey 256²,
+   * look: {materials, atlasRGB {w,h,data}, cube [side, up, down] grey 256²,
    *        cubeWindow [side, up], shadow {w,h,data}, dy, lights: {driveSelect, carMenu}}
    * Only what is given is replaced.
    */
   setLook(look) {
     this.look = { ...this.look, ...look };
-    if (look.atlasBW) { const n = look.atlasBW.length, S = [1024, 2048].find((q) => n === q * q || n === 3 * q * q); this.texture2d('bw', S, S, n > S * S ? 'RGB' : 'R', look.atlasBW); }
     if (look.atlasRGB) this.texture2d('rgb', look.atlasRGB.w, look.atlasRGB.h, 'RGB', look.atlasRGB.data);
     if (look.shadow) this.texture2d('shadow', look.shadow.w, look.shadow.h, 'R', look.shadow.data);
     // Textures/Car_Cube_Map: one picture each for a side light and the light above, the other four black. The

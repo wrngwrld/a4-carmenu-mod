@@ -8,6 +8,7 @@ import { MODELS } from './models.js';
 import { customScript, makeZip } from './pack.js';
 import { carPages, driveModes } from './pages.js';
 import { Progress } from './progress.js';
+import { greyOf } from './raster.js';
 import { Preview } from './render.js';
 import { clearFiles, loadFile, saveFile } from './store.js';
 import { BUMPERS } from './bumpers.js';
@@ -112,7 +113,7 @@ async function addFiles(items) {
     worker.postMessage({ add: Object.fromEntries(known.map((n) => [n, bytes])) });
     for (const n of known) saveFile(n, bytes).catch(() => {});
   }
-  // backup mode copies both cars' files; if only the other car's are here, that is the one
+  // if this car's files are not all here but another car's are, that is the one
   const other = !IN_CAR && Object.values(MODELS).find(complete);
   if (!complete(model) && other) model = other;
   listFiles(bad);
@@ -184,7 +185,7 @@ async function loadFromCar() {
   } catch (e) {
     say(`Loading stopped: ${e.message}`);
   } finally {
-    bar.stop();
+    bar.stop(loading === m);                   // another car's bar may be in its place by now
     if (loading === m) loading = null;
   }
 }
@@ -204,12 +205,6 @@ async function fromRepo() {
 }
 
 // ------------------------------------------------------------------ preview
-
-const grey = (img) => {   // grey channel of a grey or grey+alpha image
-  const out = new Uint8Array(img.width * img.height);
-  for (let i = 0; i < out.length; i++) out[i] = img.data[i * img.channels];
-  return out;
-};
 
 let cubes = {};                    // the reflection images by gloss: only it changes them
 const cubesFor = (o) => cubes[o ? o.gloss : 'stock'] ||= reflections(car, o);
@@ -343,6 +338,9 @@ function start() {
   shown = ''; cubes = {}; hasStock = false; overlayCache = {};
   if (!preview) try {
     preview = new Preview($('gl'));
+    // a phone may take the graphics card's memory back while another app is in front
+    $('gl').addEventListener('webglcontextlost', (e) => e.preventDefault());
+    $('gl').addEventListener('webglcontextrestored', () => { preview.setUp(); if (car) start(); });
   } catch (e) {
     $('gl').replaceWith(Object.assign(document.createElement('p'), { textContent: 'No preview: ' + e.message }));
     preview = { setLook() {}, setView() {}, draw() {} };
@@ -351,7 +349,7 @@ function start() {
   const rgb = car.image('ATLAS_RGB').img, sh = car.image(car.exists('/Resource Files/Images/Car_Tex/Schatten.png') ? 'Car_Tex/Schatten.png' : 'Car_Tex/car_Schatten.png').img;
   const lights = { driveSelect: car.lights('driveSelect'), carMenu: car.lights('carMenu') };
   if (preview.look) preview.look.materials = null;          // nothing is drawn before the paint is there
-  preview.setLook({ ...cubesFor(opts), lights, driveRefl: car.driveReflections(), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: grey(sh) } });
+  preview.setLook({ ...cubesFor(opts), lights, driveRefl: car.driveReflections(), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: greyOf(sh) } });
   const pic = (name) => car.image(name).img;
   preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('Reflection'),
     images: { grid: pic('Gridtexture/grid_new.png'), horizon: pic('Gridtexture/horizon_new.png'), shade: pic('Overlays_AU491/WeicheMaske2.png'), shadow: sh, pole: pic('Overlays_AU491/Saule_rechts.png') } });
@@ -361,7 +359,7 @@ function start() {
   $('pics').innerHTML = '';
   picCache = [];
   for (const name of Object.keys(model.pictures)) {
-    for (const [i, p] of pictures(originals[model.fileOf[name]], model, name).entries()) {
+    for (const p of pictures(originals[model.fileOf[name]], model, name)) {
       const fig = document.createElement('figure');
       const c = document.createElement('canvas');
       c.width = p.img.width; c.height = p.img.height;
@@ -524,10 +522,10 @@ async function sharePicture() {
 
 // ------------------------------------------------------------------ package
 
-function summary(o) {
-  return [model.label, `paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
-    `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, model.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${model.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
+function summary(m, o) {
+  return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
+    `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
 }
 
 /** the MMI has its order and stops answering: nothing more to do here */
@@ -576,44 +574,43 @@ async function build() {
   $('done').hidden = true;
   $('build').disabled = true;
   const say = (s) => { log.textContent += s + '\n'; log.scrollTop = log.scrollHeight; };
-  const o = { ...opts }, steps = buildSteps(model, o), work = steps.reduce((n, [, t]) => n + t, 0);
+  const m = model, o = { ...opts }, steps = buildSteps(m, o), work = steps.reduce((n, [, t]) => n + t, 0);      // another car may be chosen while this one is built
   const bar = new Progress($('buildBar'), [...steps, ...(IN_CAR ? [['send', 0.6 * work]] : [])], (s) => (s === 'send' ? 'Sending to the MMI' : `Building: ${STEP_NAMES[s]}`));
-  // only this car's files go into the package
-  const mine = Object.fromEntries([...model.files, ...model.bootFiles, DONOR.name].filter((n) => originals[n]).map((n) => [n, originals[n]]));
   try {
     say('Building …');
     const { built, boot, shas, bootSha } = await new Promise((ok, no) => {
-      builder = (m) => {
-        if (m.step) bar.step(m.step);
-        else if (m.log) say('  ' + m.log);
-        else if (m.error) no(new Error(m.error)); else ok(m);
+      builder = (news) => {
+        if (news.step) bar.step(news.step);
+        else if (news.log) say('  ' + news.log);
+        else if (news.error) no(new Error(news.error)); else ok(news);
       };
-      worker.postMessage({ build: { car: model.id, opts: o } });
+      worker.postMessage({ build: { car: m.id, opts: o } });
     });
-    for (const n of model.files) {
+    for (const n of m.files) {
       if (built[n].length !== originals[n].length) throw new Error(n + ': size changed');
       say(`${shas[n]}  ${n}.mod.kzb`);
     }
     if (boot) say(`${bootSha}  boot.canim`);
     if (IN_CAR) {
-      const files = [...model.files.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : [])];
+      const files = [...m.files.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : [])];
       say('Sending to the MMI …');
       bar.step('send');
-      await install(model.id, files, (n, all) => bar.at(n / all));
+      await install(m.id, files, (n, all) => bar.at(n / all));
       sentToMmi('Your look is on its way');
       say('Sent.');
       return;
     }
     const get = async (p) => { const r = await fetch('../sd_package/mod/' + p); if (!r.ok) throw new Error('cannot read sd_package/mod/' + p); return r.text(); };
     const zip = makeZip({
-      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), model.id, shas, summary(o), bootSha),
-      sha256Py: await get('a4carmenu/sha256.py'), originals: mine, built, boot, optionsJson: JSON.stringify(o, null, 1),
+      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), m.id, shas, summary(m, o), bootSha),
+      sha256Py: await get('a4carmenu/sha256.py'), originals, built, boot, optionsJson: JSON.stringify(o, null, 1),
     });
     const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
     const a = $('download');
+    if (a.href) URL.revokeObjectURL(a.href);                   // the package before
     a.href = url;
-    a.download = `a4carmenu-${model.key}-${o.paint.slice(1)}-${new Date().toISOString().slice(0, 10)}.zip`;
-    $('zipInfo').textContent = `${a.download} (${(zip.length / 1e6).toFixed(1)} MB): ${summary(o)}.`;
+    a.download = `a4carmenu-${m.key}-${o.paint.slice(1)}-${new Date().toISOString().slice(0, 10)}.zip`;
+    $('zipInfo').textContent = `${a.download} (${(zip.length / 1e6).toFixed(1)} MB): ${summary(m, o)}.`;
     $('done').hidden = false;
     $('logBox').open = false;
     say('Done.');

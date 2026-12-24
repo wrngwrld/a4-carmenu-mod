@@ -1,6 +1,6 @@
 # The customizer over the car's Wi-Fi: gives the phone the page and the car's original files, and takes the finished look.
 # It writes only into LOOK on the card; the installer (custom.sh) checks everything again and changes the MMI.
-# usage: micropython server.py ADDRESS PORT SECONDS WEB BACKUP LOOK     (M.I.B.'s MicroPython 1.17, and CPython for the tests)
+# usage: micropython server.py ADDRESS PORT SECONDS WEB BACKUP LOOK [UNIT BOOTS]     (M.I.B.'s MicroPython 1.17, and CPython for the tests)
 import sys
 try:
     import usocket as socket
@@ -79,7 +79,7 @@ def plain(s, extra=''):
     return 0 < len(s) < 100 and s[0] not in './' and '..' not in s and '//' not in s and all([c in LETTERS + extra for c in s])
 
 LOGIN = ('<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-         '<title>A4 MMI customizer</title><style>body{font:18px/1.5 system-ui;background:#17191d;color:#d9dce1;margin:0;padding:32px;'
+         '<title>MMI car customizer</title><style>body{font:18px/1.5 system-ui;background:#17191d;color:#d9dce1;margin:0;padding:32px;'
          'max-width:28em}h1{line-height:1.15}input,button{font:inherit;padding:13px;margin:8px 0;border-radius:10px;border:1px solid #555;'
          'background:#202328;color:#fff;width:100%%;box-sizing:border-box}</style><h1>Connected to your MMI</h1><p>%s</p>%s</html>')
 FORM = ('<form method="post" action="/"><input name="pin" inputmode="numeric" autocomplete="off" aria-label="PIN" autofocus>'
@@ -225,19 +225,26 @@ def original(name):
     try:
         h = hashlib.sha256()
         a = open(there, 'rb')
-        b = open(kept + '.new', 'wb')
-        while True:
-            d = a.read(CHUNK)
-            if not d:
-                break
-            h.update(d)
-            b.write(d)
-        a.close()
-        b.close()
+        try:
+            b = open(kept + '.new', 'wb')
+            try:
+                while True:
+                    d = a.read(CHUNK)
+                    if not d:
+                        break
+                    h.update(d)
+                    b.write(d)
+            finally:
+                b.close()
+        finally:
+            a.close()
         if binascii.hexlify(h.digest()).decode() == checksum_of(name):
             os.rename(kept + '.new', kept)
             say('original saved: ' + name)
             return kept
+    except OSError:                                       # the card is full, for example
+        pass
+    try:
         os.remove(kept + '.new')
     except OSError:
         pass

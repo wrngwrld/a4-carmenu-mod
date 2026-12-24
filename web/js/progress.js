@@ -47,5 +47,6 @@ export class Progress {
     this.box.setAttribute('aria-valuenow', p);
   }
 
-  stop() { clearInterval(this.timer); this.box.hidden = true; }
+  /** hide: not when another bar has taken over the element */
+  stop(hide = true) { clearInterval(this.timer); if (hide) this.box.hidden = true; }
 }

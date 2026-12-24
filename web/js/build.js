@@ -7,19 +7,19 @@ import { colourHeader, encodePngExact, NATIVE } from './png.js';
 import { inScene } from './render.js';
 import { bootLook, packAnimation } from './boot.js';
 import { carPicture, cpuCamera, viewsFor } from './carpics.js';
-import { boxMask, clamp01, fillTriangles, gaussianBlur, maxFilter, polyMask, smooth } from './raster.js';
+import { boxMask, clamp01, gaussianBlur, greyOf, maxFilter, polyMask, smooth, uvMask } from './raster.js';
 import { carPages } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
-import { DONOR, isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, UNIT } from './wheels.js';
+import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, UNIT } from './wheels.js';
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
   gloss: 0.75,             // the paint's reflections (3D): strength, and below 0.55 softness
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
-  wheels: 'rotor',           // rim design: 'a4' (Audi's for this car) | 'a5' (needs CARMENU_AU493) | 'yspoke' | 'rotor' | 'blade' | 'fork', see wheels.js
-  rimSize: 20,             // inches, 17..23
+  wheels: 'rotor',         // rim design: 'a4' (Audi's for this car) | an own one (OWN in wheels.js) | another car's (RIMS in rims.js; 'a5' in the A4s: with its tyre)
+  rimSize: 20,             // inches, see rimSize in wheels.js
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4', see bumpers.js
   lowerCm: 9,              // from 0 down to the ground, see lowest in wheels.js
   windowTint: 0.82,        // glass opacity, stock 0.6
@@ -50,7 +50,7 @@ export function optionsFor(model, opts) {
 
 // ------------------------------------------------------------------ colour helpers
 
-export function hexToRgb(hex) {
+function hexToRgb(hex) {
   const n = parseInt(hex.replace('#', ''), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
 }
@@ -58,7 +58,7 @@ export function hexToRgb(hex) {
 /** the paint in the 3D model, the same way for every colour: body texture and material. The headlights share the
  *  paint's material, so it stays neutral and the paint is in the texture: `paint` is the colour of the body's
  *  texels. `rgb`: the texture has to be a colour one (neutral paints keep a grey one). */
-export function paintModel(opts) {
+function paintModel(opts) {
   const c = hexToRgb(opts.paint);
   const max = Math.max(...c), min = Math.min(...c), sat = max > 1e-3 ? (max - min) / max : 0;
   const sharp = clamp01((opts.gloss - 0.55) / 0.35), g = sharp ? 1 + 0.12 * sharp : opts.gloss / 0.55;
@@ -81,7 +81,7 @@ const LOWER_PER_CM = 0.136 / 9;          // mesh units per cm (0.136 = about 9 c
 const GRILLE_FRAME = [495, 995, 812, 1280];
 const ROOF_RAILS = [1208, 1246, 1310, 1290];
 /** material values to write: [material id, property, values] */
-export function materialEdits(opts, model) {
+function materialEdits(opts, model) {
   const p = paintModel(opts);
   const e = [
     [MAT.PAINT, P.AMBIENT, p.ambient], [MAT.PAINT, P.DIFFUSE, p.diffuse], [MAT.PAINT, P.CUBEMAP, p.cube],
@@ -126,34 +126,13 @@ const masksCache = new WeakMap();
 export function atlasMasks(car) {
   if (masksCache.has(car)) return masksCache.get(car);
   const S = car.image('ATLAS').img.width;
-  const uvMask = (mesh, mats) => {
-    const m = new Uint8Array(S * S), tris = [];
-    for (const { mat, indices } of mesh.subs) {
-      if (!mats.has(mat)) continue;
-      for (let i = 0; i < indices.length; i += 3) {
-        let mu = Infinity, mv = Infinity;
-        for (let k = 0; k < 3; k++) {
-          mu = Math.min(mu, mesh.uvs[2 * indices[i + k]]);
-          mv = Math.min(mv, mesh.uvs[2 * indices[i + k] + 1]);
-        }
-        const fu = Math.floor(mu), fv = Math.floor(mv);
-        for (let k = 0; k < 3; k++) {
-          const u = mesh.uvs[2 * indices[i + k]] - fu, v = mesh.uvs[2 * indices[i + k] + 1] - fv;
-          tris.push(u * S, (1 - v) * S);
-        }
-      }
-    }
-    return fillTriangles(m, S, S, tris);
-  };
   const ext = car.mesh('Exterior');
-  const all = new Set(ext.subs.map((s) => s.mat));
-  all.delete(MAT.PAINT); all.delete(MAT.REAR);          // rear lights: other texture
-  const others = uvMask(ext, all);
-  const exact = uvMask(ext, new Set([MAT.PAINT])), paint = maxFilter(exact, S, S, 7);
+  const others = uvMask(ext, S, (mat) => mat !== MAT.PAINT && mat !== MAT.REAR);          // rear lights: other texture
+  const exact = uvMask(ext, S, (mat) => mat === MAT.PAINT), paint = maxFilter(exact, S, S, 7);
   // in the cars that came later some of the inside lies close to painted parts: only what is really painted counts there
-  const inside = car.model.bumpers ? null : uvMask(car.mesh('Interior'), new Set([MAT.INTERIOR_BW]));
+  const inside = car.model.bumpers ? null : uvMask(car.mesh('Interior'), S, (mat) => mat === MAT.INTERIOR_BW);
   const keep = boxMask(S, S, car.model.keep), housing = car.model.housing && polyMask(S, S, [car.model.housing.map((p) => p.map((v) => (v * S) / 1500))], 1);
-  const alu = uvMask(ext, new Set([MAT.ALU]));
+  const alu = uvMask(ext, S, (mat) => mat === MAT.ALU);
   const frameBox = boxMask(S, S, [car.model.frame || GRILLE_FRAME]), rails = boxMask(S, S, car.model.rails || [ROOF_RAILS]);
   const region = new Uint8Array(S * S);
   for (let i = 0; i < S * S; i++) {
@@ -174,11 +153,11 @@ export function paintTable(opts, step = 1) {
     return paint.map((c) => Math.round(255 * Math.min(1, c * (top * Math.min(k, 1) + 0.16 * Math.min(1, Math.max(0, k - 1))))));
   });
 }
-export const TITAN = 0.09;               // the same for the RS4's trims
+const TITAN = 0.09;               // the same for the RS4's trims
 export const FRAME = 0.12;               // black optic: brightness of grille frame and roof rails
 
 /** the atlas for these options: one byte per texel, or three for a coloured paint.
- *  step (colour only): coarser levels to make it pack smaller, 34 = by 4 on the body, by 3 elsewhere */
+ *  step: coarser levels to make it pack smaller, 34 = by 4 on the body, by 3 elsewhere */
 export function atlas(car, img, opts, step = 1) {
   const region = atlasMasks(car);
   const { rgb } = paintModel(opts);
@@ -193,7 +172,7 @@ export function atlas(car, img, opts, step = 1) {
   }
   const bodyStep = step % 10 || 1, restStep = Math.floor(step / 10) || 1, table = paintTable(opts, bodyStep);
   if (!rgb) {
-    for (let i = 0; i < n; i++) if (region[i] === 1) grey[i] = table[src[i]][0];
+    for (let i = 0; i < n; i++) grey[i] = region[i] === 1 ? table[src[i]][0] : Math.floor(grey[i] / restStep) * restStep;
     return grey;
   }
   const out = new Uint8Array(3 * n);
@@ -206,7 +185,7 @@ export function atlas(car, img, opts, step = 1) {
 
 /** The studio lights the car reflects. The paint's (Cubemap/*) are Audi's own, blurred at low gloss, with hard edges at high gloss; the
  *  windows' lose their flat grey haze and half of the light above. */
-export const CUBE_FACES = ['Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png'];
+const CUBE_FACES = ['Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png'];
 
 /** pixel data of a reflection image (grey or grey+alpha) for these options */
 export function cubeFace(img, name, opts) {
@@ -267,9 +246,9 @@ export function pageFor(page, opts, model) {
 }
 
 /** the first of `steps` (how coarse the picture is) whose PNG fits: {png, step}, or null. make(step): the picture.
- *  The browser's fast packer first, for the first `fine` steps, which look the same; then the one that packs smallest. */
-async function firstFit(steps, fine, make, header, length) {
-  for (const quick of NATIVE ? [true, false] : [false]) {
+ *  The browser's fast packer first, for the first `fine` steps, which look the same; then the one that packs smallest (not with `once`). */
+async function firstFit(steps, fine, make, header, length, once = false) {
+  for (const quick of (NATIVE ? [true, false] : [false]).slice(0, once ? 1 : 2)) {
     for (const step of quick ? steps.slice(0, fine) : steps) {
       const png = await encodePngExact(make(step), header, length, quick);
       if (png) return { png, step };
@@ -278,15 +257,38 @@ async function firstFit(steps, fine, make, header, length) {
   return null;
 }
 
-/** quantise the changed pixels more coarsely until the PNG fits; whole: all pixels; fine: the others too, up to this step */
+const COARSER = [1, 2, 3, 4, 6, 8, 11, 16];
+/** quantise the changed pixels more coarsely until the PNG fits ({png, step}); whole: all pixels; fine: the others too, up to this step */
 async function fit(img, was, header, length, what, whole = false, fine = 1) {
+  const found = await tryFit(img, was, header, length, whole, fine, COARSER);
+  if (found) return found;
+  throw new Error(`${what}: does not fit into ${length} bytes`);
+}
+async function tryFit(img, was, header, length, whole, fine, steps, once = false) {
   if (img.channels === 4) {               // fully transparent pixels: colour does not matter, zero packs best
     const d = Uint8Array.from(img.data);
     for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 0) d[i] = d[i + 1] = d[i + 2] = 0;
     img = { ...img, data: d };
   }
   const coarse = (step) => ({ ...img, data: step === 1 ? img.data : img.data.map((v, i) => ((whole ? img.channels < 4 || i % 4 < 3 : v !== was[i]) ? Math.floor(v / step) * step : fine > 1 ? Math.floor(v / Math.min(step, fine)) * Math.min(step, fine) : v)) });
-  const found = await firstFit([1, 2, 3, 4, 6, 8, 11, 16, ...(what.startsWith('Cubemap') ? [22, 30] : [])], 5, coarse, header, length);      // soft reflections are packed tightly in some cars
+  return firstFit(steps, 5, coarse, header, length, once);
+}
+
+/** a reflection image as a PNG of the original's length. Soft ones are packed tightly in some cars: after a few coarser levels
+ *  come larger pixels (step 21: 2 x 2 of them, 42: 4 x 4 and by 2), which the MMI smooths again */
+async function fitReflection(img, was, header, length, what) {
+  const { width: w, height: h, channels: ch, data } = img;
+  const larger = (step) => {
+    const out = Uint8Array.from(data), b = Math.floor(step / 10), by = step % 10;
+    for (let y = 0; y < h; y += b) for (let x = 0; x < w; x += b) {
+      let sum = 0;
+      for (let k = 0; k < b * b; k++) sum += data[ch * ((y + Math.floor(k / b)) * w + x + (k % b))];
+      const v = Math.min(255, Math.round(sum / (b * b) / by) * by);
+      for (let k = 0; k < b * b; k++) out[ch * ((y + Math.floor(k / b)) * w + x + (k % b))] = v;
+    }
+    return { ...img, data: out };
+  };
+  const found = await tryFit(img, was, header, length, false, 1, COARSER.slice(0, 5)) || await firstFit([21, 22, 23, 24, 41, 42, 44, 84], 8, larger, header, length);
   if (found) return found;
   throw new Error(`${what}: does not fit into ${length} bytes`);
 }
@@ -371,25 +373,27 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
       });
     }
   }
-  const put = async (name, data) => {
-    const im = src.image(name);
-    const { png, step } = await fit({ ...im.img, data }, im.img.data, im.png, im.length, name);
-    out.set(png, im.off);
-    log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
-  };
-  const at = src.image('ATLAS');
-  if (paintModel(opts).rgb) {
+  const at = src.image('ATLAS'), rgb = paintModel(opts).rgb;
+  // black, grey, silver and white in Audi's grey texture: only the body's texels coarser, as long as that is enough
+  const plain = rgb ? null : await tryFit({ ...at.img, data: atlas(src, base.atlas || at.img, opts) }, at.img.data, at.png, at.length, false, 1, COARSER.slice(0, 5), true);
+  if (plain) {
+    out.set(plain.png, at.off);
+    log(`ATLAS: ${at.length} bytes${plain.step > 1 ? ', step ' + plain.step : ''}`);
+  } else {
     // a colour PNG in the same place: the MMI takes the format from the picture, its texture record is the same
-    // for Audi's grey and colour textures
-    const found = await firstFit([22, 24, 34, 36, 38, 48, 68], 4, (step) => ({ width: at.img.width, height: at.img.height, channels: 3, data: atlas(src, base.atlas || at.img, opts, step) }), colourHeader(at.png), at.length);
-    if (!found) throw new Error('body texture: does not fit in colour');
+    // for Audi's grey and colour textures. Or a light paint in a car whose texture Audi has packed to the last byte: the rest a little coarser too
+    const found = await firstFit(rgb ? [22, 24, 34, 36, 38, 48, 68] : [12, 22, 23, 24, 34, 36, 48, 68], 4, (step) => ({ width: at.img.width, height: at.img.height, channels: rgb ? 3 : 1, data: atlas(src, base.atlas || at.img, opts, step) }), rgb ? colourHeader(at.png) : at.png, at.length);
+    if (!found) throw new Error('body texture: does not fit');
     const { png, step } = found;
     out.set(png, at.off);
-    log(`body texture: ${at.length} bytes, in colour${step > 1 ? ', step ' + step : ''}`);
-  } else await put('ATLAS', atlas(src, base.atlas || at.img, opts));
+    log(`body texture: ${at.length} bytes${rgb ? ', in colour' : ''}, step ${step}`);
+  }
   for (const name of CUBE_FACES) {
     const im = src.image(name), data = cubeFace(im.img, name, opts);
-    if (data.some((v, i) => v !== im.img.data[i])) await put(name, data);
+    if (!data.some((v, i) => v !== im.img.data[i])) continue;
+    const { png, step } = await fitReflection({ ...im.img, data }, im.img.data, im.png, im.length, name);
+    out.set(png, im.off);
+    log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
   }
   step('pages');
   for (const [name, outlines] of Object.entries(model.doors)) {
@@ -403,12 +407,11 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
 
 // ------------------------------------------------------------------ pictures
 
-const grey = ({ width, height, channels, data }) => Uint8Array.from({ length: width * height }, (_, i) => data[i * channels]);
 /** the reflection images for these options (null: Audi's): {cube: [side, up, down], cubeWindow: [side, up]}, grey */
 export function reflections(car, opts) {
   const face = (name) => {
     const { img } = car.image(name);
-    return grey(opts && CUBE_FACES.includes(name) ? { ...img, data: cubeFace(img, name, opts) } : img);
+    return greyOf(opts && CUBE_FACES.includes(name) ? { ...img, data: cubeFace(img, name, opts) } : img);
   };
   return { cube: ['Cubemap/minus_z.png', 'Cubemap/plus_y.png', 'Cubemap/minus_y.png'].map(face),
     cubeWindow: ['Cubemap_Window/grau.png', 'Cubemap_Window/plus_y.png'].map(face) };

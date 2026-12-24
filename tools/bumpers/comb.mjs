@@ -1,7 +1,6 @@
 // The honeycomb of the RS4's grille and intakes as a picture with depth: for every texel a line of sight goes into the
 // cells and ends on a rib's front, on a cell's inner wall or in the dark behind. Seen from in front of the car and a
 // little above; both halves of the car share it, mirrored, so each side shows the walls that face the middle.
-const ss = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const RISE = 0.757 / 4;                    // a row's height, in cell widths: flat, wide cells
 
 /** where a point lies between the cells: [distance to the nearest wall, that wall's direction (z, y) away from it] */

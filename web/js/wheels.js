@@ -1,12 +1,12 @@
-// Another rim design: the A5's wheels (tyre and rim, from CARMENU_AU493.kzb of the same firmware) in place of
-// the A4 Avant's, in the 3D model. Everything stays in place: the A5 wheel has fewer vertices and triangles
-// than the A4 one, so the rest is filled with copies of its last vertex and empty triangles. In the body texture
-// the A5 wheel only uses the A4 wheel's own area and texels nothing else uses, so its texture coordinates stay
-// as they are and its texels are copied over. The main menu picture shows the A5 rim already.
-// Or one of the own wheels (data/wheels.json, made by tools/make_wheels.py): see ownWheels below. Every design in every size: resize.
-import { CarFile, HALF, MAT } from './kzb.js';
+// Other wheels in the 3D model, all in place: the file keeps its size.
+// swapWheels: the A5's (tyre and rim, from CARMENU_AU493.kzb of the same firmware) in the A4s. The A5's wheel has fewer vertices and
+//   triangles, so the rest is filled with copies of its last vertex and empty triangles. In the body texture it only uses the A4
+//   wheel's own area and texels nothing else uses, so its texture coordinates stay and its texels are copied over.
+// ownWheels: a rim modelled for this project (data/wheels.json, made by tools/make_wheels.py), or Audi's of another car (rims.js).
+// resize: every design in every size. lean: the wheels of a very low car.
+import { CarFile, MAT } from './kzb.js';
 import { decodePng } from './png.js';
-import { fillTriangles, maxFilter } from './raster.js';
+import { maxFilter, uvMask } from './raster.js';
 import { borrowed, RIMS } from './rims.js';
 
 export const DONOR = {
@@ -38,23 +38,6 @@ export function toHalf(v) {
     return sign | ((mm + 0x1000) >> 13);
   }
   return (sign | (e << 10) | (m >> 13)) + ((m >> 12) & 1);
-}
-
-/** pixel mask (S x S) of a mesh's texture coordinates, all its triangles */
-function uvMask(mesh, S) {
-  const tris = [];
-  for (const { indices } of mesh.subs) {
-    for (let i = 0; i < indices.length; i += 3) {
-      let mu = Infinity, mv = Infinity;
-      for (let k = 0; k < 3; k++) {
-        mu = Math.min(mu, mesh.uvs[2 * indices[i + k]]);
-        mv = Math.min(mv, mesh.uvs[2 * indices[i + k] + 1]);
-      }
-      const fu = Math.floor(mu), fv = Math.floor(mv);
-      for (let k = 0; k < 3; k++) tris.push((mesh.uvs[2 * indices[i + k]] - fu) * S, (1 - (mesh.uvs[2 * indices[i + k] + 1] - fv)) * S);
-    }
-  }
-  return fillTriangles(new Uint8Array(S * S), S, S, tris);
 }
 
 /** centre of each wheel (by the sign of x and z) of the tyre material */
@@ -286,6 +269,3 @@ export function lean(bytes, model, opts, dy) {
   }
   return out;
 }
-
-/** quick check that a value written as half float reads back (used by the tests) */
-export const halfRoundTrip = (v) => HALF[toHalf(v)];

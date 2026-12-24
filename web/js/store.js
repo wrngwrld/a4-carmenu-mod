@@ -13,8 +13,8 @@ async function tx(mode, fn) {
   return new Promise((ok, no) => {
     const t = db.transaction(STORE, mode);
     const req = fn(t.objectStore(STORE));
-    t.oncomplete = () => ok(req && req.result);
-    t.onerror = () => no(t.error);
+    t.oncomplete = () => { db.close(); ok(req.result); };
+    t.onabort = () => { db.close(); no(t.error); };              // also when the browser's storage is full
   });
 }
 export const saveFile = (name, bytes) => tx('readwrite', (s) => s.put(bytes, name));

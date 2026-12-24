@@ -2,15 +2,12 @@
 export const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 export const line=P=>z=>{if(z<=P[0][0])return P[0][1];for(let i=1;i<P.length;i++)if(z<=P[i][0])return P[i-1][1]+(P[i][1]-P[i-1][1])*(z-P[i-1][0])/(P[i][0]-P[i-1][0]);return P.at(-1)[1]};
 /** rear surface: x over (y, |z|) */
-export function hullR(m){const Y0=.30,H=.01,ny=60,nz=127,g=new Float64Array(ny*nz).fill(NaN);
+function hullR(m){const Y0=.30,H=.01,ny=60,nz=127,g=new Float64Array(ny*nz).fill(NaN);
  for(const s of m.subs)for(let t=0;t<s.indices.length;t+=3){const v=[0,1,2].map(j=>m.positions.subarray(3*s.indices[t+j],3*s.indices[t+j]+3));if(v[0][0]<2.6||v[0][2]<-.3)continue;const [a,b,c]=v,ar=(b[2]-a[2])*(c[1]-a[1])-(b[1]-a[1])*(c[2]-a[2]);if(Math.abs(ar)<1e-9)continue;
   for(let r=Math.max(0,Math.ceil((Math.min(a[1],b[1],c[1])-Y0)/H));r<ny&&Y0+r*H<=Math.max(a[1],b[1],c[1]);r++)for(let k=Math.max(0,Math.ceil(Math.min(a[2],b[2],c[2])/H));k<nz&&k*H<=Math.max(a[2],b[2],c[2]);k++){const y=Y0+r*H,z=k*H,u=((c[2]-z)*(a[1]-y)-(c[1]-y)*(a[2]-z))/ar,w=((a[2]-z)*(b[1]-y)-(a[1]-y)*(b[2]-z))/ar;if(u<-1e-6||w<-1e-6||u+w>1+1e-6)continue;const x=(1-u-w)*a[0]+u*b[0]+w*c[0],o=r*nz+k;if(!(g[o]>=x))g[o]=x}}
  for(let k=0;k<nz;k++){let last=NaN;for(let r=ny-1;r>=0;r--){const o=r*nz+k;if(Number.isNaN(g[o]))g[o]=last-.004;last=g[o]}for(let r=0;r<ny;r++)if(Number.isNaN(g[r*nz+k]))g[r*nz+k]=k?g[r*nz+k-1]-.02:3.4}
  for(let it=0;it<2;it++){const c=Float64Array.from(g);for(let r=0;r<ny;r++)for(let k=0;k<nz;k++){let q=0,w=0;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const e=(a?1:2)*(b?1:2);q+=e*c[Math.max(0,Math.min(ny-1,r+a))*nz+Math.min(nz-1,Math.abs(k+b))];w+=e}g[r*nz+k]=q/w}}
  return(y,z)=>{const r=Math.max(0,Math.min(ny-1.001,(y-Y0)/H)),k=Math.max(0,Math.min(nz-1.001,Math.abs(z)/H)),a=Math.floor(r),b=Math.floor(k),u=r-a,v=k-b,G=(i,j)=>g[i*nz+j];return(G(a,b)*(1-v)+G(a,b+1)*v)*(1-u)+(G(a+1,b)*(1-v)+G(a+1,b+1)*v)*u}}
-const along=(p,n)=>{const len=[0];for(let i=1;i<p.length;i++)len.push(len[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return Array.from({length:n+1},(_,k)=>{const t=len.at(-1)*k/n;let i=1;while(i<p.length-1&&len[i]<t)i++;return lerp(p[i-1],p[i],(t-len[i-1])/(len[i]-len[i-1]||1))})};
-/** corners rounded off (Chaikin); closed: a ring */
-const round=(p,closed,n=2)=>{for(let k=0;k<n;k++){const o=closed?[]:[p[0]];for(let i=0;i<p.length-(closed?0:1);i++){const a=p[i],b=p[(i+1)%p.length];o.push(lerp(a,b,.25),lerp(a,b,.75))}if(!closed)o.push(p.at(-1));p=o}return p};
 const inside=(P,z,y)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++)if((P[i][1]>y)!==(P[j][1]>y)&&z<(P[j][0]-P[i][0])*(y-P[i][1])/(P[j][1]-P[i][1])+P[i][0])c=!c;return c};
 const ARC=(z0,y0,rz,ry)=>Array.from({length:9},(_,k)=>{const a=Math.PI/2*k/8;return[z0+rz*Math.sin(a),y0+ry*Math.cos(a)]});
 const T1=[[0,.678],[.32,.676],[.617,.673],[.90,.666],...ARC(.985,.560,.125,.103),[1.111,.530],[1.112,.502],[1.112,.476]],T0=[[0,.657],[.32,.655],[.616,.652],[.90,.646],...ARC(.975,.556,.107,.086),[1.083,.530],[1.083,.502],[1.083,.476]];
@@ -42,10 +39,10 @@ export function buildRear(m,stock,id){const X=hullR(stock),S=2048,pos=[...m.posi
  const tone=k=>()=>uvAt(...toneAt(k));
  for(const side of [1,-1]){
   const zs=Array.from({length:11},(_,i)=>.886*i/10);{const out=z=>z>.78?.014:.003;grid([zs.map(z=>[z,M1(z),out(z)]),zs.map(z=>[z,M0(z),out(z)])],side,uvAt,null,matt)}                 // honeycomb strip
-  const lim=y=>line([[.476,1.083],[.556,1.082],[.60,1.065],[.633,1.03]])(y),top=line(T0.slice(0,12)),ys=[0,.25,.5,.75,1];              // the dark lower part
+  const top=line(T0.slice(0,12)),ys=[0,.25,.5,.75,1];              // the dark lower part
   grid(ys.map(t=>Array.from({length:14},(_,i)=>{const y0=.476,z=1.076*i/13,yt=top(z);return[Math.min(z,1.076),y0+(yt-y0)*(1-t),.003]})),side,uvAt,(j,i,n)=>[n[0],n[1]-.35,n[2]],matt);
   const a=T1.flatMap((p,i)=>i<3?[p,lerp(p,T1[i+1],.5)]:[p]),b=T0.flatMap((p,i)=>i<3?[p,lerp(p,T0[i+1],.5)]:[p]);grid([a.map(p=>[...p,.004]),a.map((p,i)=>[...lerp(p,b[i],.45),.019])],side,tone('trim'),(j,i,n)=>[n[0]*.7,n[1]+.6,n[2]]);grid([a.map((p,i)=>[...lerp(p,b[i],.45),.019]),b.map(p=>[...p,.007])],side,tone('trim'),(j,i,n)=>[n[0],n[1]-.5,n[2]]);
-  const fine=P=>P.flatMap((p,i)=>{const b=P[(i+1)%P.length],l=Math.hypot(b[0]-p[0],b[1]-p[1]),k=i%4===3?2:1;return Array.from({length:k},(_,j)=>lerp(p,b,j/k))}),fo=fine(PO),fi=fine(PI),o=[...fo,fo[0]],q=[...fi,fi[0]];
+  const fine=P=>P.flatMap((p,i)=>{const b=P[(i+1)%P.length],k=i%4===3?2:1;return Array.from({length:k},(_,j)=>lerp(p,b,j/k))}),fo=fine(PO),fi=fine(PI),o=[...fo,fo[0]],q=[...fi,fi[0]];
   // the tailpipe stands straight: its frame does not follow the bumper round the corner, but comes out of it there
   const base=X(.55,.70),up=.14,put=([z,y],out)=>{const back=base-X(.55,z),lift=back*up;return[Math.max(X(y,z)+.004,X(y,z)+lift)+out,y-(back-lift)*LEVEL,z*side]};
   const strip=(A,uvk,n,to=paint)=>{const w=A[0].length,at=pos.length/3;A.forEach((r,j)=>r.forEach((p,k)=>{pos.push(...p);const q=n(j,k),l=Math.hypot(...q);nor.push(...q.map(v=>v/l));uvs.push(...(typeof uvk==='function'?uvk(j,k):uvAt(...toneAt(uvk))))}));for(let r=0;r+1<A.length;r++)for(let c=0;c+1<w;c++){const e=at+r*w+c;to.push(e,e+1,e+w+1,e,e+w+1,e+w);made+=2}};

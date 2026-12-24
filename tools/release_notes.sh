@@ -12,7 +12,7 @@ F=$ROOT/release_notes/$V.md
 SUMMARY=$(head -n 1 "$F")
 [ -n "$SUMMARY" ] || { echo "release_notes/$V.md: the first line must be the one-line summary" >&2; exit 1; }
 mkdir -p "$OUT"
-printf 'A4 MMI %s - %s\n' "$TAG" "$SUMMARY" > "$OUT/title.txt"
+printf 'MMI car customizer %s - %s\n' "$TAG" "$SUMMARY" > "$OUT/title.txt"
 prev=$(git -C "$ROOT" describe --tags --abbrev=0 --exclude '*-beta*' "$TAG^" 2>/dev/null || true)      # the last finished one
 DL=https://github.com/$REPO/releases/download/$TAG
 {

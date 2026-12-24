@@ -1,9 +1,10 @@
 // Other bumpers in the 3D model, modelled for this project by tools/make_bumpers.mjs: the A4's S line ones (model year 2019),
-// and front and rear of the RS 4 (2018), with a wider body. data/sline.json and data/rs4.json say which triangles and points of Audi's mesh change. The mesh keeps its size: the new parts take the
-// place of the old bumpers', and of triangles saved where the body is nearly flat.
+// and front and rear of the RS 4 (2018), with a wider body. data/sline.json and data/rs4.json say which triangles and points of
+// Audi's mesh change. The mesh keeps its size: the new parts take the place of the old bumpers', and of triangles saved where
+// the body is nearly flat.
 import { unzlibSync } from '../vendor/fflate.js';
-import { CarFile, HALF } from './kzb.js';
-import { fillTriangles, maxFilter } from './raster.js';
+import { CarFile, HALF, MAT } from './kzb.js';
+import { maxFilter, uvMask } from './raster.js';
 import { toHalf } from './wheels.js';
 
 export const BUMPERS = { a4: 'Standard', sline: 'S line', rs4: 'RS4' };
@@ -15,14 +16,12 @@ const words = (s) => { const b = bytes(s); return new Uint16Array(b.buffer.slice
 /** the old openings throw a shadow that is painted into the body texture around them. It is evened out: what is darker than `lift` in
  *  its surroundings becomes as bright as that; the gaps and lids are further up and stay. m: the mesh as it was; returns the texels */
 export function evened(m, grey, region, lift, wide = 9) {
-  const t = [], ids = m.subs.find((s) => s.mat === 336).indices;
+  const near = [], ids = m.subs.find((s) => s.mat === MAT.PAINT).indices;
   for (let k = 0; k < ids.length; k += 3) {
     const I = [ids[k], ids[k + 1], ids[k + 2]];
-    if (!I.every((i) => m.positions[3 * i] < -2.62 && Math.abs(m.positions[3 * i + 2]) > 0.45 && m.positions[3 * i + 1] > 0.4 && m.positions[3 * i + 1] < 0.8)) continue;
-    const mu = Math.floor(Math.min(...I.map((i) => m.uvs[2 * i]))), mv = Math.floor(Math.min(...I.map((i) => m.uvs[2 * i + 1])));
-    for (const i of I) t.push((m.uvs[2 * i] - mu) * S, (1 - (m.uvs[2 * i + 1] - mv)) * S);
+    if (I.every((i) => m.positions[3 * i] < -2.62 && Math.abs(m.positions[3 * i + 2]) > 0.45 && m.positions[3 * i + 1] > 0.4 && m.positions[3 * i + 1] < 0.8)) near.push(...I);
   }
-  const mask = maxFilter(fillTriangles(new Uint8Array(S * S), S, S, t), S, S, 3), out = Uint8Array.from(grey), box = [S, S, 0, 0];
+  const mask = maxFilter(uvMask({ subs: [{ mat: MAT.PAINT, indices: near }], uvs: m.uvs }, S), S, S, 3), out = Uint8Array.from(grey), box = [S, S, 0, 0];
   for (let i = 0; i < S * S; i++) if (mask[i] && region[i] === 1) { const x = i % S, y = (i / S) | 0; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); }
   // the brightness around each texel (a wide mean over the paint, taken twice so that it is smooth)
   for (const k of [0, 1]) { box[k] = Math.max(0, box[k] - wide); box[k + 2] = Math.min(S - 1, box[k + 2] + wide); }

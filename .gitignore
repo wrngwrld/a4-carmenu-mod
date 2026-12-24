@@ -6,3 +6,5 @@
 .DS_Store
 # packages made by the customizer
 *.zip
+# for tests/test_page.mjs
+node_modules/

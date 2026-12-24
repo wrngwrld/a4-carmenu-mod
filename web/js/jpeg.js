@@ -9,7 +9,7 @@ export const isJpeg = (b, at = 0) => b[at] === 0xff && b[at + 1] === 0xd8;
 /** {width, height, channels: 3, data} */
 export function decodeJpeg(b) {
   const u16 = (i) => (b[i] << 8) | b[i + 1], quant = [], huff = {}, comps = [];
-  let i = 2, width = 0, height = 0, every = 0, adobe = 1, scan = [];
+  let i = 2, width = 0, height = 0, every = 0, adobe = 1, scan;
   for (;;) {
     while (b[i] === 0xff && b[i + 1] === 0xff) i++;
     const kind = b[i + 1], end = i + 2 + u16(i + 2);

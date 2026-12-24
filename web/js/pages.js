@@ -4,7 +4,7 @@
 // Left-hand drive only.
 
 /** id, label, overlay layers */
-export const PAGES = [
+const PAGES = [
   ['0_Default_Position', 'Start page', []],
   ['Reifendruckkontrolle', 'Tyre pressure', ['Reifendruckkontrolle_overlay']],
   ['Aussenbeleuchtung', 'Exterior lighting', ['Aussenbeleuchtung_overlay']],

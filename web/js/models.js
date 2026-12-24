@@ -6,7 +6,7 @@
 //   light  take only the light out, the shading stays
 //   trim   cut, dark: chrome trim, for the black optic only: taken out, or made black
 //   paint  the paint's colour (where the picture covers the 3D car, or shows a part that it does not have)
-// The ready-made look (tools/build_au492_mod.py) leaves them as they are. These pages have the same picture in both cars.
+// The ready-made look (tools/build_au492_mod.py) leaves them as they are. These pages have the same picture in the Avant, the sedan and most in the allroad.
 const DOORS = {
   'Overlays_AU491/HUD.png': [['paint', [[205, 372], [268, 338], [330, 372], [530, 482], [205, 482]]]],     // door
   'Overlays_AU491/nightvision.png': [['cut', [[132, 246], [139, 244], [160, 242], [160, 264], [132, 264]]]],  // hood
@@ -15,7 +15,7 @@ const DOORS = {
   'Overlays_AU491/zentralverriegelung.png': [['trim', [[180, 90], [272, 90], [272, 144], [180, 144]]]],     // grille with rings
 };
 const pic = (name, size, kind) => ({ name, size, kind });
-// cameras that are the same for both cars: main menu (the Avant's), trailer assist, boot animation (middle: from the car's)
+// cameras that are the same for the Avant and the sedan: main menu, trailer assist, boot animation
 const MAIN = [[-0.5928, -0.02307, 0.80502, -0.21373], [0.12562, 0.98471, 0.12072, -0.87881], [0.79549, -0.17269, 0.58083, 24.29421]];
 const TRAILER = { M: [[0, 0, -1, 0], [-0.77851, 0.62764, 0, 2.07155], [-0.62764, -0.77851, 0, 8.51785]], F: 1037.25, cx: 510, cy: 75 };
 const BOOT = { M: [[0, 0, 1, 0], [0.11909, 0.99288, 0, -0.86839], [0.99288, -0.11909, 0, 13.60033]], F: 1643.02, cx: 246, cy: 183 };
@@ -141,7 +141,6 @@ export const MODELS = {
     },
   },
 
-  // --- more cars: measured with the scripts of 24 December 2026, not tried in a car yet
   AU496: {
     id: 'AU496', key: 'allroad', label: 'A4 allroad', tried: false,
     sums: {
@@ -451,15 +450,14 @@ export const MODELS = {
         F: 1698.25, cx: 250.5, cy: 237.02 },
     },
   },
-  // --- end of more cars
 };
 // bits of Audi's silver car in the other cars' pictures. flap: the open fuel flap of the AdBlue page, the same picture at another place
 const flap = (x, y) => ['paint', [[1, 44], [8, 26], [6, 14], [11, 2], [18, 2], [18, 38], [7, 50]].map(([a, b]) => [a + x, b + y])];
 const HUD_A5 = [['paint', [[50, 335], [170, 350], [475, 482], [50, 482]]], ['dark', [[172, 338], [190, 345], [530, 478], [530, 482], [475, 482], [172, 350]]],      // door, its trim
   ['paint', [[170, 300], [225, 235], [292, 168], [392, 86], [505, 3], [510, -5], [545, -5], [400, 95], [300, 174], [230, 240], [174, 300]]],                 // roof, its trim
   ['dark', [[545, -5], [600, -5], [600, 12], [500, 55], [420, 100], [310, 185], [230, 250], [178, 300], [174, 300], [230, 240], [300, 174], [400, 95]]]];
-const { 'Overlays_AU491/zentralverriegelung.png': _, ...ALLROAD } = DOORS;
-Object.assign(MODELS.AU496.doors, ALLROAD, Object.fromEntries(['Overlays_AU492/SideAssist_492.png', 'Overlays_AU492/Sitze_AU492.png'].map((n) => [n, MODELS.AU492.doors[n]])),
+const ALLROAD = Object.entries(DOORS).filter(([n]) => n !== 'Overlays_AU491/zentralverriegelung.png');            // its grille is another
+Object.assign(MODELS.AU496.doors, Object.fromEntries(ALLROAD), Object.fromEntries(['Overlays_AU492/SideAssist_492.png', 'Overlays_AU492/Sitze_AU492.png'].map((n) => [n, MODELS.AU492.doors[n]])),
   { 'Overlays_AU496/AdBlue_AU496.png': [flap(195, 74), ['trim', [[95, -4], [284, -4], [284, 6], [140, 8], [98, 16]]]] });
 Object.assign(MODELS.AU493.doors, { 'Overlays_AU493/HUD_493.png': HUD_A5, 'Overlays_AU493/AdBlue_AU493.png': [flap(126, 8)] });
 Object.assign(MODELS.AU494.doors, { 'HUD.png': HUD_A5, 'adblue.png': [flap(179, 52)] });

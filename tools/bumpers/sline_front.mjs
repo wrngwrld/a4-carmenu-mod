@@ -6,7 +6,6 @@ const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const line=P=>z=>{if(z<=P[0][0])return P[0][1];for(let i=1;i<P.length;i++)if(z<=P[i][0])return P[i-1][1]+(P[i][1]-P[i-1][1])*(z-P[i-1][0])/(P[i][0]-P[i-1][0]);return P.at(-1)[1]};
 const along=(p,n)=>{const len=[0];for(let i=1;i<p.length;i++)len.push(len[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return Array.from({length:n+1},(_,k)=>{const t=len.at(-1)*k/n;let i=1;while(i<p.length-1&&len[i]<t)i++;return lerp(p[i-1],p[i],(t-len[i-1])/(len[i]-len[i-1]||1))})};
 const TOP=[[.641,.511],[.688,.585],[.739,.650],[.909,.672],[1.05,.695],[1.19,.714]],OUT=[[1.19,.714],[1.228,.712],[1.236,.60],[1.238,.461]],BOT=[[.641,.511],[.788,.486],[.88,.471],[.973,.459],[1.053,.453],[1.236,.459]];
-const CREASE=[[.741,.676],[.873,.716],[1.05,.759],[1.17,.782],[1.225,.785],[1.252,.74],[1.258,.60],[1.256,.45]];
 const U1=[[.898,.668],[.986,.460],[1.158,.462],[1.152,.700]],U0=[[.914,.668],[.997,.483],[1.131,.483],[1.124,.696]],FOG=[1.063,.598,.040];
 const BOX=[.63,.445,.61,.28];                       // the painted opening: z, y, width, height
 export const SPOT={AU492:[1312,1336,228,104],AU491:[1071,1263,365,168]};
@@ -18,8 +17,8 @@ export const TRIMS=[[2*.0125/.61+.0005,0,4*.0125/.61,.053/.28]];
 /** plain tones for the other new parts, in the picture's corner that is not seen */
 const TONES={black:5,dark:26,trim:225,edge:150},toneAt=k=>[.6365+.0125*Object.keys(TONES).indexOf(k),.700];
 /** the opening's picture (grey 0..255, w x h): honeycomb, fog lamp's pocket, air slot; sampled 4 x 4 */
-export function opening(w,h){const out=new Uint8Array(w*h),K=4,seg=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)};
- const legIn=y=>U1[0][0]+(U1[1][0]-U1[0][0])*(U1[0][1]-y)/(U1[0][1]-U1[1][1]),legOut=y=>U0[2][0]+(U0[3][0]-U0[2][0])*(y-U0[2][1])/(U0[3][1]-U0[2][1]);
+export function opening(w,h){const out=new Uint8Array(w*h),K=4;
+ const legIn=y=>U1[0][0]+(U1[1][0]-U1[0][0])*(U1[0][1]-y)/(U1[0][1]-U1[1][1]);
  const shade=(z,y)=>{if(y>.672&&z<.682){const k=Object.keys(TONES)[Math.max(0,Math.min(3,Math.floor((z-.63)/.0125)))];return TONES[k]}const t=topY(z),b=botY(z),dt=t-y,db=y-b;
   if(z>1.142)return 3+10*Math.max(0,1-(z-1.142)/.012);                                                  // air slot
   if(z<legIn(y)){                                                                                        // honeycomb: wider than high
@@ -64,8 +63,6 @@ export function build(m,atlas,region,id){const X=hull(m);m={...m,subs:m.subs.map
  const grid=(rows,kind,uvOf,normal,own)=>{const h=rows.length,w=rows[0].length,at=pos.length/3,P=(r,c)=>rows[Math.max(0,Math.min(h-1,r))][Math.max(0,Math.min(w-1,c))];
   for(let r=0;r<h;r++)for(let c=0;c<w;c++){let n=normal;if(!n){const u=P(r,c+1).map((v,i)=>v-P(r,c-1)[i]),q=P(r+1,c).map((v,i)=>v-P(r-1,c)[i]);n=[u[1]*q[2]-u[2]*q[1],u[2]*q[0]-u[0]*q[2],u[0]*q[1]-u[1]*q[0]];const l=Math.hypot(...n)||1;n=n.map(v=>v/l*(n[0]>0?-1:1));if(own){const [t,q]=own(r,c);n=n.map((v,i)=>v*(1-t)+q[i]*t);const k=Math.hypot(...n);n=n.map(v=>v/k)}}pos.push(...P(r,c));nor.push(...n);uvs.push(...(uvOf?uvOf(r,c):MORE[kind]!==undefined?ramp(kind,P(r,c),n):UV[kind]))}
   for(let r=0;r+1<h;r++)for(let c=0;c+1<w;c++){const o=at+r*w+c;sub(kind).push(o,o+1,o+w+1,o,o+w+1,o+w);const k=paint.has(kind)?'paint':'black';count[k]=(count[k]||0)+2}};
- // the car's flank behind the corner: [x, z] at a height
- const flank=y=>{let z=0;const X1=-2.86;for(const i of new Set(m.subs.find(s=>s.mat===336).indices)){const x=pos[3*i],a=pos[3*i+1],b=Math.abs(pos[3*i+2]);if(Math.abs(x-X1)<.09&&Math.abs(a-y)<.09)z=Math.max(z,b)}return[X1,(z||1.27)+.003]};
  for(const side of [1,-1]){const G=(rows,k,uv,n,soft)=>grid(rows.map(r=>r.map(([z,y,o])=>point(y,z,o,side))),k,uv,n,soft&&((r,c)=>[soft[r],skin(rows[r][c][1],rows[r][c][0],side)]));
   // the opening, a little behind the bumper, with its walls
   const n=12,zz=Array.from({length:n+1},(_,i)=>.641+(1.224-.641)*i/n),deep=z=>-.032*Math.min(1,(z-.641)/.10),rows=[0,.5,1].map(t=>zz.map(z=>{const a=Math.min(topY(z),line([[1.19,.714],[1.214,.70],[1.227,.69]])(z)),b=botY(z);return[z,a+(b-a)*t]}));

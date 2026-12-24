@@ -24,7 +24,7 @@ const OUT_F = table([.30, .45, .60, .75, .90, 1.02, 1.08, 1.13, 1.17, 1.21, 1.25
 const run = (t) => { t = Math.max(0, Math.min(1, t)); return .75 * t + .25 * ss(t); };                 // runs out over the doors
 /** distance behind the lamps' edge: x towards the wheels */
 const behind = (id, x, y) => (x > 0 ? REAR[id].x + (1.386 - y) * 1.02 - x : x + 2.813 + (1.166 - y) * .95);
-export const widen = (id) => (x, y, z) => {
+const widen = (id) => (x, y, z) => {
   const a = Math.abs(z), side = ss((a - .97) / .2);
   if (!side || (x > -.45 && x < .25)) return 0;
   const lamp = x > 0 ? ss((y - 1.128 - REAR[id].y) / .048) : ss((y - .948) / .032), beside = 1 - lamp + lamp * ss(behind(id, x, y) / .036);      // next to the lamps a step, below them none
@@ -454,7 +454,7 @@ export function build(E, atlas, region, id, tires) {
     }
     // the wing in front of the wheel: column by column exactly the brightness that the metal has just above the joint
     {
-      const cols = Array.from({ length: w }, () => []), I = subs.find((s) => s.mat === 336).indices, c = HALF.front;
+      const cols = Array.from({ length: w }, () => []), I = subs.find((s) => s.mat === 336).indices;
       for (let q = 0; q < I.length; q += 3) {
         const T = [0, 1, 2].map((j) => V(I[q + j])); if (T.some((v) => Number.isNaN(v[8]) || v[2] < 1.1 || v[0] > -2.4 || v[0] < -3.1 || lampUV(v[6], v[7]))) continue;
         for (const y of [.949, .954, .960, .966, .972]) {

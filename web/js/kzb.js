@@ -15,7 +15,7 @@ export const P = {
 // materials say in models.js (mats) what theirs are called; 346 to 347: more glass, from 350: more trims, from 360: the rest
 export const MAT = { ALU: 335, PAINT: 336, PLASTIC: 337, PLASTIC_DARK: 338, REAR: 339, RIM: 340, RUBBER: 341,
   GLASS: 344, HEADLIGHT_GLASS: 345, INTERIOR_BW: 298, INTERIOR_RGB: 299 };
-export const MAT_NAMES = {
+const MAT_NAMES = {
   335: 'car_cubeMapShader/B9_Alu', 336: 'car_cubeMapShader/B9_CarPaintMaterial', 337: 'car_cubeMapShader/B9_Plastic',
   338: 'car_cubeMapShader/B9_Plastic_darker', 339: 'car_cubeMapShader/B9_RearLights', 340: 'car_cubeMapShader/B9_rim',
   341: 'car_cubeMapShader/B9_Rubber', 344: 'GlassShader/Glass_New', 345: 'GlassShader/Scheinwerfer_Glass',
@@ -24,7 +24,7 @@ const INSIDE = { 298: 'car_surfaceShader/InteriorBWMaterial', 299: 'car_surfaceS
 export const isGlass = (mat) => mat >= 344 && mat <= 347;
 
 /** the file's directory: entries (path -> [offset, size]) and what the reference numbers in the data mean (ref) */
-export function readDirectory(bytes) {
+function readDirectory(bytes) {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), entries = {}, ref = [null];
   if (dv.getUint32(0) !== 0x2e4b5a42) throw new Error('not a .kzb file');
   let p = 0x40;
@@ -48,7 +48,7 @@ export function readDirectory(bytes) {
   return { entries, ref };
 }
 
-export const IMAGES = '/Resource Files/Images/';
+const IMAGES = '/Resource Files/Images/';
 
 export const HALF = new Float32Array(65536);
 for (let h = 0; h < 65536; h++) {

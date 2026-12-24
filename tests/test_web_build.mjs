@@ -3,10 +3,10 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { baseCar, bootFile, buildAll, buildCarmenu, buildPictures, DEFAULTS, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, stockTint } from '../web/js/build.js';
+import { atlas, baseCar, bootFile, buildAll, buildCarmenu, buildPictures, cubeFace, DEFAULTS, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, stockTint } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { carPicture } from '../web/js/carpics.js';
-import { CarFile } from '../web/js/kzb.js';
+import { CarFile, HALF } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { carPages, driveModes } from '../web/js/pages.js';
 import { decodePng } from '../web/js/png.js';
@@ -15,7 +15,7 @@ import { zipSync } from '../web/vendor/fflate.js';
 import { installed, read } from '../web/js/tools.js';
 import { choose, isBeta, newer } from '../web/js/versions.js';
 import { RIMS } from '../web/js/rims.js';
-import { camber, lowest, DONOR, halfRoundTrip, OWN, ownWheels, resize, rimSize, SIZES, swapWheels } from '../web/js/wheels.js';
+import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf } from '../web/js/wheels.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const model = MODELS.AU492, NAMES = model.files, DOORS = model.doors;
@@ -175,7 +175,7 @@ let donorBytes = null;
 try { donorBytes = new Uint8Array(readFileSync(donorPath)); } catch { console.log('skip A5 wheels: no ' + donorPath); }
 if (donorBytes) orig[DONOR.name] = donorBytes;
 if (donorBytes && part('rims')) {
-  check('half floats', [0.49, -2.224, 1.165, 0.0001, 3.5].every((v) => Math.abs(halfRoundTrip(v) - v) <= Math.abs(v) * 1e-3 + 1e-4));
+  check('half floats', [0.49, -2.224, 1.165, 0.0001, 3.5].every((v) => Math.abs(HALF[toHalf(v)] - v) <= Math.abs(v) * 1e-3 + 1e-4));
   const sw = swapWheels(orig.CARMENU_AU492, model, donorBytes);
   check('A5 swap size', sw.bytes.length === orig.CARMENU_AU492.length);
   const a4 = new CarFile(orig.CARMENU_AU492, model).mesh('Tires');
@@ -241,7 +241,7 @@ if (part('basics')) {
   check('card from a zip', same(back));
   check('card from a zip packed again on a Mac', same(readCard(zipSync({ ...Object.fromEntries(Object.entries(card).map(([n, b]) => ['a folder/' + n, b])), '__MACOSX/a folder/mod/._custom.sh': enc('x'), 'a folder/mod/.DS_Store': enc('x') }))));
   check('other zips refused', /not the Wi-Fi card/.test(says({ ...card, 'mod/a4carmenu/MODE': enc('backup\n') })) && /not the Wi-Fi card/.test(says({ 'Launcher/stuff.sh': enc('x') })));
-  const { 'mod/custom.sh': gone, ...part2 } = card;
+  const part2 = Object.fromEntries(Object.entries(card).filter(([n]) => n !== 'mod/custom.sh'));
   check('zips that are not whole refused', /custom.sh is missing/.test(says(part2)) && /not a whole zip/.test(says(zipSync(card).slice(0, 90000))) && /not a whole zip/.test(says(enc('nothing'))));
   check('versions in order', order.every((a, i) => order.every((b, j) => newer(a, b) === i > j)));
   check('odd versions', newer('v1.4', '') && !newer('nonsense', '') && !newer('v1.4', 'v1.4-3-gabc1234') && newer('v1.5-beta1', 'v1.4-3-gabc1234') && !newer('v1.5-beta1', 'v1.5-beta1-2-gabc1234'));
@@ -319,7 +319,7 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) if (part('pictur
   const spots = { MAINWIZARD0: [[240, 75], [175, 42]], MEKKA_COMPASS0: [[70, 68], [70, 30]], OPS0: [[55, 60], [55, m.id === 'AU491' ? 112 : 142]],
     OPS1: [[165, 62], [97, 62]], OPS2: [[52, 130], [52, 82]], ARA0: [[440, 62], [512, 300]] };
   for (const p of views) {
-    const { width: w, height: h, channels: ch, data } = p.img, d = red[p.id], what = `${m.label} ${p.id}`, at = ([x, y]) => [...d.subarray(ch * (y * w + x), ch * (y * w + x) + 3)];
+    const { width: w, channels: ch, data } = p.img, d = red[p.id], what = `${m.label} ${p.id}`, at = ([x, y]) => [...d.subarray(ch * (y * w + x), ch * (y * w + x) + 3)];
     if (ch === 4) {
       let both = 0, any = 0;
       for (let i = 3; i < d.length; i += 4) { const a = data[i] > 128, b = d[i] > 128; if (a || b) any++; if (a && b) both++; }
@@ -461,6 +461,18 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
       check(`${what} boot ${boot}`, wasB.raw.length === nowB.raw.length && red > 15000 && [800, 1000].every((x) => d[4 * (300 * 1024 + x)] === wasB.images[1].data[4 * (300 * 1024 + x)]), red);
     }
   }
+  // Audi has packed the textures of some cars to the last byte: light and satin paints have to fit as well, and not only very coarsely
+  for (const paint of ['#e9e9e6', '#a9adb2', '#808080']) {
+    const o = optionsFor(m, { ...DEFAULTS, paint, wheels: 'a4', gloss: 0.2 }), base = baseCar(files[name], m, o, null, wheels);
+    let now = null, why = '';
+    try { now = new CarFile(await buildCarmenu(files[name], m, o, base), m); } catch (e) { why = e.message; }
+    check(`${m.label} ${paint}, own rims: fits`, !!now, why);
+    if (!now) continue;
+    const off = (a, b, ch = 1) => { let sum = 0; for (let i = 0; i < b.length; i += ch) sum += Math.abs(a[i] - b[i]); return (sum * ch) / b.length; };
+    const body = off(now.image('ATLAS').img.data, atlas(base.car, base.car.image('ATLAS').img, o));
+    check(`${m.label} ${paint}, own rims: fine`, body < 1.6, body.toFixed(2));
+    for (const f of ['Cubemap/minus_z.png', 'Cubemap/plus_y.png']) { const { img } = car.image(f), d = off(now.image(f).img.data, cubeFace(img, f, o), img.channels); check(`${m.label} satin: ${f}`, d < 2.5, d.toFixed(2)); }
+  }
 }
 
 // Audi's rims of the other cars on every car, and very low cars, whose wheels lean in
@@ -487,7 +499,7 @@ if (part('others')) {
       check(`${m.label} with the rims of the ${RIMS[k].label}`, !why, why);
     }
     // very low: the wheels lean a little around their hubs and stay flush with the wings
-    const low = lowest(m).max, tires = (o) => baseCar(orig, m, { ...DEFAULTS, ...o }, null, wheels).car.mesh('Tires'), flat = tires({ lowerCm: 0 }), leant = tires({ lowerCm: low }), mm = 1 / (m.unit || 668.4);
+    const low = lowest(m).max, tires = (o) => baseCar(orig, m, { ...DEFAULTS, ...o }, null, wheels).car.mesh('Tires'), flat = tires({ lowerCm: 0 }), leant = tires({ lowerCm: low });
     const out = (g, ok) => { let q = 0, n = 0; for (let v = 0; v < flat.count; v++) if (ok(flat.positions[3 * v + 1])) { q += Math.abs(g.positions[3 * v + 2]) - Math.abs(flat.positions[3 * v + 2]); n++; } return q / n; };
     const hub = high(flat) / 2, top = out(leant, (y) => y > 1.7 * hub), mid = out(leant, (y) => Math.abs(y - hub) < 0.1), foot = out(leant, (y) => y < 0.3 * hub);
     check(`${m.label}: very low wheels lean in and stay wide`, camber(m, low) >= 3 && camber(m, 5) === 0 && top < mid - 0.01 && foot > mid + 0.01 && mid > -0.03, `${top.toFixed(3)} ${mid.toFixed(3)} ${foot.toFixed(3)}`);
