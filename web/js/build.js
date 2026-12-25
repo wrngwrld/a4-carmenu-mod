@@ -66,7 +66,7 @@ function paintModel(opts) {
   // hardly shows, but it would take light from the headlights
   const a = 0.22 + 0.18 * (1 - max) ** 2 + 0.6 * white, d = 1 - 0.25 * white;
   const shine = opts.gloss < 0.55 ? (0.96 * opts.gloss) / 0.55 : 0.96 + 0.2 * (opts.gloss - 0.55);
-  const k = shine * (0.62 - 0.24 * sat - 0.24 * white);         // what is reflected is white: on a colour less of it, or that turns milky
+  const k = shine * (0.74 - 0.14 * sat - 0.36 * white);         // what is reflected is white: on a colour less of it, or that turns milky
   return { paint: rgb ? c : [max, max, max], rgb, white, ambient: [a, a, a], diffuse: [d, d, Math.min(1, d + 0.02)], cube: [k, k, k + 0.02 * shine],
     lamps: [0.08, 0.08, 0.08] };                               // the lamps' own spots are soft and grey: their light is in the reflections
 }
@@ -183,25 +183,25 @@ export function atlas(car, img, opts, step = 1) {
 }
 
 /** What the car reflects. Audi lights two of the six sides, the other four are black: most of the paint reflects nothing. Here it stands
- *  in a studio: all around a line of light above a dark floor, on top one large panel. Less gloss: softer, and above 75 % harder edges.
+ *  in a studio: all around a line of light above a dark floor, on top two long lamps. Less gloss: softer, and above 75 % harder edges.
  *  {side, top}: size x size grey, the side's rows from the top down. The same picture on all sides, so none can be in the wrong place. */
-const LINE = [[0, 0.01], [64, 0.02], [94, 0.12], [114, 0.52], [121, 0.64], [130, 0.07], [138, 0.015], [160, 0], [256, 0]];
+const LINE = [[0, 0.01], [80, 0.03], [99, 0.12], [104, 0.85], [122, 1], [128, 0.05], [136, 0.01], [160, 0], [256, 0]];          // narrow, bright and with hard edges: that is what looks like gloss
 const surroundingsFor = {};
 export function surroundings({ gloss, bumpers }) {
   const key = `${gloss} ${bumpers === 'rs4'}`;
   if (surroundingsFor[key]) return surroundingsFor[key];
   // the RS4's wide body is not as even as Audi's: a hard edge of light would show it
-  const N = 256, hard = clamp01((gloss - 0.75) / 0.15), blur = Math.max(bumpers === 'rs4' ? 7 : 0, (0.75 - gloss) * 60);
+  const N = 256, hard = clamp01((gloss - 0.75) / 0.15), blur = Math.max(bumpers === 'rs4' ? 2 : 0, (0.75 - gloss) * 60);
   const soft = (row) => (blur ? gaussianBlur(Float32Array.from(row), N, 1, blur) : row), over = (f) => Array.from({ length: N }, (_, i) => f(i + 0.5));
-  const line = LINE.map(([y, v]) => [y === 130 ? 130 - 5 * hard : y === 138 ? 138 - 6 * hard : y, v]);
+  const line = LINE.map(([y, v]) => [y === 99 ? 99 + 3 * hard : y === 128 ? 128 - 3 * hard : y === 136 ? 136 - 6 * hard : y, v]);
   const rows = soft(over((y) => { const k = Math.max(1, line.findIndex(([at]) => at >= y)), [a, p] = line[k - 1], [b, q] = line[k]; return p + ((q - p) * (y - a)) / (b - a); }));
   const edge = 5 - 3 * hard, panel = (from, to) => soft(over((x) => smooth(clamp01((x - from + edge) / (2 * edge))) * (1 - smooth(clamp01((x - to + edge) / (2 * edge))))));
-  const wide = panel(64, 192), long = panel(16 + 1.5 * blur, 240 - 1.5 * blur);             // when soft, it still ends before the side begins
+  const lamps = [panel(64, 104), panel(152, 192)], wide = lamps[0].map((v, i) => Math.max(v, lamps[1][i])), long = panel(16 + 1.5 * blur, 240 - 1.5 * blur);             // when soft, it still ends before the side begins
   const side = new Uint8Array(N * N), top = new Uint8Array(N * N);
   for (let i = 0; i < N * N; i++) {
     side[i] = Math.round(255 * rows[Math.floor(i / N)]);
-    const y = Math.floor(i / N);                               // brighter at one end: a bonnet that shows all of it is not one pale patch
-    top[i] = Math.round(255 * Math.max(0.01, (0.95 - (0.5 * y) / N) * wide[i % N] * long[y]));
+    const y = Math.floor(i / N);                               // two lamps, brighter at one end: with one large one a bonnet seen from above is a pale patch
+    top[i] = Math.round(255 * Math.max(0.01, (1 - (0.25 * y) / N) * wide[i % N] * long[y]));
   }
   return (surroundingsFor[key] = { side, top });
 }

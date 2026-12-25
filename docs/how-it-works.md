@@ -100,8 +100,8 @@ https://github.com/Toprr/audi-a6-a7-c7-mib2-high-diy-info-database-carplay-cockp
 lamps' spots + what the car reflects, equally strong at every angle. The car stands in a box of six pictures. Audi fills two of
 them, one light from the side and one from above; the other four are the same black one, so in drive select half of the visible paint
 reflects nothing, and 79 % on the car menu's first page. The customizer draws a studio instead: all around a line of light above a
-dark floor, on top one large panel that is brighter at one end, softer with less gloss and on the RS4 (its wide body is not as even as
-Audi's, which hard edges of light would show). The file's list of which picture is on which side
+dark floor, on top two long lamps, softer with less gloss. The lights are narrow, bright and have hard edges, because that is what looks like gloss:
+wide soft ones looked dull. The RS4 gets them a little softer, its wide body is not as even as Audi's. The file's list of which picture is on which side
 (`Textures/Car_Cube_Map`) gives the lit side's picture to the four black ones; as it is the same all around, none can be in the wrong
 place. Coloured paints reflect less (the light is white, too much of it turns them milky) and get deeper, not only darker, in the shade.
 As on a metallic paint there is little base light and much from the lamps, so that the colour changes over the panels. All of that is in the
