@@ -162,6 +162,7 @@ async function car() {
   execFileSync(ROOT + 'tools/make_wifi_card.sh', [dirs.card, 'v9.9']);
   for (const f of readdirSync(ROOT + 'files')) {
     if (f.endsWith('.orig.kzb')) { cpSync(ROOT + 'files/' + f, join(dirs.unit, f.replace('.orig', ''))); if (/_AU49[12]\./.test(f)) cpSync(ROOT + 'files/' + f, join(dirs.backup, f.replace('.orig', ''))); }
+    if (f === 'menu_background.png') cpSync(ROOT + 'files/' + f, join(dirs.backup, f));          // custom.sh has saved it
     if (f.endsWith('.canim')) cpSync(ROOT + 'files/' + f, join(dirs.boots, f));
   }
   const port = 49100 + Math.floor(Math.random() * 50);
@@ -184,12 +185,16 @@ async function car() {
   check('nothing half copied is left', !readdirSync(dirs.backup).some((f) => f.endsWith('.new')), readdirSync(dirs.backup).join());
   await p.tap('#otherRims [data-v=rQ7]'); await p.waitForFunction(() => /Q7 on your car/.test(document.getElementById('wheelsHint').textContent)); await p.ready();
   await p.tap('#swatches [data-v="#e9e9e6"]'); await p.tap('#boot [data-v=quattro]');
+  check('no light behind the menus without coloured light', await p.$eval('#menuField', (e) => e.hidden));
+  await p.tap('#lights [data-v="#4f86d8"]'); await p.waitForFunction(() => !document.getElementById('menuLight').disabled); await p.tap('#menuLight');
   await p.click('#build'); await p.waitForFunction(() => !document.getElementById('sent').hidden || document.getElementById('logBox').open);
   check('sent', !await p.$eval('#sent', (e) => e.hidden), await p.text('log'));
   await ended;
   const order = readFileSync(join(dirs.look, 'order.txt'), 'utf8').trim().split('\n'), sums = order.filter((l) => l.startsWith('MSHA ')).map((l) => l.split(' ').slice(1));
   check('the order', order[0] === 'CAR AU276' && order.at(-1) === 'DO install end' && sums.length === 4, order.join(' | '));
   check('the files are those of the order', sums.every(([n, h]) => sha(readFileSync(join(dirs.look, n + '.mod.kzb'))) === h) && order.includes('BSHA boot ' + sha(readFileSync(join(dirs.look, 'boot.canim')))));
+  const pic = readFileSync(join(dirs.look, 'menu_background.mod.png'));
+  check('the menu background is that of the order, and in colour', order.includes('MENUSHA menu ' + sha(pic)) && pic[25] === 2 && pic.readUInt32BE(16) === 1154 && pic.readUInt32BE(20) === 480, order.join(' | '));
   await p.close();
 }
 

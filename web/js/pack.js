@@ -12,7 +12,7 @@ export async function sha256(bytes) {
  * custom.sh for this build: CAR (AU492 ...) and MSHA of every file replaced; the repo's own MSHA goes to OLD, so the package
  * also installs over the repo's version. Everything else (checks, backup, rollback) stays as it is.
  */
-export function customScript(template, car, shas, summary, bootSha = '') {
+export function customScript(template, car, shas, summary, bootSha = '', menuSha = '') {
   let s = template;
   if (!/\nCAR=AU492\n/.test(s)) throw new Error('custom.sh: no CAR');
   s = s.replace(/\nCAR=AU492\n/, `\nCAR=${car}\n`);
@@ -30,13 +30,17 @@ export function customScript(template, car, shas, summary, bootSha = '') {
     if (!/\nBSHA=\n/.test(s)) throw new Error('custom.sh: no BSHA');
     s = s.replace(/\nBSHA=\n/, `\nBSHA=${bootSha}\n`);
   }
+  if (menuSha) {
+    if (!/\nMENUSHA=\n/.test(s)) throw new Error('custom.sh: no MENUSHA');
+    s = s.replace(/\nMENUSHA=\n/, `\nMENUSHA=${menuSha}\n`);
+  }
   const head = '#!/bin/sh\n';
   if (!s.startsWith(head)) throw new Error('custom.sh: unexpected start');
   return head + `# Made with the a4carmenu customizer: ${summary}\n` + s.slice(head.length);
 }
 
 /** zip with mod/ (command.sh, custom.sh, a4carmenu/...) ready to copy onto the M.I.B. card */
-export function makeZip({ commandSh, customSh, sha256Py, originals, built, optionsJson, boot = null }) {
+export function makeZip({ commandSh, customSh, sha256Py, originals, built, optionsJson, boot = null, menu = null }) {
   const files = {
     'mod/command.sh': [strToU8(commandSh), { level: 6 }],
     'mod/custom.sh': [strToU8(customSh), { level: 6 }],
@@ -49,5 +53,9 @@ export function makeZip({ commandSh, customSh, sha256Py, originals, built, optio
     files[`mod/a4carmenu/${n}.mod.kzb`] = [built[n], { level: 0 }];
   }
   if (boot) files['mod/a4carmenu/boot.canim'] = [boot, { level: 0 }];
+  if (menu) {
+    files['mod/a4carmenu/menu_background.orig.png'] = [originals.menu_background, { level: 0 }];
+    files['mod/a4carmenu/menu_background.mod.png'] = [menu, { level: 0 }];
+  }
   return zipSync(files);
 }

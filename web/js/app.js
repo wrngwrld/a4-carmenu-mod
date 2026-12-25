@@ -1,5 +1,5 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { buildSteps, DEFAULTS, driveShine, optionsFor, rimsFor, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
+import { buildSteps, DEFAULTS, driveShine, horizon, MENU, menuGlow, optionsFor, rimsFor, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, viewsFor } from './carpics.js';
 import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard } from './car.js';
@@ -9,7 +9,7 @@ import { customScript, makeZip } from './pack.js';
 import { carPages, driveModes } from './pages.js';
 import { Progress } from './progress.js';
 import { greyOf } from './raster.js';
-import { Preview } from './render.js';
+import { driveFloor, Preview } from './render.js';
 import { clearFiles, loadFile, saveFile } from './store.js';
 import { BUMPERS } from './bumpers.js';
 import { isBeta } from './versions.js';
@@ -19,13 +19,14 @@ import { camber, DONOR, lowest, OWN, rimSize, SIZES } from './wheels.js';
 const $ = (id) => document.getElementById(id);
 const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#e9e9e6'],
   ['Dark blue', '#14223f'], ['Blue', '#1f4f9a'], ['Red', '#8a0f12'], ['Green', '#1f3a2c']];
+const LIGHTS = [['Audi', 'audi'], ['Cold', '#4f86d8'], ['Warm', '#e09a45'], ['Red', '#d02a2a'], ['Violet', '#8152e0']];
 const STEP_NAMES = { wheels: 'Wheels', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist', body: 'Body of the 3D car',
   pages: 'Pages of the car menu', MAINWIZARD: 'Main menu', boot: 'Boot animation' };
 const PICTURE_NAMES = { MAINWIZARD: 'Main menu', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist' };
 // every file the page knows, by its checksum: the cars' own, their boot animations and the A5's for its wheels. Some are the
 // same for several cars (the A5's trailer assist), so a checksum can have several names
 const KNOWN = new Map();
-for (const [n, s] of [...Object.values(MODELS).flatMap((m) => [...Object.entries(m.sums), ...Object.entries(m.bootSums)]), [DONOR.name, DONOR.sha]]) KNOWN.set(s, [...new Set([...(KNOWN.get(s) || []), n])]);
+for (const [n, s] of [...Object.values(MODELS).flatMap((m) => [...Object.entries(m.sums), ...Object.entries(m.bootSums)]), [DONOR.name, DONOR.sha], [MENU.name, MENU.sha]]) KNOWN.set(s, [...new Set([...(KNOWN.get(s) || []), n])]);
 
 let model, opts, originals = {}, car, pages, drive, preview, hasStock = false, picCache = [];
 
@@ -85,6 +86,10 @@ function listFiles(extra = {}) {
     li.className = originals[n] ? 'ok' : 'optional';
     $('fileList').append(li);
   }
+  const li = document.createElement('li');
+  li.textContent = MENU.name + '.png (optional: light behind the menus)';
+  li.className = originals[MENU.name] ? 'ok' : 'optional';
+  $('fileList').append(li);
   for (const [name, why] of Object.entries(extra)) {
     const li = document.createElement('li');
     li.className = 'bad';
@@ -100,6 +105,7 @@ function showMissing(bad = {}) {
   if (rims.length) lines.push(`For the rims of the ${rims.map(([, , l]) => l).join(', ')}: ${rims.map(([, n]) => n + '.kzb').join(', ')}.`);
   const boot = model.bootFiles.filter((n) => !originals[n]);
   if (boot.length) lines.push(`For the boot animation: ${boot.map((n) => n + '.canim').join(' and ')}.`);
+  if (!originals[MENU.name]) lines.push(`For coloured light behind the menus: ${MENU.name}.png.`);
   $('missing').hidden = IN_CAR || !lines.length;
   $('missingText').textContent = lines.join(' ') + ' Your other files stay loaded.';
 }
@@ -120,7 +126,7 @@ async function addFiles(items) {
   showMissing(bad);
   if (car && car.model === model) {        // the A5 file or the boot animations added later: the look itself stays as it is
     syncControls();
-    showBoot(opts);
+    repaint();                             // the pictures and the boot animation follow
     return;
   }
   showModel();
@@ -164,7 +170,7 @@ let loading = null;
 async function loadFromCar() {
   if (loading === model) return;
   const m = loading = model, say = (s) => { $('carState').textContent = s; };
-  const need = [...m.files.map((n) => [n, '.kzb']), ...m.bootFiles.map((n) => [n, '.canim'])].filter(([n]) => !originals[n]);
+  const need = [...m.files.map((n) => [n, '.kzb']), ...m.bootFiles.map((n) => [n, '.canim']), [MENU.name, '.png']].filter(([n]) => !originals[n]);
   // sizes in MB: how much of the bar each file is
   const bar = new Progress($('loadBar'), m.files.map((n) => [n, { CARMENU: 6, MAINWIZARD: 1.5, ARA: 1, OPS: 0.7 }[n.split('_')[0]] || 0.2]), (n) => `Loading ${n}.kzb from the MMI`);
   const checks = [];                         // a file is checked while the next one loads
@@ -201,13 +207,18 @@ async function fromRepo() {
     const r = await fetch(`../files/${n}.canim`);
     if (r.ok) items.push([n, new Uint8Array(await r.arrayBuffer())]);
   }
+  const r = await fetch(`../files/${MENU.name}.png`);
+  if (r.ok) items.push([MENU.name, new Uint8Array(await r.arrayBuffer())]);
   await addFiles(items);
 }
 
 // ------------------------------------------------------------------ preview
 
 let cubes = {};                    // the reflection images: only gloss and bumpers change them
-const cubesFor = (o) => cubes[o ? `${o.gloss} ${o.bumpers}` : 'stock'] ||= reflections(car, o);
+const behindMenus = (o) => !!o && o.menuLight && o.light !== 'audi' && !!originals[MENU.name];
+let floor;                         // drive select's, without coloured light
+const cubesFor = (o) => cubes[o ? `${o.gloss} ${o.bumpers} ${o.light} ${behindMenus(o)}` : 'stock'] ||= { ...reflections(car, o),
+  floor: behindMenus(o) ? menuGlow(floor ||= driveFloor(), o) : floor ||= driveFloor(), horizon: (o && horizon(car, o)) || car.image('Gridtexture/horizon_new.png').img };
 
 let shape = {}, shown = '';        // the meshes with the chosen wheels and bumpers, and which the graphics card has
 const shapeOf = (o) => `${o.wheels} ${o.rimSize} ${o.bumpers} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean
@@ -389,6 +400,15 @@ function syncControls() {
   const preset = SWATCHES.find(([, hex]) => hex === opts.paint);
   $('paintHex').textContent = preset ? preset[0] : opts.paint.toUpperCase();
   for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.v ? b.dataset.v === opts.paint : !preset);
+  const light = LIGHTS.find(([, v]) => v === opts.light);
+  $('lightOut').textContent = light ? light[0] : opts.light.toUpperCase();
+  if (opts.light !== 'audi') $('light').value = opts.light;
+  for (const b of $('lights').children) b.classList.toggle('on', b.dataset.v ? b.dataset.v === opts.light : !light);
+  $('menuField').hidden = opts.light === 'audi';
+  $('menuLight').disabled = !originals[MENU.name];
+  $('menuLight').checked = behindMenus(opts);
+  $('menuHint').textContent = originals[MENU.name] ? 'One picture for the main menu, drive select and other menus. Not tried in a car yet.'
+    : IN_CAR ? 'The MMI\'s background was not found, or it is not Audi\'s.' : `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`;
   $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
   $('blackOptic').checked = opts.blackOptic;
   const stock = $('wheels').querySelector('[data-v=a4]'), from = rimFile(opts.wheels), haveDonor = !from || !!originals[from];
@@ -437,6 +457,15 @@ function controls() {
     b.onclick = () => { opts.paint = hex; update(); };
     $('swatches').insertBefore(b, $('swatches').querySelector('.custom'));
   }
+  for (const [label, v] of LIGHTS) {
+    const b = document.createElement('button');
+    b.title = label; b.dataset.v = v; b.style.background = v === 'audi' ? '#8d9096' : v;
+    b.setAttribute('aria-label', `${label} light`);
+    b.onclick = () => { opts.light = v; update(); };
+    $('lights').insertBefore(b, $('lights').querySelector('.custom'));
+  }
+  $('menuLight').onchange = (e) => { opts.menuLight = e.target.checked; update(); };
+  $('light').oninput = (e) => { opts.light = e.target.value; update(); };
   $('paint').oninput = (e) => { opts.paint = e.target.value; update(); };
   for (const id of ['gloss', 'rimSize', 'lowerCm', 'windowTint']) {
     $(id).oninput = (e) => { opts[id] = +e.target.value; update(); };
@@ -525,7 +554,7 @@ async function sharePicture() {
 function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(o.light === 'audi' ? [] : [`light ${o.light}${behindMenus(o) ? ', behind the menus too' : ''}`]), ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
 }
 
 /** the MMI has its order and stops answering: nothing more to do here */
@@ -574,11 +603,11 @@ async function build() {
   $('done').hidden = true;
   $('build').disabled = true;
   const say = (s) => { log.textContent += s + '\n'; log.scrollTop = log.scrollHeight; };
-  const m = model, o = { ...opts }, steps = buildSteps(m, o), work = steps.reduce((n, [, t]) => n + t, 0);      // another car may be chosen while this one is built
+  const m = model, o = { ...opts, menuLight: behindMenus(opts) }, steps = buildSteps(m, o), work = steps.reduce((n, [, t]) => n + t, 0);      // another car may be chosen while this one is built
   const bar = new Progress($('buildBar'), [...steps, ...(IN_CAR ? [['send', 0.6 * work]] : [])], (s) => (s === 'send' ? 'Sending to the MMI' : `Building: ${STEP_NAMES[s]}`));
   try {
     say('Building …');
-    const { built, boot, shas, bootSha } = await new Promise((ok, no) => {
+    const { built, boot, menu, shas, bootSha, menuSha } = await new Promise((ok, no) => {
       builder = (news) => {
         if (news.step) bar.step(news.step);
         else if (news.log) say('  ' + news.log);
@@ -591,8 +620,9 @@ async function build() {
       say(`${shas[n]}  ${n}.mod.kzb`);
     }
     if (boot) say(`${bootSha}  boot.canim`);
+    if (menu) say(`${menuSha}  menu_background.mod.png`);
     if (IN_CAR) {
-      const files = [...m.files.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : [])];
+      const files = [...m.files.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : []), ...(menu ? [['menu_background.mod.png', menu, menuSha]] : [])];
       say('Sending to the MMI …');
       bar.step('send');
       await install(m.id, files, (n, all) => bar.at(n / all));
@@ -602,8 +632,8 @@ async function build() {
     }
     const get = async (p) => { const r = await fetch('../sd_package/mod/' + p); if (!r.ok) throw new Error('cannot read sd_package/mod/' + p); return r.text(); };
     const zip = makeZip({
-      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), m.id, shas, summary(m, o), bootSha),
-      sha256Py: await get('a4carmenu/sha256.py'), originals, built, boot, optionsJson: JSON.stringify(o, null, 1),
+      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), m.id, shas, summary(m, o), bootSha, menuSha),
+      sha256Py: await get('a4carmenu/sha256.py'), originals, built, boot, menu, optionsJson: JSON.stringify(o, null, 1),
     });
     const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
     const a = $('download');

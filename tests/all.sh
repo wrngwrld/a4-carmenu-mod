@@ -8,7 +8,7 @@ go() { n=$((n+1)); echo "$*" > "$T/$n.name"; ( "$@" > "$T/$n.log" 2>&1; echo $? 
 parts=$(node tests/test_web_build.mjs parts) || { echo "$parts"; exit 1; }
 for p in $parts; do go node tests/test_web_build.mjs "$p"; done
 go sh tests/test_custom_sh.sh ksh; go sh tests/test_custom_sh.sh dash
-for t in web_package release rescue_block boot screens; do go sh "tests/test_$t.sh"; done
+for t in web_package release rescue_block boot menu screens; do go sh "tests/test_$t.sh"; done
 go python3 tests/test_wifi.py
 wait
 i=0; bad=0

@@ -25,7 +25,7 @@ check "wifi zip: MODE, VERSION" "$(cat "$T/wifi/mod/a4carmenu/MODE" "$T/wifi/mod
 check "wifi zip: page and server" "$(ls "$T/wifi/mod/custom.sh" "$T/wifi/mod/a4carmenu/server.py" "$T/wifi/mod/a4carmenu/web/index.html" >/dev/null && echo yes)" yes
 check "MODE is backup" "$(cat "$T/card/mod/a4carmenu/MODE")" backup
 check "VERSION" "$(cat "$T/card/mod/a4carmenu/VERSION")" vTEST
-check "no kzb in zips" "$(find "$T/card" "$T/rescue" "$T/wifi" -name '*.kzb' | wc -l | tr -d ' ')" 0
+check "no Audi files in zips" "$(find "$T/card" "$T/rescue" "$T/wifi" \( -name '*.kzb' -o -name '*.canim' -o -name 'menu_background*' \) | wc -l | tr -d ' ')" 0
 check "rescue files" "$(ls "$T/rescue/Swdlautorun.txt" "$T/rescue/Launcher/stuff.sh" >/dev/null && echo yes)" yes
 
 for n in $NAMES; do echo "not audi $n" > "$T/unit/$n.kzb"; done

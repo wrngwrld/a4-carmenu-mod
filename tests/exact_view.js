@@ -15,7 +15,7 @@ export function fileView(q, bytes, id, pageId) {
   gl.deleteTexture(q.tex.bw); q.painted = null; delete q.tex.bw;
   q.texture2d('bw', at.width, at.height, at.channels > 2 ? 'RGB' : 'R', at.data);
   if (page) q.setPage(page, page.overlays.map(({ img: name, x, y, turn, scale }) => ({ x, y, turn, scale, img: car.image(name).img })));
-  q.setLook({ materials: materials(car, null), ...reflections(car, null), driveRefl: car.driveReflections(), dy: car.rideHeight() });
+  q.setLook({ materials: materials(car, null), ...reflections(car, null), driveRefl: car.driveReflections(), horizon: car.image('Gridtexture/horizon_new.png').img, dy: car.rideHeight() });
 }
 
 /** what a view shows, w x h: once drawn by the preview's program for the car and once by Audi's: [pixels, pixels] */

@@ -52,7 +52,7 @@ needs a second SD card and your car's files from step 2.
    The easiest is all of them: then the rims of the other cars are there too. Your car's own files, which the page lists, are
    enough for everything else. Each file gets a ✓ when it is recognised, by its checksum; names do not matter. The browser
    keeps them for the next visit.
-3. **2 Look:** paint, gloss, black optic, rims and their size, bumpers, ride height, window tint and boot animation (left as it
+3. **2 Look:** paint, gloss, black optic, light, rims and their size, bumpers, ride height, window tint and boot animation (left as it
    is unless you choose one). The preview shows drive select, every page of the car menu, or the car from all sides. Hold
    **Hold for stock** to compare with Audi's original. Below are the pictures of the other screens. *Save this view as a
    picture* saves what you see, to share it.
@@ -85,7 +85,8 @@ needed in between.
 - **Normal way:** leave the package you installed on the card, set `mod/a4carmenu/MODE` to `restore`, Run Custom Script. The MMI
   restarts by itself, or hold the volume knob.
   It uses the originals in the package or the card's `a4carmenu_backup/`. A boot animation from the customizer is
-  replaced by the one that was there before (saved on the card as `a4carmenu_backup/boot_before_….canim`).
+  replaced by the one that was there before (saved on the card as `a4carmenu_backup/boot_before_….canim`), a coloured
+  background of the menus by Audi's (`a4carmenu_backup/menu_background.png`).
 - **The MMI does not start any more** (Audi logo over and over): the rescue card (step 3).
 - **Last resort:** a full firmware update of the MMI through its software update mode (SWDL) restores
   everything; other mods would have to be installed again.

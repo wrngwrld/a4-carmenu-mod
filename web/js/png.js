@@ -148,7 +148,7 @@ export const zlibNative = async (bytes) => new Uint8Array(await new Response(new
 const MODES = ['adaptive', 1, 4, 0, 2];      // the likeliest to fit first
 /** PNG of `img` with the IHDR of `header` (an existing PNG): the smallest this encoder can make, or with `room` the
  *  first one of at most `room` bytes (much faster), null if there is none. quick: with the browser's packer */
-async function encodePng(img, header, room = 0, quick = false) {
+export async function encodePng(img, header, room = 0, quick = false) {
   const ihdr = header.subarray(8, 33), frame = 8 + 25 + 12 + 12;           // signature, IHDR, IDAT's frame, IEND
   let best = null;
   for (const mode of MODES) {

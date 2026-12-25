@@ -33,6 +33,7 @@ screenshots from the car: they match nearly pixel for pixel.
 | **Bumpers** | Audi's standard ones, S line, or RS4 with its wide wings (A4 Avant and sedan) |
 | **Ride height** | from stock down to the ground, as with an air suspension |
 | **Windows** | from Audi's tint to nearly black |
+| **Light** | the horizon in cold, warm, red, violet or any colour, behind the MMI's menus too if you like |
 | **Boot animation** | Audi's start-up film with your car in it and your model's lettering |
 
 **Rims.** Five are Audi's own and fit every car, so an A4 can wear the Q7's. The other four were modelled for this project.
@@ -109,8 +110,8 @@ best with a few screenshots from the Tools page. A different model or firmware? 
 - **It saves Audi's files** from your MMI to the SD card before the first change.
 - **It writes carefully.** Each new file is written next to the old one, checked, and only then swapped in. If the result is not
   right, the old one goes back.
-- **It touches little.** Four or five files with the 3D model and the pictures of the car, and the boot animation if you choose
-  one. No coding, no adaptations, no other software.
+- **It touches little.** Four or five files with the 3D model and the pictures of the car, and, if you choose
+  them, the boot animation and the picture behind the menus. No coding, no adaptations, no other software.
 - **It writes a log** of every run to the card.
 
 **What you need:**
@@ -161,7 +162,7 @@ With a computer instead of the phone: copy the original files from your car, mak
 - **On the phone:** tap *Put Audi's originals back*.
 - **With the SD card:** leave the package you installed on the card, write `restore` into `mod/a4carmenu/MODE` and run the script again.
 
-Both bring back Audi's files, and the boot animation that was there before. A full firmware update of the MMI also restores
+Both bring back Audi's files, also behind the menus, and the boot animation that was there before. A full firmware update of the MMI also restores
 everything, but it removes your other mods too.
 
 ## If something goes wrong

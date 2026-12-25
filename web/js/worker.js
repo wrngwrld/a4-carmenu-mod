@@ -2,7 +2,7 @@
 // the preview (which the graphics card paints), and building the files. (On the MMI's page Safari runs JavaScript without
 // its compiler, many times slower than elsewhere.)
 import { BOOT } from './boot.js';
-import { atlasMasks, baseCar, bootFile, buildAll } from './build.js';
+import { atlasMasks, baseCar, bootFile, buildAll, menuFile } from './build.js';
 import { MODELS } from './models.js';
 import { sha256 } from './pack.js';
 
@@ -21,9 +21,11 @@ async function build({ car, opts }) {
   const built = await buildAll(originals, model, wheels, opts, (log) => self.postMessage({ log }), (step) => self.postMessage({ step }));
   let boot = null;
   if (BOOT[opts.boot]) { self.postMessage({ log: 'boot animation' }); self.postMessage({ step: 'boot' }); boot = await bootFile(originals, model, wheels, opts); }
+  const menu = await menuFile(originals, opts);
+  if (menu) self.postMessage({ log: 'background of the menus' });
   const shas = {};
   for (const [n, b] of Object.entries(built)) shas[n] = await sha256(b);
-  self.postMessage({ built, boot, shas, bootSha: boot ? await sha256(boot) : '' }, [...Object.values(built), ...(boot ? [boot] : [])].map((b) => b.buffer));
+  self.postMessage({ built, boot, menu, shas, bootSha: boot ? await sha256(boot) : '', menuSha: menu ? await sha256(menu) : '' }, [...Object.values(built), ...(boot ? [boot] : []), ...(menu ? [menu] : [])].map((b) => b.buffer));
 }
 
 self.onmessage = async ({ data: m }) => {

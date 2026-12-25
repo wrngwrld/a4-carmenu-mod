@@ -43,7 +43,7 @@ ORIGINALS = KZB + [
     n + '.canim' for n in ('A4_avant_NavigationPlus', 'A4_avant_quattro_NavigationPlus', 'A4_NavigationPlus',
                            'A4_quattro_NavigationPlus', 'A4_allroad_quattro_NavigationPlus', 'A5_NavigationPlus',
                            'A5_quattro_NavigationPlus', 'Q2_NavigationPlus', 'Q2_quattro_NavigationPlus',
-                           'Q5_NavigationPlus', 'Q5_quattro_NavigationPlus', 'Q7_quattro_NavigationPlus')]
+                           'Q5_NavigationPlus', 'Q5_quattro_NavigationPlus', 'Q7_quattro_NavigationPlus')] + ['menu_background.png']      # this one: saved by custom.sh
 TYPES = {'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8', 'css': 'text/css; charset=utf-8',
          'json': 'application/json', 'woff2': 'font/woff2'}
 CARD = LOOK + '/..'
@@ -256,7 +256,7 @@ def take(c, name, rest, size):
     if name[:1] == '/':                                   # part of an update: a number
         name = name[1:]
         good = 0 < len(name) < 4 and all([x in '0123456789' for x in name]) and 0 < size <= BOOT_MAX
-    elif name == 'boot.canim':
+    elif name in ('boot.canim', 'menu_background.mod.png'):
         good = 0 < size <= BOOT_MAX
     elif name[-8:] == '.mod.kzb' and name[:-8] + '.kzb' in KZB:
         good = size > 0 and size == size_of(BACKUP + '/' + name[:-8] + '.kzb')
@@ -305,6 +305,11 @@ def order(c, what, q):
                 reply(c, '409 Conflict', 'the boot animation has not arrived')
                 return False
             lines.append('BSHA boot ' + got['boot.canim'])
+        if q.get('menu') == '1':
+            if 'menu_background.mod.png' not in got:
+                reply(c, '409 Conflict', 'the menu background has not arrived')
+                return False
+            lines.append('MENUSHA menu ' + got['menu_background.mod.png'])
     lines.append('DO ' + what + ' end')                   # last: the installer takes the order only with this line
     f = open(LOOK + '/order.txt', 'w')
     f.write('\n'.join(lines) + '\n')

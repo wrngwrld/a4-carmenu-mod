@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { atlas, baseCar, bootFile, buildAll, buildCarmenu, buildPictures, DEFAULTS, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
+import { atlas, baseCar, bootFile, buildAll, buildCarmenu, horizon, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { carPicture } from '../web/js/carpics.js';
 import { CarFile, HALF, MAT, P } from '../web/js/kzb.js';
@@ -26,7 +26,7 @@ for (const n of NAMES) {
   py[n] = new Uint8Array(readFileSync(`${root}files/${n}.mod.kzb`));
 }
 // the parts can run side by side: node tests/test_web_build.mjs PART (tests/all.sh does); without a name, all of them
-const PARTS = ['basics', 'rims', 'cars', 'others', ...Object.keys(MODELS).filter((id) => MODELS[id].bumpers).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id)), ...Object.keys(MODELS).filter((id) => !MODELS[id].bumpers).map((id) => 'car-' + id)], ONLY = process.argv[2];
+const PARTS = ['basics', 'rims', 'cars', 'others', 'light', ...Object.keys(MODELS).filter((id) => MODELS[id].bumpers).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id)), ...Object.keys(MODELS).filter((id) => !MODELS[id].bumpers).map((id) => 'car-' + id)], ONLY = process.argv[2];
 if (ONLY === 'parts') { console.log(PARTS.join('\n')); process.exit(0); }
 if (ONLY && !PARTS.includes(ONLY)) { console.log('no such part, there are: ' + PARTS.join(', ')); process.exit(1); }
 const part = (name) => { if (!PARTS.includes(name)) throw new Error('unknown part ' + name); return !ONLY || ONLY === name; };
@@ -563,6 +563,27 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) for (const kind 
     if (wide) check(`${what}: wider at the wheels`, flank(N, 1.45) - flank(E, 1.45) > 0.02, flank(N, 1.45) - flank(E, 1.45));
     check(`${what}: seen on the compass`, b['MEKKA_COMPASS_' + m.id].some((v, i) => v !== plain['MEKKA_COMPASS_' + m.id][i]));
   }
+}
+
+// coloured light: Audi's stays without it; the horizon, the reflections and the background of the menus take the colour
+if (part('light')) {
+  const audi = new Uint8Array(readFileSync(`${root}files/${MENU.name}.png`)), was = decodePng(audi), W = was.width, own = { ...DEFAULTS, wheels: 'a4' };
+  check('Audi\'s light: nothing to do', !lightTint(own) && !horizon(new CarFile(orig.CARMENU_AU492, model), own) && await menuFile({ [MENU.name]: audi }, { ...own, menuLight: true }) === null);
+  check('switch off: Audi\'s menus', await menuFile({ [MENU.name]: audi }, { ...own, light: '#4f86d8' }) === null && !optionsFor(model, { ...own, menuLight: true }).menuLight);
+  for (const [name, light, most] of [['cold', '#4f86d8', 2], ['red', '#d02a2a', 0], ['any', '#00ff40', 1]]) {
+    const opts = { ...own, light, menuLight: true }, now = decodePng(await menuFile({ [MENU.name]: audi }, opts));
+    const at = (x, y) => [0, 1, 2].map((c) => now.data[3 * (y * W + x) + c]), top = at(577, 60), low = at(577, 420), grey = was.data[2 * (420 * W + 577)];
+    check(`${name}: menus the same size`, now.width === W && now.height === was.height && now.channels === 3);
+    check(`${name}: its light behind the menus`, top.indexOf(Math.max(...top)) === most && Math.max(...top) > 1.4 * Math.min(...top), top.join());
+    check(`${name}: the floor in front stays grey`, low.every((v) => Math.abs(v - grey) <= 1), `${low} ${grey}`);
+    if (name === 'red') check('red: dark enough for the red headline', top[0] < 110, top.join());
+    const file = await buildCarmenu(orig.CARMENU_AU492, model, opts, baseCar(orig.CARMENU_AU492, model, opts, () => null, wheels)), car = new CarFile(file, model);
+    for (const n of ['Gridtexture/horizon_new.png', ...car.cube(MAT.PAINT).faces.slice(0, 6)]) check(`${name}: ${n} in colour`, car.image(n).img.channels === 3, car.image(n).img.channels);
+    const before = new CarFile(orig.CARMENU_AU492, model).image('Gridtexture/horizon_new.png'), after = car.image('Gridtexture/horizon_new.png');
+    check(`${name}: same place and length`, before.off === after.off && before.length === after.length && file.length === orig.CARMENU_AU492.length);
+  }
+  const installer = readFileSync(root + 'sd_package/mod/custom.sh', 'utf8');
+  check('the menus\' background in the installer', installer.includes('MENUO=' + MENU.sha + '\n') && readFileSync(root + 'rescue_card/Launcher/stuff.sh', 'utf8').includes('= ' + audi.length + ' ]'));
 }
 
 if (!pass) { console.log('nothing was tested'); fail++; }

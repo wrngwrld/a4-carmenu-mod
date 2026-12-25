@@ -57,18 +57,18 @@ export function viewMaterials(from, blackOptic) {
  * What takes the pictures: {view(name, w, h, dy) -> {data: RGBA 0..1, colours multiplied with the alpha; lamps: 0..1, how
  * much of a pixel the headlights cover}, dy: how far the body is lowered}. This one works without a graphics card, for the
  * build; the page has the same with one (render.js, camera). car: the car menu file with the chosen wheels in it, look:
- * {materials, atlasBW, cube, cubeWindow (reflections() in build.js), cubeSoft, dy}
+ * {materials, atlasBW, cube, cubeWindow (reflections() in build.js), cubeSoft, cubePlain, dy}
  */
 export function cpuCamera(car, model, look, blackOptic) {
   const S = [1024, 2048].find((q) => look.atlasBW.length === q * q || look.atlasBW.length === 3 * q * q);
-  const { atlasBW, cube, cubeWindow, cubeSoft, dy } = look;
+  const { atlasBW, cubePlain, cubeWindow, cubeSoft, dy } = look;
   const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, car.mesh(n)]));
-  const drawn = { materials: viewMaterials(look.materials, blackOptic), rgb: car.image('ATLAS_RGB').img, cube, cubeWindow,
+  const drawn = { materials: viewMaterials(look.materials, blackOptic), rgb: car.image('ATLAS_RGB').img, cube: cubePlain, cubeWindow,
     atlas: { width: S, height: S, channels: atlasBW.length > S * S ? 3 : 1, data: atlasBW } };
   return { dy, small: model.small, view(name, w, h, low = dy) {
     const { R, t, C: K, eye, F, cx: mx, cy: my, soft, ...scene } = viewScene(car, model, name);
     const turn = (p) => [R[0] * p[0] + R[1] * p[1] + R[2] * p[2], R[3] * p[0] + R[4] * p[1] + R[5] * p[2], R[6] * p[0] + R[7] * p[1] + R[8] * p[2]];
-    return drawCar({ meshes, w, h, ss: w * h < 40000 ? 4 : w * h < 100000 ? 3 : 2, look: { ...drawn, cube: soft ? cubeSoft : cube, dy: low }, scene: { ...scene, eye, turn,
+    return drawCar({ meshes, w, h, ss: w * h < 40000 ? 4 : w * h < 100000 ? 3 : 2, look: { ...drawn, cube: soft ? cubeSoft : cubePlain, dy: low }, scene: { ...scene, eye, turn,
       place: (p) => { const q = turn(p); return [q[0] + t[0], q[1] + t[1], q[2] + t[2]]; },
       project: (p) => {
         const a = p[0] - eye[0], b = p[1] - eye[1], c = p[2] - eye[2], z = -(K[2] * a + K[5] * b + K[8] * c);

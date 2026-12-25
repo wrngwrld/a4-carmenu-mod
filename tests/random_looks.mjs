@@ -21,7 +21,8 @@ let bad = 0, all = 0;
 for (const m of Object.values(MODELS).filter((x) => !only || x.id === only)) for (let k = 0; k < count; k++) {
   const opts = optionsFor(m, { ...DEFAULTS, paint: random() < 0.5 ? pick(PAINTS) : '#' + Math.floor(random() * 0xffffff).toString(16).padStart(6, '0'), gloss: between(0.2, 0.9),
     blackOptic: random() < 0.5, wheels: pick(['a4', 'a4', 'a5', ...Object.keys(OWN), ...rimsFor(m)]), rimSize: Math.round(between(17, 24)), bumpers: pick(['a4', 'sline', 'rs4']),
-    lowerCm: Math.round(between(0, 31)), windowTint: between(0.3, 0.95), boot: pick(['off', 'a4', 'quattro']) });
+    lowerCm: Math.round(between(0, 31)), windowTint: between(0.3, 0.95), boot: pick(['off', 'a4', 'quattro']),
+    light: random() < 0.4 ? 'audi' : '#' + Math.floor(random() * 0xffffff).toString(16).padStart(6, '0') });
   const log = [];
   all++;
   try {
@@ -29,7 +30,7 @@ for (const m of Object.values(MODELS).filter((x) => !only || x.id === only)) for
     for (const [n, b] of Object.entries(built)) if (b.length !== files[n].length) throw new Error(n + ': another size');
     new CarFile(built[m.fileOf.CARMENU], m).image('ATLAS');
     if (opts.boot !== 'off' && (await bootFile(files, m, wheels, opts)).length > 2e6) throw new Error('boot animation: larger than the MMI\'s page takes');
-    const coarse = log.filter((l) => { const step = +/step (\d+)/.exec(l)?.[1]; return /body texture/.test(l) ? step > 40 : /^Cubemap/.test(l) ? step > 42 : step > 10; });
+    const coarse = log.filter((l) => { const step = +/step (\d+)/.exec(l)?.[1]; return /body texture/.test(l) ? step > 40 : /^Cubemap/.test(l) ? step > (opts.light === 'audi' ? 42 : 84) : step > 10; });
     if (coarse.length) console.log('coarse:', m.label, JSON.stringify(opts), coarse.join(' | '));
   } catch (e) { bad++; console.log('FAIL:', m.label, JSON.stringify(opts), e.message); }
 }

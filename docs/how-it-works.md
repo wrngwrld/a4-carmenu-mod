@@ -22,6 +22,7 @@ For everybody who wants to know what happens inside, change something or add a c
 | Parking aid | `OPS_AU492.kzb` | 3 pictures from above, drawn from the 3D model (the tiny cars in the parking icons stay silver) |
 | Trailer assist | `ARA_AU492.kzb` | picture: the car drawn from the 3D model, the floor is Audi's |
 | Boot animation (optional) | `/mnt/persist/var/splash.canim` | the car drawn from the 3D model: paint, trim, wheels, ride height, window tint |
+| Background of the menus (optional) | `/mnt/app/eso/hmi/lsd/images/HMISystemEvoHigh/27.png` | the light on its horizon in colour; main menu, drive select and other menus share it |
 
 These are the Avant's. Every car has its own files, with its code instead of `AU492`: sedan `AU491`, allroad `AU496`, A5 Sportback,
 Coupé and Cabriolet `AU493`, `AU494` and `AU495`, Q2 `AU276`, Q5 `AU426`, Q7 `AU736`. The allroad shares the Avant's parking aid, the Q2 has no trailer assist.
@@ -44,7 +45,7 @@ from one look to another without restoring in between.
 | `screenshot_card/` | a second M.I.B. script that takes screenshots of the MMI while you go through the menus (its own README) |
 | `tests/` | host tests of the script, the rescue card and the customizer |
 
-`.kzb` and `.canim` files are never committed (`.gitignore`).
+`.kzb` and `.canim` files and the menus' background are never committed (`.gitignore`).
 
 **Releases:** write `release_notes/v1.1.md` (first line: a one-line summary for the title; then the notes,
 like `release_notes/v1.0.md`; the install section is added by `tools/release_notes.sh`), commit it, then
@@ -183,6 +184,15 @@ format was worked out by HightowerxXXx (https://github.com/HightowerxXXx/MHI2Q_S
 the 3D model as in the other pictures; the lit lamps and their glow move down with it. The floor behind the car comes from
 the quattro's animation, where the same car stands further left; that is why both files are needed.
 
+**Coloured light (`lightTint`, `horizon`, `menuGlow` in `web/js/build.js`).** The car menu's horizon (`Gridtexture/horizon_new.png`) is a grey
+picture; in colour it only fits into its place without its fine noise, so it is smoothed (0.13 of 255 off on average). The two lit
+reflection pictures get a touch of the colour, and all six are then stored as RGB, because the graphics chip wants one format; drive
+select uses the same ones. Red goes all the way: a touch of red on a bright edge is pink. The headlights share the paint's
+material, so they take a little of it. The pictures on the other screens keep neutral light. The background of the menus is a file of
+its own, `27.png` (1154 x 480, the screen shows it from x = 65; compared with screenshots of the main menu and drive select: about 0.5 of 255 off).
+Its colour fades out on the floor. The installer treats it like the boot animation: only Audi's or one of ours is replaced, and a problem
+with it never stops the car's files.
+
 **The car menu's pages (`web/js/pages.js`).** Every page has an animation clip in `/Animation Clips` that
 refers to one-key entries in `/Animation Data`: position and rotation (Z·Y·X) of `CarmenueObjects`, position and
 strength of the two lights (they move with the car) and the two reflection points. The shaders'
@@ -215,6 +225,7 @@ node tests/test_web_build.mjs        # customizer build (defaults) against the P
 tests/test_screens.sh /bin/ksh       # the screenshot script with a stand-in for the MMI's tool
 tests/test_web_package.sh /bin/ksh   # a customizer package (red, 6 cm) with the real script
 tests/test_boot.sh /bin/ksh          # a customizer package with a boot animation; needs both .canim files in files/
+tests/test_menu.sh /bin/ksh          # a customizer package with coloured light behind the menus
 tests/test_release.sh dash ksh       # no Audi files needed: syntax, release zips, backup on unknown files
 node tests/random_looks.mjs 10         # ten random looks for each car: does everything fit? (slow, not part of all.sh)
 node tests/test_page.mjs             # click test of the page in Chrome, on a computer and as in the car; is the preview exact? (not part of all.sh)
@@ -243,7 +254,7 @@ All but `test_release.sh` need the `.kzb` files (build them first); the customiz
 - The preview is the MMI's own model, materials, reflection images, lights and positions, drawn in the browser.
   Drive select and 23 of the A4 Avant's car menu pages were compared with screenshots of the MMI: the car, the pictures and
   the light on the paint match, nearly pixel for pixel. The pages are the left-hand drive ones.
-- Drive select's floor is calculated: on the MMI it is a picture of the menus that is not in the car's files. The tracks,
+- Drive select's floor is calculated: on the MMI it is the background of the menus (`27.png`). The tracks,
   raised tiles and shadow are Audi's own. The menu itself is not shown.
 - Many pictures the car menu lays over the car (headlight glow, seats, garage door with a hole in the car's shape ...)
   are drawn for the stock ride height. Packages from the customizer raise the car on those pages by as much as it

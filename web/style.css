@@ -335,7 +335,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(-
 .toggle { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; }
 .toggle .label { margin-bottom: 2px; }
 .toggle .hint { margin: 0; }
-.betas { margin-top: 20px; }
+.betas, .hint + .toggle { margin-top: 14px; }
 .toggle input {
   -webkit-appearance: none;
   appearance: none;

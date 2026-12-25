@@ -39,7 +39,8 @@ export async function install(car, files, progress) {
     }
     sent += bytes.length;
   }
-  await order('/install', `car=${car}&boot=${files.some(([n]) => n === 'boot.canim') ? 1 : 0}`);
+  const has = (name) => (files.some(([n]) => n === name) ? 1 : 0);
+  await order('/install', `car=${car}&boot=${has('boot.canim')}&menu=${has('menu_background.mod.png')}`);
 }
 export const restore = (car) => order('/restore', `car=${car}`);
 

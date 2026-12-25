@@ -76,7 +76,7 @@ const DRIVE = { eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 60, w: 1440, 
 
 /** The floor behind it. On the MMI this is a picture of the menus, not part of the car's files: here it is calculated,
  *  tiles in the same perspective and a light above their middle. */
-function driveFloor() {
+export function driveFloor() {
   const w = 1024, h = 548, data = new Uint8Array(w * h);
   const V = [[0, 6], [5, 9], [20, 21], [35, 37], [45, 47], [55, 56], [65, 63], [66, 80], [68, 66], [70, 58], [74, 54], [80, 49], [90, 43], [100, 38], [140, 40], [180, 42], [290, 43], [410, 40], [548, 39]];
   const level = (y) => { let k = 1; while (V[k][0] < y && k < V.length - 1) k++; const [[a, p], [b, q]] = [V[k - 1], V[k]]; return p + ((q - p) * (y - a)) / (b - a); };
@@ -142,8 +142,8 @@ void main() {
   vec3 tex = (uMode == 1 || uMode == 3) ? texture(uRGB, vUv).rgb : texture(uBW, vUv).rgb;
   if (uMode == 2 || uMode == 3) { o = vec4(tex, 1.0); return; }
   vec3 R = reflect(normalize(vPos - uRA), normalize(vNrm));
-  if (uMode == 4) { o = vec4(vSp + (uWindow ? texture(uCubeWin, R).r : texture(uCube, R).r) * uCubeCol, uBlend); return; }
-  o = vec4(vAd * tex + vSp + texture(uCube, R).r * uCubeCol, 1.0);
+  if (uMode == 4) { o = vec4(vSp + (uWindow ? texture(uCubeWin, R).rgb : texture(uCube, R).rgb) * uCubeCol, uBlend); return; }
+  o = vec4(vAd * tex + vSp + texture(uCube, R).rgb * uCubeCol, 1.0);
 }`;
 const BG_VS = `#version 300 es
 in vec2 aP; out float vY;
@@ -377,7 +377,9 @@ export class Preview {
     let t = this.tex[key];
     if (!t) { t = this.tex[key] = gl.createTexture(); }
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
-    faces.forEach((f, i) => gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.LUMINANCE, size, size, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, f));
+    const format = faces[0].length > size * size ? gl.RGB : gl.LUMINANCE;
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    faces.forEach((f, i) => gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, format, size, size, 0, format, gl.UNSIGNED_BYTE, f));
     gl.generateMipmap(gl.TEXTURE_CUBE_MAP);        // some cars' files say no to this, but it is closer to pictures of the real screen, which the MMI smooths at the end
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -396,7 +398,9 @@ export class Preview {
     if (look.shadow) this.texture2d('shadow', look.shadow.w, look.shadow.h, 'R', look.shadow.data);
     if (look.cube) this.cube('cube', look.cube, 256);
     if (look.cubeWindow) this.cube('cubeWin', look.cubeWindow, 256);
-    if (look.cubeSoft) this.cube('cubeSoft', look.cubeSoft, 256);
+    if (look.cubeSoft) { this.cube('cubeSoft', look.cubeSoft, 256); this.cube('cubePlain', look.cubePlain, 256); }
+    if (look.horizon) this.picture('scene_horizon', look.horizon);
+    if (look.floor) this.picture('drivefloor', look.floor);
     this.draw();
   }
 
@@ -482,7 +486,7 @@ export class Preview {
     };
     // upside down, so that the first row read is the top one
     const proj = frustum((-cx * n) / F, ((w - cx) * n) / F, (cy * n) / F, (-(h - cy) * n) / F, n, 100);
-    const cam = { R, t, s: 1, eye, refl: { body, glass }, lamps: lights, soft }, vp = mul4(proj, view(C, eye));
+    const cam = { R, t, s: 1, eye, refl: { body, glass }, lamps: lights, soft, pictures: true }, vp = mul4(proj, view(C, eye));
     const clear = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, many.fb); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); };
     clear();
     this.drawCar(cam, vp, this.parts);
@@ -589,7 +593,6 @@ export class Preview {
 
   /** drive select's mode: [{img, x, y, kind}], kind: 'floor', 'shadow' (black, cut out) or 'top' (over the car) */
   setDrive(pictures) {
-    if (!this.tex.drivefloor) this.picture('drivefloor', driveFloor());
     this.drive = pictures.map(({ img, ...p }, i) => { this.picture('drive' + i, img); return { ...p, key: 'drive' + i, w: img.width, h: img.height }; });
     this.draw();
   }
@@ -654,7 +657,7 @@ export class Preview {
     gl.uniform3fv(P.u.uLCol, lights.flatMap((l) => l.color));
     const nrm = new Float32Array([cam.R[0], cam.R[3], cam.R[6], cam.R[1], cam.R[4], cam.R[7], cam.R[2], cam.R[5], cam.R[8]]);
     gl.uniformMatrix3fv(P.u.uNrm, false, nrm);
-    [['uBW', 'bw', gl.TEXTURE_2D], ['uRGB', 'rgb', gl.TEXTURE_2D], ['uCube', cam.soft ? 'cubeSoft' : 'cube', gl.TEXTURE_CUBE_MAP], ['uCubeWin', 'cubeWin', gl.TEXTURE_CUBE_MAP]]
+    [['uBW', 'bw', gl.TEXTURE_2D], ['uRGB', 'rgb', gl.TEXTURE_2D], ['uCube', cam.pictures ? (cam.soft ? 'cubeSoft' : 'cubePlain') : 'cube', gl.TEXTURE_CUBE_MAP], ['uCubeWin', 'cubeWin', gl.TEXTURE_CUBE_MAP]]
       .forEach(([u, k, target], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(target, this.tex[k]); gl.uniform1i(P.u[u], i); });
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
