@@ -4,7 +4,7 @@
 rims, your ride height and your bumpers, on every MMI screen that shows the car. You design it on your phone, in the
 driver's seat.
 
-![Audi's silver A4 Avant turns into your car: paint, black optic, rims, lowered, S line and RS4 bumpers](docs/img/film.webp)
+![Animation: Audi's silver A4 Avant turns into your car, step by step: paint, black optic, rims, lowered, RS4 and S line bumpers](docs/img/film.webp)
 
 **[Open the customizer](https://wrngwrld.github.io/mmi-car-customizer/)** ·
 **[Download](https://github.com/wrngwrld/mmi-car-customizer/releases)** ·
