@@ -521,6 +521,9 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) for (const kind 
     const box = (g, a, f) => { let v = f === Math.max ? -Infinity : Infinity; for (const x of g.subs) for (const i of x.indices) v = f(v, g.positions[3 * i + a]); return v; };
     check(`${what}: outer size`, [0, 1, 2].every((a) => [Math.min, Math.max].every((f) => Math.abs(box(N, a, f) - box(E, a, f)) < 0.08)), [0, 1, 2].map((a) => [box(N, a, Math.min), box(N, a, Math.max)]).join(' | '));
     const off = (g) => g.subs.reduce((n, x) => n + [...new Set(x.indices)].filter((i) => Math.abs(Math.hypot(...g.normals.subarray(3 * i, 3 * i + 3)) - 1) > 0.06).length, 0);
+    // nothing reaches through the inside of the car: a point that was not found once lay in the middle of it
+    const long = (g) => { const s = g.subs.find((x) => x.mat === 336).indices, P = g.positions; let k = 0; for (let i = 0; i < s.length; i += 3) { const x = [0, 1, 2].map((j) => P[3 * s[i + j]]), z = [0, 1, 2].map((j) => Math.abs(P[3 * s[i + j] + 2])); if (Math.max(...x) - Math.min(...x) > 1.5 && Math.max(...z) < 1) k++; } return k; };
+    check(`${what}: nothing across the inside`, long(N) <= long(E), `${long(N)}, Audi's ${long(E)}`);
     check(`${what}: normals`, off(N) <= off(E), `${off(N)}, Audi's ${off(E)}`);
     let sym = 0; const pts = new Set(); const k = (x, y, z) => [x, y, z].map((v) => v.toFixed(2)).join();
     for (const x of N.subs) for (const i of new Set(x.indices)) pts.add(k(N.positions[3 * i], N.positions[3 * i + 1], Math.abs(N.positions[3 * i + 2])) + (N.positions[3 * i + 2] > 0));
