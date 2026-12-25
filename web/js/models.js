@@ -14,6 +14,7 @@ const DOORS = {
   'Overlays_AU491/umluft.png': [['light', [[-4, 26], [10, 28], [24, 38], [44, 49], [60, 58], [56, 66], [30, 60], [-4, 50]]]],   // door
   'Overlays_AU491/zentralverriegelung.png': [['trim', [[180, 90], [272, 90], [272, 144], [180, 144]]]],     // grille with rings
 };
+const SEATS_Q7 = [['cut', [[160, -4], [242, -4], [242, 6], [160, 6]]], ['paint', [[17, 58], [60, 60], [50, 122], [178, 129], [178, 141], [17, 130]]], ['paint', [[208, 66], [224, 68], [210, 100], [180, 136], [150, 130], [150, 106], [176, 100], [200, 90]]]];
 const pic = (name, size, kind) => ({ name, size, kind });
 // cameras that are the same for the Avant and the sedan: main menu, trailer assist, boot animation
 const MAIN = [[-0.5928, -0.02307, 0.80502, -0.21373], [0.12562, 0.98471, 0.12072, -0.87881], [0.79549, -0.17269, 0.58083, 24.29421]];
@@ -378,7 +379,15 @@ export const MODELS = {
       361: SHADER + 'Q7_Alu_diffusor', 362: SHADER + 'CarLack_Shader_darker', 344: 'GlassShader/Glass_Sides', 346: 'GlassShader/Glass_Rear', 347: 'GlassShader/Glass_front_rear' },
     trims: [335, 350, 351, 352], windows: [344, 347], white: { mats: [352], at: [0.4407, 0.4099] },
     keep: [[1000, 1424, 1203, 1440], [1031, 1443, 1109, 1484]],      // brake light, badge
-    doors: {},
+    doors: {                                  // pictures with the silver car's roof, pillars, grille and fog lights in them, to polish the 3D car's
+      'Fahrzeuginfo.png': [['cut', [[-4, 42], [190, 42], [190, 52], [292, 52], [292, 238], [-4, 238]]]],
+      'datum_uhrzeit.png': [['cut', [[-4, 90], [162, 90], [162, 100], [278, 100], [278, 298], [-4, 298]]]],
+      'zentralverriegelung.png': [['cut', [[30, -4], [204, -4], [204, 16], [92, 16], [104, 66], [97, 66], [80, 16], [66, 9], [30, 6]]], ['cut', [[201, 105], [328, 105], [328, 201], [201, 201]]]],
+      'PEA.png': [['cut', [[95, -4], [262, -4], [262, 26], [142, 26], [145, 98], [110, 98], [95, 10]]], ['cut', [[132, 122], [356, 122], [356, 182], [324, 192], [198, 192], [132, 180]]]],
+      'Ambientlight.png': [['cut', [[-4, 95], [246, 95], [246, 185], [-4, 185]]]],
+      'Wischerwechsel.png': [['cut', [[-4, 125], [249, 125], [249, 219], [-4, 219]]]],
+      'zuheizer.png': [['cut', [[-4, 101], [347, 101], [347, 197], [-4, 197]]]],
+    },
     pictures: {
       MAINWIZARD: [pic('decorators/AU426/car_ref_Q5.png', [311, 220], 'ground')],
       MEKKA_COMPASS: [pic('mekka_car_426.png', [143, 134], 'ground')],
@@ -426,7 +435,15 @@ export const MODELS = {
     trims: [335, 350, 351, 352], windows: [344, 347], white: { mats: [352], at: [0.6277, 0.5979] },
     frame: [511, 864, 840, 1153], paintedFrame: true,
     keep: [[851, 503, 1051, 995], [668, 758, 880, 836], [823, 1003, 1018, 1020], [1025, 1385, 1134, 1489], [1246, 1480, 1480, 1500]],      // headlights, brake light, tailpipes and badge, grey tones
-    doors: {},
+    doors: {                                  // as in the Q5's
+      'Sitze.png': SEATS_Q7, 'Sitzheitzung.png': SEATS_Q7, 'Sitzlueftung.png': SEATS_Q7,       // the silver door, seen through
+      'Fahrzeuginfo.png': [['cut', [[-4, 42], [190, 42], [190, 52], [257, 52], [257, 241], [-4, 241]]]],
+      'zentralverriegelung.png': [['cut', [[10, -4], [198, -4], [243, 62], [236, 62], [196, 17], [94, 17], [104, 64], [98, 64], [80, 14], [60, 5], [14, 20], [8, 16]]], ['cut', [[199, 100], [301, 100], [301, 202], [199, 202]]]],
+      'PEA.png': [['cut', [[70, -4], [254, -4], [254, 20], [130, 20], [126, 66], [116, 66], [114, 12], [84, 38], [74, 38]]], ['cut', [[188, 110], [310, 110], [310, 172], [188, 172]]], ['cut', [[280, 180], [312, 180], [312, 198], [280, 198]]]],
+      'Ambientlight.png': [['cut', [[-4, 95], [192, 95], [192, 164], [-4, 164]]]],
+      'Wischerwechsel.png': [['cut', [[-4, 125], [215, 125], [215, 200], [-4, 200]]]],
+      'zuheizer.png': [['cut', [[222, 66], [240, 20], [262, -4], [307, -4], [307, 8], [266, 8], [246, 28], [232, 68]]], ['cut', [[-4, 165], [52, 165], [52, 202], [-4, 202]]]],
+    },
     pictures: {
       MAINWIZARD: [pic('decorators/AU736/car_ref_Q7.png', [335, 230], 'ground')],
       MEKKA_COMPASS: [pic('mekka_car_q7.png', [143, 137], 'ground')],

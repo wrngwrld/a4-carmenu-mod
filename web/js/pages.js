@@ -3,11 +3,12 @@
 // and the points the reflections are looked up from. On top lies a picture (Layers/.../overlays) at a fixed place.
 // Left-hand drive only.
 
-/** id, label, overlay layers */
+/** id, label, overlay layers, and some cars' retouching layers: pictures of the edges of Audi's silver car, which lie on the 3D car. On any
+ *  other paint they are silver streaks, so a look of one's own has them empty (emptied in build.js) */
 const PAGES = [
-  ['0_Default_Position', 'Start page', []],
+  ['0_Default_Position', 'Start page', [], ['Default_RET', 'DefaultPos']],
   ['Reifendruckkontrolle', 'Tyre pressure', ['Reifendruckkontrolle_overlay']],
-  ['Aussenbeleuchtung', 'Exterior lighting', ['Aussenbeleuchtung_overlay']],
+  ['Aussenbeleuchtung', 'Exterior lighting', ['Aussenbeleuchtung_overlay'], ['Aussenbeleuchtung_RET']],
   ['Ambientebeleuchtung', 'Ambient lighting', ['Ambientbeleuchtung_overlay']],
   ['AmbientlightWizard', 'Ambient lighting colours', ['AmbientlightOverlays']],
   ['Sitze', 'Seats', ['Sitze_overlay']],
@@ -16,11 +17,11 @@ const PAGES = [
   ['Abstandwarner', 'Distance warning', ['Abstandwarner_overlay']],
   ['Stauassistenz', 'Traffic jam assist', ['Stauassistent_overlay']],
   ['Lane_Assist', 'Lane assist', ['Laneassist_overlay']],
-  ['Audi_Sideassist', 'Side assist', ['Sideassist_overlay']],
+  ['Audi_Sideassist', 'Side assist', ['Sideassist_overlay'], ['Sideassist_RET']],
   ['Audi_Pre_Sense', 'Pre sense', ['Presense_overlay']],
   ['Nachtsichtassistenz', 'Night vision', ['Nachtsichtassistent_overlay']],
   ['Verkehrszeichen', 'Traffic signs', ['Verkehrszeichen_overlay']],
-  ['Tempowarnung', 'Speed warning', ['Tempowarnung_overlay']],
+  ['Tempowarnung', 'Speed warning', ['Tempowarnung_overlay'], ['Tempowarnung_RET']],
   ['PEA', 'Efficiency assist', ['PEA']],
   ['Pausenempfehlung', 'Rest recommendation', ['Pausenempfehlung_overlay']],
   ['HUD', 'Head-up display', ['HUD_overlay']],
@@ -33,13 +34,13 @@ const PAGES = [
   ['Garagentor_Anlernen_Audiringe', 'Garage door: teach-in, rings', ['Garagentor_Anlernen_Audiringe']],
   ['Garagentor_Anlernen_Scheinwerfer_Rechts', 'Garage door: teach-in, right headlight', ['Garagentor_Anlernen_Scheinwerfer_rechts']],
   ['Garagentor_Anlernen_Innenspiegel', 'Garage door: teach-in, mirror', ['Garagentor_Anlernen_Innenspiegel']],
-  ['Regensensor', 'Rain sensor', ['Regensensor_overlay']],
-  ['Wischerwechsel', 'Wiper change', ['Wischerwechsel_overlay']],
+  ['Regensensor', 'Rain sensor', ['Regensensor_overlay'], ['Regensensor_RET']],
+  ['Wischerwechsel', 'Wiper change', ['Wischerwechsel_overlay'], ['Wischerwechsel_RET']],
   ['Oelstand', 'Oil level', ['Oelstand_overlay']],
   ['AdBlue', 'AdBlue', ['Adblue_overlay']],
-  ['Serviceintervalle', 'Service intervals', ['ServiceIntervalle_Vorne', 'ServiceIntervalle_Hinten', 'Laptop']],
-  ['Fahrzeuginfo', 'Vehicle information', ['Fahrzeuginfo_overlay']],
-  ['Datum_Uhrzeit', 'Date and time', ['Datum_Uhrzeit']],
+  ['Serviceintervalle', 'Service intervals', ['ServiceIntervalle_Vorne', 'ServiceIntervalle_Hinten', 'Laptop'], ['ServiceIntervalle_Gill', 'ServiceintervalleRetusche']],
+  ['Fahrzeuginfo', 'Vehicle information', ['Fahrzeuginfo_overlay'], ['Fahrzeuginfo_RET', 'Fahrzeuginfo_Retusche']],
+  ['Datum_Uhrzeit', 'Date and time', ['Datum_Uhrzeit'], ['Datum_Uhrzeit_RET', 'Datum_Uhrzeit_Retusche']],
   // only some cars have these
   ['Sitzheizung', 'Seat heating', ['Sitzheizung_overlay']],
   ['Sitzlueftung', 'Seat ventilation', ['Sitzlueftung_overlay']],
@@ -92,16 +93,21 @@ export function carPages(car) {
     return out;
   };
   const last = (name) => { const [from, size] = car.body('/Animation Data/' + name); return round(dv.getFloat32(from + size - 8, true)); };      // the last key's value
+  // the Q models' cars stand a little beside the middle of their scene, and their mirror image too
+  const place = (n) => (car.exists(n) ? car.prop(n, 'Transformation').slice(7, 10).map(round) : [0, 0, 0]), at = (grid, n) => place(`/Scenes/${car.model.scene || 'B9'}${grid}/CarmenueObjects/${car.model.scene || 'B9'}_car${n}`);
+  const shift = { car: at('', ''), mirror: at('_grid', '_reflection') };
   const T = ['tx', 'ty', 'tz'], R = ['rx', 'ry', 'rz'], start = clip('0_Default_Position');
   const clipOf = (id) => [car.model.clips?.[id], id, ...Object.entries(SPELT).map(([a, b]) => id.replace(a, b))].find((n) => n && car.exists('/Animation Clips/' + n));
   const layerOf = (n) => [n, n + '_overlay'].map((q) => root(car) + OVERLAYS + q).find((q) => car.exists(q));       // PEA is PEA_overlay in most cars
-  return PAGES.filter(([id, , layers]) => clipOf(id) && layers.every((n) => n === 'Laptop' || layerOf(n))).map(([id, label, layers]) => {
+  return PAGES.filter(([id, , layers]) => clipOf(id) && layers.every((n) => n === 'Laptop' || layerOf(n))).map(([id, label, layers, retouch = []]) => {
     const name = clipOf(id), where = {}, v = { ...start, ...clip(name, where) };
     const vec = (from, node, keys = T) => keys.map((k) => from[`${node}.${k}`]);
     const page = { id, label, pos: vec(v, 'CarmenueObjects'), rot: vec(v, 'CarmenueObjects', R),
       lights: [0, 1].map((k) => ({ pos: vec(v, 'Point Light' + k), att: v[`Point Light${k}.att`] })),
       body: vec(v, 'ReflectionAdjustmentNode'), glass: vec(v, 'WindowReflectionAdjustmentNode'),
       overlays: layers.map(layerOf).filter(Boolean).map((n) => layer(car, n)).filter((o) => o.img) };
+    page.shift = shift;
+    for (const n of retouch) { const l = layerOf(n) && layer(car, layerOf(n)); if (l?.img) page.overlays.push({ ...l, retouch: true }); }
     if (!APART.has(id)) {                    // file offsets of pos: a lowered car is raised there
       page.at = vec(where, 'CarmenueObjects');
       // some pages have a second clip for right-hand drive. The seats page is a mix of both on every car (seen on
@@ -112,13 +118,19 @@ export function carPages(car) {
       }
     }
     if (id === 'Serviceintervalle') {        // the lifting platform goes up within two seconds: shown at the top
-      const up = [car.model.scene, 'B9'].map((n) => n + '- Transformation - TRANSLATION_Y').find((n) => car.exists('/Animation Data/' + n)), behind = 'ServiceIntervalle_Hinten - LayerRenderTransformation - TRANSLATION_Y';
+      const up = [car.model.scene + '- ', 'B9- ', 'Q7 - '].map((n) => n + 'Transformation - TRANSLATION_Y').find((n) => car.exists('/Animation Data/' + n)), behind = 'ServiceIntervalle_Hinten - LayerRenderTransformation - TRANSLATION_Y';
       if (up) page.lift = last(up);
       if (page.overlays[1] && car.exists('/Animation Data/' + behind)) page.overlays[1].y = last(behind);
     }
     if (id === 'Oelstand') page.hidden = true;      // the MMI fades the car out
     return page;
   });
+}
+
+/** the names of all retouching pictures in this car's file, the one of drive select (Q2) among them */
+export function retouchPictures(car) {
+  const own = [...PAGES.flatMap(([, , , r = []]) => r.map((n) => root(car) + OVERLAYS + n)), root(car) + DRIVE + 'overlays_x1/Driveselect_Retusche'];
+  return [...new Set(own.filter((n) => car.exists(n)).map((n) => layer(car, n).img).filter(Boolean))];
 }
 
 const DRIVE = 'driveSelect_complete_offscreen/driveSelect_shift/';

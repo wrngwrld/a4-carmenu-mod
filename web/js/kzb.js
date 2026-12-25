@@ -153,6 +153,12 @@ export class CarFile {
   /** where drive select's reflections are looked up from: [body, glass] (before the car's own + (18.2, 3.6, 4.5)) */
   driveReflections() { return ['Exterior', 'Glas'].map((_, i) => this.prop(this.model.nodes[i], 'ReflectionAdjustment_DS').slice(0, 3)); }
 
+  /** how large drive select shows the car: the Q models a little smaller than the A4 and A5 */
+  driveScale() {
+    const s = this.model.scene || 'B9', gyro = `/Scenes/${s}_driveSelect/Gyro`, size = (n) => this.prop(n, P.SRT)[1];
+    return size(gyro) * size(`${gyro}/Gyro_back/Disk/plate_pivot/DriveselectObjects/${s}_instance`);
+  }
+
   rideHeight() { return this.prop(this.model.nodes[0], P.SRT)[8]; }
 
   /** {off, length, png (subarray), img} of an image; name: below IMAGES, or 'ATLAS' / 'ATLAS_RGB' (the car's textures) */

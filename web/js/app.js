@@ -258,7 +258,7 @@ function ambient(off, light) {
 }
 function showPage(o) {
   const page = pages.find((p) => p.id === pageId);
-  preview.setPage?.(pageFor(page, o, model), page.overlays.map(({ img: name, x, y, turn, scale, light }) => {
+  preview.setPage?.(pageFor(page, o, model), page.overlays.filter((l) => !(o && l.retouch)).map(({ img: name, x, y, turn, scale, light }) => {
     let img = overlayCache[name] ||= car.image(name).img;
     if (light) img = overlayCache[light] ||= ambient(img, car.image(light).img);
     return { x, y, turn, scale, img: o && model.doors[name] ? { ...img, data: doorPicture(img, model.doors[name], o) } : img };
@@ -351,7 +351,7 @@ function start() {
   const rgb = car.image('ATLAS_RGB').img, sh = car.image(car.exists('/Resource Files/Images/Car_Tex/Schatten.png') ? 'Car_Tex/Schatten.png' : 'Car_Tex/car_Schatten.png').img;
   const lights = { driveSelect: car.lights('driveSelect'), carMenu: car.lights('carMenu') };
   if (preview.look) preview.look.materials = null;          // nothing is drawn before the paint is there
-  preview.setLook({ ...cubesFor(opts), lights, driveRefl: driveShine(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: greyOf(sh) } });
+  preview.setLook({ ...cubesFor(opts), lights, driveScale: car.driveScale(), driveRefl: driveShine(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: greyOf(sh) } });
   const pic = (name) => car.image(name).img;
   preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('Reflection'),
     images: { grid: pic('Gridtexture/grid_new.png'), horizon: pic('Gridtexture/horizon_new.png'), shade: pic('Overlays_AU491/WeicheMaske2.png'), shadow: sh, pole: pic('Overlays_AU491/Saule_rechts.png') } });

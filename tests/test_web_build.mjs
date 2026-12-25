@@ -8,7 +8,7 @@ import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { carPicture } from '../web/js/carpics.js';
 import { CarFile, HALF, MAT, P } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
-import { carPages, driveModes } from '../web/js/pages.js';
+import { carPages, driveModes, retouchPictures } from '../web/js/pages.js';
 import { decodePng } from '../web/js/png.js';
 import { readCard } from '../web/js/car.js';
 import { zipSync } from '../web/vendor/fflate.js';
@@ -442,6 +442,10 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
   for (const n of [...pages.flatMap((p) => p.overlays.map((o) => o.img)), ...Object.values(modes).flat().map(([n]) => n), ...Object.keys(m.doors), 'Gridtexture/grid_new.png', 'Overlays_AU491/WeicheMaske2.png', 'Overlays_AU491/Saule_rechts.png']) try { car.image(n); } catch (e) { bad += e.message + ' '; }
   check(`${m.label} page pictures`, !bad, bad);
   check(`${m.label} materials`, ['Exterior', 'Glas', 'Interior', 'Tires'].every((k) => car.mesh(k).subs.every((s) => s.mat < 400 && (car.mats[s.mat] || s.mat < 300))));
+  check(`${m.label} size in drive select`, Math.abs(car.driveScale() - (m.scene?.[0] === 'Q' ? 0.9 : 0.936)) < 1e-3, car.driveScale());
+  const plain = optionsFor(m, { ...DEFAULTS, wheels: 'a4' }), polish = retouchPictures(car), mine = new CarFile(await buildCarmenu(files[name], m, plain, baseCar(files[name], m, plain, null, wheels)), m);
+  check(`${m.label} pictures that polish the silver car are empty`, polish.length === { AU276: 8, AU426: 1, AU736: 1, AU493: 4, AU494: 1, AU495: 2, AU496: 0 }[m.id], polish.length);
+  check(`${m.label} nothing of them is left`, polish.every((n) => mine.image(n).img.data.every((v) => v === 0)));
   check(`${m.label} windows as light as thought`, Math.abs(car.material((m.windows || [344])[0]).blend - stockTint(m)) < 1e-3);
   const looks = [{ paint: '#8a0f12', wheels: 'rotor', lowerCm: 4 }, { paint: '#000000', wheels: 'a4', lowerCm: 9 }, { paint: '#ffcc00', wheels: 'yspoke', lowerCm: 0, blackOptic: false }, { paint: '#ffffff', wheels: 'fork', rimSize: 18 }, { paint: '#1f4f9a', wheels: 'blade', rimSize: 21, gloss: 0.3 }];
   for (const [k, look] of looks.entries()) {

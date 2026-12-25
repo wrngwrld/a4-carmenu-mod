@@ -8,7 +8,7 @@ import { inScene } from './render.js';
 import { bootLook, packAnimation } from './boot.js';
 import { carPicture, cpuCamera, viewsFor } from './carpics.js';
 import { boxMask, clamp01, gaussianBlur, greyOf, maxFilter, polyMask, smooth, uvMask } from './raster.js';
-import { carPages } from './pages.js';
+import { carPages, retouchPictures } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
@@ -283,21 +283,21 @@ function reflectionImages(car, opts) {
 
 /** a picture of the car menu's pages with its bits of Audi's silver car changed (outlines: from model.doors). RGBA pictures store their colours multiplied with the alpha. */
 export function doorPicture(img, outlines, opts) {
-  const { width: w, height: h, channels: ch } = img, C = hexToRgb(opts.paint), out = Uint8Array.from(img.data);
+  const { width: w, height: h, channels: ch } = img, C = hexToRgb(opts.paint), out = Uint8Array.from(img.data), n = ch - 1;      // n: colours (1 or 3), then the alpha
   for (const [what, outline] of outlines) {
     if ((what === 'trim' || what === 'dark') && !opts.blackOptic) continue;
     const mask = polyMask(w, h, [outline], 1, what === 'light' || what === 'paint' ? 1.5 : 0.25);
     for (let i = 0; i < w * h; i++) {
       const m = mask[i], p = ch * i;
       if (!m) continue;
-      const bright = Math.max(out[p], out[p + 1], out[p + 2]);
-      for (let c = 0; c < 3; c++) {
+      const bright = Math.max(...out.subarray(p, p + n));
+      for (let c = 0; c < n; c++) {
         const f = what === 'paint' ? 0.3 + 1.0 * C[c] : what === 'dark' ? 0.22 : 0;
         out[p + c] = Math.round(Math.min(255, out[p + c] * (1 - m + m * f)));
       }
-      if (what === 'light') out[p + 3] = Math.round(out[p + 3] - Math.min(out[p + 3], 1.6 * bright) * m);
-      else if (what === 'cut' || what === 'trim') out[p + 3] = Math.round(out[p + 3] * (1 - m));
-      else if (ch === 4) for (let c = 0; c < 3; c++) out[p + c] = Math.min(out[p + c], out[p + 3]);
+      if (what === 'light') out[p + n] = Math.round(out[p + n] - Math.min(out[p + n], 1.6 * bright) * m);
+      else if (what === 'cut' || what === 'trim') out[p + n] = Math.round(out[p + n] * (1 - m));
+      else if (ch === 4) for (let c = 0; c < n; c++) out[p + c] = Math.min(out[p + c], out[p + n]);
     }
   }
   return out;
@@ -481,6 +481,13 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
     const im = src.image(name), { png, step } = await doorPng(im, name, outlines, opts);
     out.set(png, im.off);
     log(`${name}: ${im.length} bytes${step > 1 ? ', step ' + step : ''}`);
+  }
+  for (const name of retouchPictures(src)) {
+    const { img, png, off, length } = src.image(name);
+    const empty = await encodePngExact({ ...img, data: new Uint8Array(img.data.length) }, png, length, true);
+    if (!empty) throw new Error(name + ': does not fit');
+    out.set(empty, off);
+    log(`${name}: empty`);
   }
   if (out.length !== orig.length) throw new Error('size changed');
   return out;

@@ -10,7 +10,7 @@ import { customScript, makeZip, sha256 } from '../web/js/pack.js';
 const root = new URL('..', import.meta.url).pathname;
 const [out, json = '{}', id = 'AU492'] = process.argv.slice(2), model = MODELS[id];
 const opts = { ...DEFAULTS, ...JSON.parse(json) };
-const wheels = JSON.parse(readFileSync(root + 'web/data/wheels.json', 'utf8'));
+const data = (n) => JSON.parse(readFileSync(`${root}web/data/${n}.json`, 'utf8')), wheels = { ...data('wheels'), sline: data('sline'), rs4: data('rs4') };
 const originals = {};
 for (const n of model.files) originals[n] = new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`));
 const built = await buildAll(originals, model, wheels, opts);

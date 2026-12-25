@@ -520,7 +520,7 @@ export class Preview {
       const w = Math.min(PAGE.w, Math.max(PAGE.fw, PAGE.fh * aspect)), h = w / aspect;
       const win = { w, h, x0: PAGE.w - w, y0: PAGE.h / 2 - h / 2 }, top = win.y0 - PAGE.y, k = (2 * Math.tan(deg(DRIVE.fov / 2)) * n) / DRIVE.w;
       const proj = frustum((win.x0 - DRIVE.cx) * k, (win.x0 + w - DRIVE.cx) * k, (DRIVE.cy - top - h) * k, (DRIVE.cy - top) * k, n, f);
-      return { eye: DRIVE.eye, C: DRIVE.cam, proj, lights: 'driveSelect', R: mat3RotY(DRIVE.turn), s: DRIVE.scale, win, drive: true };
+      return { eye: DRIVE.eye, C: DRIVE.cam, proj, lights: 'driveSelect', R: mat3RotY(DRIVE.turn), s: this.look.driveScale || DRIVE.scale, win, drive: true };
     }
     if (this.viewName === 'carMenu' && this.page && this.scene) {
       const P = this.page, R = euler(P.rot);
@@ -556,7 +556,8 @@ export class Preview {
 
     if (cam.drive) this.drawDrive(cam.win, false); else if (cam.win) this.drawFloor(cam, vp); else this.drawStudio(cam, vp);
     const page = cam.win && !cam.drive ? this.page : {};
-    if (!page.hidden) this.drawCar(page.lift ? { ...cam, t: apply(cam.R, [0, page.lift, 0], cam.t) } : cam, vp, this.parts);
+    const [dx, dy, dz] = page.shift?.car || [];
+    if (!page.hidden) this.drawCar(page.shift ? { ...cam, t: apply(cam.R, [dx, dy + (page.lift || 0), dz], cam.t) } : cam, vp, this.parts);
     if (cam.drive) this.drawDrive(cam.win, true); else if (cam.win) this.drawOverlays(cam.win);
   }
 
@@ -617,7 +618,7 @@ export class Preview {
     const far = mul4(vp, model(mul3(euler([rx, ry, rz]), mat3RotY(-ry)), 1, cam.t));
     const [y0, y1] = [27 - 35, 27 + 35], z = 250, x = -450;
     this.textured('scene_horizon', far, [x, y1, z, 0, 0, x, y0, z, 0, 1, x, y0, -z, 1, 1, x, y1, z, 0, 0, x, y0, -z, 1, 1, x, y1, -z, 1, 0]);
-    if (!this.page.hidden && !this.page.lift) this.drawCar(cam, vp, [this.mirror]);
+    if (!this.page.hidden && !this.page.lift) this.drawCar({ ...cam, t: apply(cam.R, this.page.shift.mirror, cam.t) }, vp, [this.mirror]);
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.textured('scene_grid', mul4(vp, model(cam.R, 0.97, apply(cam.R, [0, 0.01, 0], cam.t))), this.gridBuf, { gain: 0.92, count: this.gridCount });
     if (this.page.id === 'Serviceintervalle') {          // the lifting platform's column (SI_pole)
