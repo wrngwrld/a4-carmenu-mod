@@ -1,5 +1,5 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { buildSteps, DEFAULTS, driveShine, horizon, MENU, menuGlow, optionsFor, rimsFor, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
+import { buildSteps, DEFAULTS, driveShine, horizon, MENU, menuGlow, optionsFor, rimsFor, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, sceneLight, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, viewsFor } from './carpics.js';
 import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard } from './car.js';
@@ -312,7 +312,7 @@ function showBoot(o, play = false) {
   cancelAnimationFrame(bootRun);
   if (!on) return;
   if (o && !shown) return;         // not ready yet
-  const anim = o ? bootLook(originals, model, o.boot, preview.photographer(car, viewsFor(model, o.bumpers), o.blackOptic)) : readAnimation(originals[model.boot[opts.boot]]);
+  const anim = o ? bootLook(originals, model, o.boot, preview.photographer(car, viewsFor(model, o.bumpers), o.blackOptic), sceneLight(o)) : readAnimation(originals[model.boot[opts.boot]]);
   const { order, duration, alpha } = bootFrames(anim), g = $('bootCanvas').getContext('2d');
   for (const l of order) {
     l.canvas = new OffscreenCanvas(l.img.w, l.img.h);

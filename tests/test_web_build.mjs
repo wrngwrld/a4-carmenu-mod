@@ -591,6 +591,14 @@ if (part('light')) {
     const before = new CarFile(orig.CARMENU_AU492, model).image('Gridtexture/horizon_new.png'), after = car.image('Gridtexture/horizon_new.png');
     check(`${name}: same place and length`, before.off === after.off && before.length === after.length && file.length === orig.CARMENU_AU492.length);
   }
+  // the boot animation: the light behind the car in colour, the floor in front, the lettering and the lamps as they are
+  for (const n of model.bootFiles) orig[n] ||= new Uint8Array(readFileSync(`${root}files/${n}.canim`));
+  const film = async (light) => { const f = await bootFile(orig, model, wheels, { ...own, boot: 'a4', light }); return { f, anim: readAnimation(f) }; }, plain = await film('audi'), blue = await film('#4f86d8');
+  const px = ({ anim }, x, y) => [...anim.images[1].data.slice(4 * (y * 1024 + x), 4 * (y * 1024 + x) + 3)], sky = px(blue, 600, 60), ground = px(blue, 800, 460), before = px(plain, 800, 460);
+  check('boot animation: the light behind the car', sky[2] > 1.4 * sky[0] && px(plain, 600, 60).every((v, i, a) => v === a[0]), sky.join());
+  check('boot animation: the floor in front stays', ground.every((v, i) => Math.abs(v - before[i]) <= 1), `${ground} ${before}`);
+  check('boot animation: the other pictures stay', [0, 2, 3, 4, 5].every((i) => !Buffer.compare(blue.anim.images[i].data, plain.anim.images[i].data)));
+  check('boot animation: small enough for the MMI\'s page', blue.f.length < 2e6, blue.f.length);
   const installer = readFileSync(root + 'sd_package/mod/custom.sh', 'utf8');
   check('the menus\' background in the installer', installer.includes('MENUO=' + MENU.sha + '\n') && readFileSync(root + 'rescue_card/Launcher/stuff.sh', 'utf8').includes('= ' + audi.length + ' ]'));
 }

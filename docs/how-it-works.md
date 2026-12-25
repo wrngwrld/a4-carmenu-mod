@@ -191,7 +191,7 @@ select uses the same ones, and the pictures on the other screens are drawn with 
 colour where it fades: the same all over painted the car. The headlights share the paint's
 material, so they take a trace of it. The background of the menus is a file of
 its own, `27.png` (1154 x 480, the screen shows it from x = 65; compared with screenshots of the main menu and drive select: about 0.5 of 255 off).
-Its colour fades out on the floor. The installer treats it like the boot animation: only Audi's or one of ours is replaced, and a problem
+Its colour fades out on the floor; the boot animation's floor gets the same (`sceneLight`). The installer treats it like the boot animation: only Audi's or one of ours is replaced, and a problem
 with it never stops the car's files.
 
 **The car menu's pages (`web/js/pages.js`).** Every page has an animation clip in `/Animation Clips` that

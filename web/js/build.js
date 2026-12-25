@@ -248,12 +248,17 @@ export function horizon(car, opts) {
 
 /** the background of the MMI's menus: its checksum, and the row of its horizon */
 export const MENU = { name: 'menu_background', sha: '549eb36026521ab6aaf5de27d7e9a6d6bfe27812e10e9e8bb288b614ae243dee', horizon: 68 };
-/** that background (or the preview's drawing of it) in coloured light: above the horizon, fading out on the floor. Red is
- *  darker, for the red headline that drive select has there */
+/** the coloured light on such a scene: y (rows below the horizon) -> factors for red, green and blue; null: Audi's light. Above the
+ *  horizon, fading out on the floor. Red is darker, for the red headline that drive select has there */
+export function sceneLight(opts) {
+  const tint = lightTint(opts);
+  return tint && ((y) => { const w = y <= 0 ? 1 : Math.exp(-y / 26); return tint.sky.map((v) => 1 - w + w * tint.glow * v); });
+}
+/** that background (or the preview's drawing of it) in coloured light */
 export function menuGlow({ width, height, channels, data }, opts) {
-  const { sky, glow } = lightTint(opts), out = new Uint8Array(3 * width * height);
+  const light = sceneLight(opts), out = new Uint8Array(3 * width * height);
   for (let y = 0; y < height; y++) {
-    const w = y <= MENU.horizon ? 1 : Math.exp((MENU.horizon - y) / 26), f = sky.map((v) => 1 - w + w * glow * v);
+    const f = light(y - MENU.horizon);
     for (let x = 0; x < width; x++) for (let k = 0, i = y * width + x; k < 3; k++) out[3 * i + k] = Math.min(255, Math.round(data[i * channels] * f[k]));
   }
   return { width, height, channels: 3, data: out };
@@ -552,5 +557,5 @@ export async function buildAll(originals, model, wheels, opts, log = () => {}, s
 export async function bootFile(originals, model, wheels, opts) {
   opts = optionsFor(model, opts);
   const { camera } = prepare(originals, model, wheels, opts);
-  return packAnimation(bootLook(originals, model, opts.boot, camera));
+  return packAnimation(bootLook(originals, model, opts.boot, camera, sceneLight(opts)));
 }
