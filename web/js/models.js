@@ -28,7 +28,7 @@ const CUBE = { 'Cubemap/minus_z.png': 'Cubemap/Mo_2/carCube_minus_z.png', 'Cubem
   'Gridtexture/grid_new.png': 'Gridtexture/car_grid_new.png', 'Overlays_AU491/Saule_rechts.png': 'Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'WeicheMaske2.png' };
 // the three A5: headlights, their picture from above, the third brake light, grey tones for parts inside; no roof rails
 const A5 = { scene: 'A5', tint: 0.3, low: { max: 17, lean: 10, by: 4 }, rims: { min: 17, max: 23, audi: 20 }, keep: [[415, 770, 860, 934], [750, 925, 865, 1000], [803, 1253, 1000, 1275], [1246, 1483, 1360, 1500]],
-  housing: [[941, 1093], [1295, 1087], [1295, 1203], [1342, 1242], [1323, 1261], [1210, 1238], [1062, 1199], [938, 1121]],      // the headlights' inside
+  housing: [[941, 1093], [1295, 1087], [1306, 1203], [1315, 1230], [1342, 1247], [1323, 1261], [1210, 1238], [1062, 1199], [938, 1121]],      // the headlights' inside
   frame: [510, 935, 840, 1186], rails: [],
   bootLabels: { a4: 'A5', quattro: 'A5 quattro' } };
 // the Q models: other materials (the numbers: see kzb.js), cladding, grille and rails in materials of their own
@@ -64,7 +64,7 @@ export const MODELS = {
     images: { ATLAS: 'Car_Tex/AU492_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU492_Atlas_RGB.png' },
     nodes: ['AU492', 'AU492_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/b9/Au492/${n}`)),      // lowered
     clips: { AdBlue: 'AdBlue_492' },              // the page has two camera positions, one for each car
-    keep: [[795, 1025, 1288, 1230], [1362, 1186, 1500, 1234], [1208, 1246, 1310, 1308]],      // body texture (of 1500): headlight, its picture from above, badge
+    keep: [[795, 1025, 1280, 1230], [1362, 1186, 1500, 1234], [1208, 1246, 1310, 1308]],      // body texture (of 1500): headlight, its picture from above, badge
     doors: { ...DOORS,
       'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [
         ['light', [[240, 314], [260, 320], [400, 337], [500, 357], [645, 387], [645, 482], [240, 482]]],        // door
@@ -112,7 +112,7 @@ export const MODELS = {
     meshes: { Exterior: 'AU491_Exterior', Glas: 'AU491_Glas', Interior: 'AU491_Interior_x1', Tires: 'AU491_Tires', Reflection: 'AU491_ReflModel' },
     images: { ATLAS: 'Car_Tex/AU491_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU491_Atlas_RGB.png' },
     nodes: ['AU491', 'AU491_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/Q7/Au491/AU491_${n}`)),
-    keep: [[795, 1025, 1288, 1230], [1364, 1051, 1500, 1102], [1208, 1246, 1310, 1308]],      // where the Avant has the second one, the sedan has its boot lid
+    keep: [[795, 1025, 1280, 1230], [1364, 1051, 1500, 1102], [1208, 1246, 1310, 1308]],      // where the Avant has the second one, the sedan has its boot lid
     doors: { ...DOORS,                       // its pictures of the seats and the steering wheel have no silver car in them
       'Overlays_AU491/sideAssist.png': [
         ['cut', [[205, 125], [285, 125], [285, 150], [205, 140]]], ['cut', [[253, 340], [357, 340], [357, 352], [253, 352]]],        // hood, bumper
@@ -159,7 +159,7 @@ export const MODELS = {
     images: { ATLAS: 'Car_Tex/AU496_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU492_Atlas_RGB.png' },
     nodes: nodes(['AU496/b9/Au496/', 'AU496_RHD/b9/Au496/'], ['Exterior', 'Glas', 'Interior']),
     clips: { AdBlue: 'AdBlue_492' },
-    keep: [[795, 1025, 1288, 1230], [1362, 1186, 1500, 1234], [1208, 1246, 1310, 1308]],
+    keep: [[795, 1025, 1280, 1230], [1362, 1186, 1500, 1234], [1208, 1246, 1310, 1308]],
     doors: {},
     pictures: {
       MAINWIZARD: [pic('decorators/AU491/mw_B9_ALLROAD.png', [334, 175], 'ground')],
@@ -195,7 +195,8 @@ export const MODELS = {
     bootSums: {
       A5_NavigationPlus: 'db75657b9a64eb1cb39181ef6b4c13cfe56864fa56fd43227bc80d69501d7460',
       A5_quattro_NavigationPlus: 'fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec' },
-    ...A5, front: { x: 347.3, y: 1447.5 },
+    ...A5, keep: [...A5.keep, [1160, 1058, 1192, 1080]],          // the mirrors' glass: here it has the paint's material
+    front: { x: 347.3, y: 1447.5 },
     meshes: { Exterior: 'AU493_Exterior', Glas: 'AU493_Glass', Interior: 'AU493_Interior', Tires: 'AU493_Wheels', Reflection: 'AU493_Mirror' },
     driveShine: [[0, -35, 100], [-20, 9, 26]],          // where drive select's reflections are looked up from: Audi left it at zero, these are the Coupé's
     images: { ...CUBE, ATLAS: 'Car_Tex/AU493_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU493_A5_RGB_Atlas_22_07_2015.png' },
@@ -426,7 +427,7 @@ export const MODELS = {
     boot: { quattro: 'Q7_quattro_NavigationPlus' },
     bootSums: {
       Q7_quattro_NavigationPlus: '66ff25992a3da6fd98e7a5bd82fbfbe6c7681ac47f7a8bef4374331420313e74' },
-    ...Q, scene: 'Q7', unit: 667.2, low: { max: 31, lean: 16, by: 3 }, rims: { min: 20, max: 24, audi: 22, start: 22 }, front: { x: 339.4, y: 1446.5 }, bootBox: { x: 88, y: 36, w: 492, h: 396 }, bootLabels: { quattro: 'Q7 quattro' },
+    ...Q, frayed: [[1300, 138, 1499, 224]], scene: 'Q7', unit: 667.2, low: { max: 31, lean: 16, by: 3 }, rims: { min: 20, max: 24, audi: 22, start: 22 }, front: { x: 339.4, y: 1446.5 }, bootBox: { x: 88, y: 36, w: 492, h: 396 }, bootLabels: { quattro: 'Q7 quattro' },
     meshes: { Exterior: 'Q7_Exterior', Rear: 'Q7_Rearlights', Glas: 'Q7_Glass', Interior: 'Q7_Interior', Tires: 'Q7_tires', Reflection: 'Q7_Reflectionmodel' },
     images: { ...CUBE, ATLAS: 'Car_Tex/Q7_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/Q7_Atlas_RGB.png' },
     nodes: nodes(['Q7_car/Q7/Q7_new/Q7_', 'Q7_car_RHD/Q7/Q7_'], ['Exterior', 'Glass', 'Interior', 'Rearlights']),

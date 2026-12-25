@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { atlas, baseCar, bootFile, buildAll, buildCarmenu, horizon, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
+import { atlas, atlasMasks, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, horizon, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { carPicture } from '../web/js/carpics.js';
 import { CarFile, HALF, MAT, P } from '../web/js/kzb.js';
@@ -190,6 +190,26 @@ const donorPath = `${root}files/${DONOR.name}.orig.kzb`;
 let donorBytes = null;
 try { donorBytes = new Uint8Array(readFileSync(donorPath)); } catch { console.log('skip A5 wheels: no ' + donorPath); }
 if (donorBytes) orig[DONOR.name] = donorBytes;
+// the body texture is cleaned: only the body changes, and Audi's broken lines, stray paint and gaps in it are gone
+if (part('light')) {
+  const texel = (car, x, y) => Math.round(y) * car.image('ATLAS').img.width + Math.round(x);
+  const open = (id) => { const m = MODELS[id]; return new CarFile(new Uint8Array(readFileSync(`${root}files/CARMENU_${id}.orig.kzb`)), m); };
+  const cab = open('AU495'), was = cab.image('ATLAS').img.data, now = bodyTexture(cab), region = atlasMasks(cab);
+  check('clean: only the body changes', was.every((v, i) => region[i] === 1 || v === now[i]));
+  const black = (px) => { let n = 0; for (let y = 195; y < 285; y++) for (let x = 1755; x < 1880; x++) if (region[y * 2048 + x] === 1 && px[y * 2048 + x] < 20) n++; return n; };
+  check('clean: no black dots above the lamp', black(was) > 15 && black(now) === 0, `${black(was)} -> ${black(now)}`);
+  const sb = open('AU493'), of = atlasMasks(sb);
+  check('A5 Sportback: no paint on the mirror glass', [[1595, 1455], [1606, 1460], [1618, 1468]].every(([x, y]) => of[texel(sb, x, y)] !== 1));
+  check('A5 Sportback: paint above the tail lamp', [[1801, 1666], [1806, 1673]].every(([x, y]) => of[texel(sb, x, y)] === 1));
+  check('A4: paint on the shoulder', of && ['AU491', 'AU492', 'AU496'].every((id) => { const c = open(id), r = atlasMasks(c); return [[1755, 1401], [1758, 1425]].every(([x, y]) => r[texel(c, x, y)] === 1); }));
+  for (const id of ['AU493', 'AU494', 'AU495']) {                       // the same page as a picture with and without alpha
+    const c = open(id), name = Object.keys(MODELS[id].doors).find((n) => n.includes('HUD')), { img } = c.image(name), out = doorPicture(img, MODELS[id].doors[name], { ...DEFAULTS, paint: '#ff0000' });
+    let blue = 0;
+    for (let i = 0; i < out.length; i += img.channels) if (img.data[i] > 100 && Math.abs(img.data[i] - img.data[i + 2]) < 12 && out[i + 2] > out[i] + 40) blue++;
+    check(id + ' head-up display page: nothing turns blue', blue === 0, blue);
+  }
+}
+
 if (donorBytes && part('rims')) {
   check('half floats', [0.49, -2.224, 1.165, 0.0001, 3.5].every((v) => Math.abs(HALF[toHalf(v)] - v) <= Math.abs(v) * 1e-3 + 1e-4));
   const sw = swapWheels(orig.CARMENU_AU492, model, donorBytes);

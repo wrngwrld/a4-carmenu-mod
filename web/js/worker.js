@@ -2,7 +2,7 @@
 // the preview (which the graphics card paints), and building the files. (On the MMI's page Safari runs JavaScript without
 // its compiler, many times slower than elsewhere.)
 import { BOOT } from './boot.js';
-import { atlasMasks, baseCar, bootFile, buildAll, menuFile } from './build.js';
+import { atlasMasks, baseCar, bodyTexture, bootFile, buildAll, menuFile } from './build.js';
 import { MODELS } from './models.js';
 import { sha256 } from './pack.js';
 
@@ -13,7 +13,7 @@ const regions = {};                 // by car and bumpers
 /** the meshes with the chosen wheels and bumpers, the body texture with them, and what its texels are */
 function prepare({ id, car, opts }) {
   const carmenu = originals['CARMENU_' + car], base = baseCar(carmenu, MODELS[car], opts, (id) => originals['CARMENU_' + id], wheels), region = regions[car + opts.bumpers] ||= atlasMasks(base.car);
-  self.postMessage({ ready: id, shape: opts, tires: base.car.mesh('Tires'), exterior: base.car.mesh('Exterior'), body: (base.atlas || base.car.image('ATLAS').img).data, region });
+  self.postMessage({ ready: id, shape: opts, tires: base.car.mesh('Tires'), exterior: base.car.mesh('Exterior'), body: bodyTexture(base.car, base.atlas || undefined), region });
 }
 
 async function build({ car, opts }) {

@@ -10,6 +10,7 @@ import { carPicture, cpuCamera, viewsFor } from './carpics.js';
 import { boxMask, clamp01, gaussianBlur, greyOf, maxFilter, polyMask, smooth, uvMask } from './raster.js';
 import { carPages, retouchPictures } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
+import { cleanBody } from './clean.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
 import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, UNIT } from './wheels.js';
@@ -157,12 +158,15 @@ export function paintTable(opts, step = 1) {
 const TITAN = 0.09;               // the same for the RS4's trims
 export const FRAME = 0.12;               // black optic: brightness of grille frame and roof rails
 
+/** the body texture as the paint gets it: cleaned (clean.js). img: the car's own, or the one with other wheels or bumpers in it */
+export const bodyTexture = (car, img = car.image('ATLAS').img) => cleanBody(img.data, img.width, atlasMasks(car), (own) => uvMask(car.mesh('Exterior'), img.width, (mat) => (mat === MAT.PAINT) === own), car.model.frayed);
+
 /** the atlas for these options: one byte per texel, or three for a coloured paint.
  *  step: coarser levels to make it pack smaller, 34 = by 4 on the body, by 3 elsewhere */
 export function atlas(car, img, opts, step = 1) {
   const region = atlasMasks(car);
   const { rgb } = paintModel(opts);
-  const src = img.data, n = src.length;
+  const src = bodyTexture(car, img), n = src.length;
   const grey = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     const v = src[i] / 255;
@@ -283,7 +287,7 @@ function reflectionImages(car, opts) {
 
 /** a picture of the car menu's pages with its bits of Audi's silver car changed (outlines: from model.doors). RGBA pictures store their colours multiplied with the alpha. */
 export function doorPicture(img, outlines, opts) {
-  const { width: w, height: h, channels: ch } = img, C = hexToRgb(opts.paint), out = Uint8Array.from(img.data), n = ch - 1;      // n: colours (1 or 3), then the alpha
+  const { width: w, height: h, channels: ch } = img, C = hexToRgb(opts.paint), out = Uint8Array.from(img.data), alpha = ch % 2 === 0, n = alpha ? ch - 1 : ch;      // n: colours (1 or 3); then the alpha, if there is one
   for (const [what, outline] of outlines) {
     if ((what === 'trim' || what === 'dark') && !opts.blackOptic) continue;
     const mask = polyMask(w, h, [outline], 1, what === 'light' || what === 'paint' ? 1.5 : 0.25);
@@ -295,9 +299,10 @@ export function doorPicture(img, outlines, opts) {
         const f = what === 'paint' ? 0.3 + 1.0 * C[c] : what === 'dark' ? 0.22 : 0;
         out[p + c] = Math.round(Math.min(255, out[p + c] * (1 - m + m * f)));
       }
+      if (!alpha) continue;
       if (what === 'light') out[p + n] = Math.round(out[p + n] - Math.min(out[p + n], 1.6 * bright) * m);
       else if (what === 'cut' || what === 'trim') out[p + n] = Math.round(out[p + n] * (1 - m));
-      else if (ch === 4) for (let c = 0; c < n; c++) out[p + c] = Math.min(out[p + c], out[p + n]);
+      else for (let c = 0; c < n; c++) out[p + c] = Math.min(out[p + c], out[p + n]);
     }
   }
   return out;
