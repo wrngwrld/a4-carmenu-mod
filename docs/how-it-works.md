@@ -22,7 +22,7 @@ For everybody who wants to know what happens inside, change something or add a c
 | Parking aid | `OPS_AU492.kzb` | 3 pictures from above, drawn from the 3D model (the tiny cars in the parking icons stay silver) |
 | Trailer assist | `ARA_AU492.kzb` | picture: the car drawn from the 3D model, the floor is Audi's |
 | Boot animation (optional) | `/mnt/persist/var/splash.canim` | the car drawn from the 3D model: paint, trim, wheels, ride height, window tint |
-| Background of the menus (optional) | `/mnt/app/eso/hmi/lsd/images/HMISystemEvoHigh/27.png` | the light on its horizon in colour; main menu, drive select and other menus share it |
+| Background of the menus (only with v1.5-beta5's coloured light) | `/mnt/app/eso/hmi/lsd/images/HMISystemEvoHigh/27.png` | the light on its horizon in colour; main menu, drive select and other menus share it |
 
 These are the Avant's. Every car has its own files, with its code instead of `AU492`: sedan `AU491`, allroad `AU496`, A5 Sportback,
 Coupé and Cabriolet `AU493`, `AU494` and `AU495`, Q2 `AU276`, Q5 `AU426`, Q7 `AU736`. The allroad shares the Avant's parking aid, the Q2 has no trailer assist.
@@ -184,7 +184,11 @@ format was worked out by HightowerxXXx (https://github.com/HightowerxXXx/MHI2Q_S
 the 3D model as in the other pictures; the lit lamps and their glow move down with it. The floor behind the car comes from
 the quattro's animation, where the same car stands further left; that is why both files are needed.
 
-**Coloured light (`lightTint`, `horizon`, `menuGlow` in `web/js/build.js`).** The car menu's horizon (`Gridtexture/horizon_new.png`) is a grey
+**Coloured light: in v1.5-beta5 only, not offered for now.** Behind the menus it did not work: the MMI has a fixed list with the format of each
+of its pictures, and its background is grey with transparency there. Whatever the file is, only its blue channel is taken, as grey (found with
+the MMI's own program running on a computer). The calculation is still in the code, and the installer still puts Audi's background back.
+
+**How it is made (`lightTint`, `horizon`, `menuGlow` in `web/js/build.js`).** The car menu's horizon (`Gridtexture/horizon_new.png`) is a grey
 picture; in colour it only fits into its place without its fine noise, so it is smoothed (0.13 of 255 off on average). The two lit
 reflection pictures get a touch of the colour (`inShine`, how much: `lightStrength`), and all six are then stored as RGB, because the graphics chip wants one format; drive
 select uses the same ones, and the pictures on the other screens are drawn with them. Bright light stays nearly white and takes the

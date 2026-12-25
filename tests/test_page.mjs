@@ -33,7 +33,7 @@ async function tab(view) {
   return Object.assign(p, {
     text: (id) => p.$eval('#' + id, (e) => e.textContent),
     /** until the preview shows what was chosen, with the pictures below it */
-    async ready() { await wait(600); await p.waitForFunction(() => document.body.classList.contains('loaded') && document.getElementById('busy').hidden); await wait(1500); },
+    async ready() { await wait(600); await p.waitForFunction(() => window.a4 && document.body.classList.contains('loaded') && document.getElementById('busy').hidden); await wait(1500); },
     async tap(selector) { await p.$eval(selector, (e) => e.click()); await p.ready(); },
     async slide(id, v) { await p.$eval('#' + id, (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v); await p.ready(); },
     /** what is to be seen: the 3D views and the pictures of the other screens, as checksums */
@@ -174,6 +174,7 @@ async function car() {
   await p.goto(`http://mmi.test:${port}/`);
   const login = async (pin) => { await p.type('input', pin); await Promise.all([p.waitForNavigation(), p.click('button')]); };
   await login('0'); check('wrong PIN', /Wrong PIN/.test(await p.$eval('body', (e) => e.textContent)));
+  await p.evaluate(() => localStorage.setItem('a4carmenu.opts', JSON.stringify({ light: '#4f86d8', lightStrength: 1 })));
   await login(/PIN: (\d+)/.exec(out)[1]);
 
   // another car while the first one is still loading: its bar stays, and its files arrive
@@ -185,17 +186,14 @@ async function car() {
   check('nothing half copied is left', !readdirSync(dirs.backup).some((f) => f.endsWith('.new')), readdirSync(dirs.backup).join());
   await p.tap('#otherRims [data-v=rQ7]'); await p.waitForFunction(() => /Q7 on your car/.test(document.getElementById('wheelsHint').textContent)); await p.ready();
   await p.tap('#swatches [data-v="#e9e9e6"]'); await p.tap('#boot [data-v=quattro]');
-  check('no strength without coloured light', await p.$eval('#strengthField', (e) => e.hidden));
-  await p.tap('#lights [data-v="#4f86d8"]'); await p.waitForFunction(() => !document.getElementById('strengthField').hidden && /behind the menus/.test(document.getElementById('lightHint').textContent));
-  await p.$eval('#lightStrength', (e) => { e.value = 0.7; e.dispatchEvent(new Event('input')); }); check('the strength', await p.text('strengthOut') === '70 %', await p.text('strengthOut'));
+  check('no choice of light', await p.$('#lights') === null);
   await p.click('#build'); await p.waitForFunction(() => !document.getElementById('sent').hidden || document.getElementById('logBox').open);
   check('sent', !await p.$eval('#sent', (e) => e.hidden), await p.text('log'));
   await ended;
   const order = readFileSync(join(dirs.look, 'order.txt'), 'utf8').trim().split('\n'), sums = order.filter((l) => l.startsWith('MSHA ')).map((l) => l.split(' ').slice(1));
   check('the order', order[0] === 'CAR AU276' && order.at(-1) === 'DO install end' && sums.length === 4, order.join(' | '));
   check('the files are those of the order', sums.every(([n, h]) => sha(readFileSync(join(dirs.look, n + '.mod.kzb'))) === h) && order.includes('BSHA boot ' + sha(readFileSync(join(dirs.look, 'boot.canim')))));
-  const pic = readFileSync(join(dirs.look, 'menu_background.mod.png'));
-  check('the menu background is that of the order, and in colour', order.includes('MENUSHA menu ' + sha(pic)) && pic[25] === 2 && pic.readUInt32BE(16) === 1154 && pic.readUInt32BE(20) === 480, order.join(' | '));
+  check('a light kept from v1.5-beta5 is dropped', !order.some((l) => l.startsWith('MENUSHA')) && !readdirSync(dirs.look).includes('menu_background.mod.png'), order.join(' | '));
   await p.close();
 }
 

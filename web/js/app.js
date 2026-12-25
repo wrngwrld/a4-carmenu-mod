@@ -1,5 +1,5 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { buildSteps, DEFAULTS, driveShine, horizon, MENU, menuGlow, optionsFor, rimsFor, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, sceneLight, stockTint, swapGlass } from './build.js';
+import { buildSteps, DEFAULTS, driveShine, MENU, optionsFor, rimsFor, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, viewsFor } from './carpics.js';
 import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard } from './car.js';
@@ -19,7 +19,6 @@ import { camber, DONOR, lowest, OWN, rimSize, SIZES } from './wheels.js';
 const $ = (id) => document.getElementById(id);
 const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#e9e9e6'],
   ['Dark blue', '#14223f'], ['Blue', '#1f4f9a'], ['Red', '#8a0f12'], ['Green', '#1f3a2c']];
-const LIGHTS = [['Audi', 'audi'], ['Cold', '#4f86d8'], ['Warm', '#e09a45'], ['Red', '#d02a2a'], ['Violet', '#8152e0']];
 const STEP_NAMES = { wheels: 'Wheels', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist', body: 'Body of the 3D car',
   pages: 'Pages of the car menu', MAINWIZARD: 'Main menu', boot: 'Boot animation' };
 const PICTURE_NAMES = { MAINWIZARD: 'Main menu', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist' };
@@ -54,6 +53,7 @@ function loadOpts() {
     if (kept.wheels && !kept.rimSize) o.rimSize = rimSize({ wheels: kept.wheels });      // from before sizes could be chosen: as it was
     if (!BUMPERS[o.bumpers]) o.bumpers = DEFAULTS.bumpers;
     delete o.track; delete o.rims; delete o.rearLights; delete o.finish;  // options of v1.0, v1.1 and v1.5-beta2
+    o.light = DEFAULTS.light; o.lightStrength = DEFAULTS.lightStrength;   // v1.5-beta5 let one choose them; not offered for now (docs/how-it-works.md)
     return o;
   } catch { return { ...DEFAULTS }; }
 }
@@ -86,10 +86,6 @@ function listFiles(extra = {}) {
     li.className = originals[n] ? 'ok' : 'optional';
     $('fileList').append(li);
   }
-  const li = document.createElement('li');
-  li.textContent = MENU.name + '.png (optional: coloured light behind the menus)';
-  li.className = originals[MENU.name] ? 'ok' : 'optional';
-  $('fileList').append(li);
   for (const [name, why] of Object.entries(extra)) {
     const li = document.createElement('li');
     li.className = 'bad';
@@ -105,7 +101,6 @@ function showMissing(bad = {}) {
   if (rims.length) lines.push(`For the rims of the ${rims.map(([, , l]) => l).join(', ')}: ${rims.map(([, n]) => n + '.kzb').join(', ')}.`);
   const boot = model.bootFiles.filter((n) => !originals[n]);
   if (boot.length) lines.push(`For the boot animation: ${boot.map((n) => n + '.canim').join(' and ')}.`);
-  if (!originals[MENU.name]) lines.push(`For coloured light behind the menus: ${MENU.name}.png.`);
   $('missing').hidden = IN_CAR || !lines.length;
   $('missingText').textContent = lines.join(' ') + ' Your other files stay loaded.';
 }
@@ -170,7 +165,7 @@ let loading = null;
 async function loadFromCar() {
   if (loading === model) return;
   const m = loading = model, say = (s) => { $('carState').textContent = s; };
-  const need = [...m.files.map((n) => [n, '.kzb']), ...m.bootFiles.map((n) => [n, '.canim']), [MENU.name, '.png']].filter(([n]) => !originals[n]);
+  const need = [...m.files.map((n) => [n, '.kzb']), ...m.bootFiles.map((n) => [n, '.canim'])].filter(([n]) => !originals[n]);
   // sizes in MB: how much of the bar each file is
   const bar = new Progress($('loadBar'), m.files.map((n) => [n, { CARMENU: 6, MAINWIZARD: 1.5, ARA: 1, OPS: 0.7 }[n.split('_')[0]] || 0.2]), (n) => `Loading ${n}.kzb from the MMI`);
   const checks = [];                         // a file is checked while the next one loads
@@ -207,19 +202,14 @@ async function fromRepo() {
     const r = await fetch(`../files/${n}.canim`);
     if (r.ok) items.push([n, new Uint8Array(await r.arrayBuffer())]);
   }
-  const r = await fetch(`../files/${MENU.name}.png`);
-  if (r.ok) items.push([MENU.name, new Uint8Array(await r.arrayBuffer())]);
   await addFiles(items);
 }
 
 // ------------------------------------------------------------------ preview
 
 let cubes = {};                    // the reflection images: only gloss and bumpers change them
-const cubesFor = (o) => ({ ...(cubes[o ? `${o.gloss} ${o.bumpers} ${o.light} ${o.light === 'audi' ? '' : o.lightStrength}` : 'stock'] ||= reflections(car, o)), ...sceneFor(o) });
-const behindMenus = (o) => !!o && o.light !== 'audi' && !!originals[MENU.name];         // without the MMI's picture only the car menu's horizon has the light
-let floor, scenes = {};            // drive select's without coloured light; floor and horizon in each light
-const sceneFor = (o) => scenes[o ? `${o.light} ${behindMenus(o)}` : 'stock'] ||= {
-  floor: behindMenus(o) ? menuGlow(floor ||= driveFloor(), o) : floor ||= driveFloor(), horizon: (o && horizon(car, o)) || car.image('Gridtexture/horizon_new.png').img };
+const cubesFor = (o) => ({ ...(cubes[o ? `${o.gloss} ${o.bumpers}` : 'stock'] ||= reflections(car, o)), floor: floor ||= driveFloor() });
+let floor;                         // drive select's
 
 let shape = {}, shown = '';        // the meshes with the chosen wheels and bumpers, and which the graphics card has
 const shapeOf = (o) => `${o.wheels} ${o.rimSize} ${o.bumpers} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean
@@ -312,7 +302,7 @@ function showBoot(o, play = false) {
   cancelAnimationFrame(bootRun);
   if (!on) return;
   if (o && !shown) return;         // not ready yet
-  const anim = o ? bootLook(originals, model, o.boot, preview.photographer(car, viewsFor(model, o.bumpers), o.blackOptic), sceneLight(o)) : readAnimation(originals[model.boot[opts.boot]]);
+  const anim = o ? bootLook(originals, model, o.boot, preview.photographer(car, viewsFor(model, o.bumpers), o.blackOptic)) : readAnimation(originals[model.boot[opts.boot]]);
   const { order, duration, alpha } = bootFrames(anim), g = $('bootCanvas').getContext('2d');
   for (const l of order) {
     l.canvas = new OffscreenCanvas(l.img.w, l.img.h);
@@ -347,7 +337,7 @@ function start() {
   $('page').replaceChildren(...pages.map(({ id, label }) => new Option(label, id)));
   if (!pages.some((p) => p.id === pageId)) pageId = pages[0].id;
   $('page').value = pageId;
-  shown = ''; cubes = {}; scenes = {}; hasStock = false; overlayCache = {};
+  shown = ''; cubes = {}; hasStock = false; overlayCache = {};
   if (!preview) try {
     preview = new Preview($('gl'));
     // a phone may take the graphics card's memory back while another app is in front
@@ -401,15 +391,6 @@ function syncControls() {
   const preset = SWATCHES.find(([, hex]) => hex === opts.paint);
   $('paintHex').textContent = preset ? preset[0] : opts.paint.toUpperCase();
   for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.v ? b.dataset.v === opts.paint : !preset);
-  const light = LIGHTS.find(([, v]) => v === opts.light);
-  $('lightOut').textContent = light ? light[0] : opts.light.toUpperCase();
-  if (opts.light !== 'audi') $('light').value = opts.light;
-  for (const b of $('lights').children) b.classList.toggle('on', b.dataset.v ? b.dataset.v === opts.light : !light);
-  $('strengthField').hidden = opts.light === 'audi';
-  $('lightStrength').value = opts.lightStrength; $('strengthOut').textContent = Math.round(opts.lightStrength * 100) + ' %';
-  $('lightHint').textContent = opts.light === 'audi' || originals[MENU.name] ? 'On the horizon behind your car and behind the menus.'
-    : IN_CAR ? 'Only in the car menu: the background of the other menus was not found, or it is not Audi\'s.'
-      : `Only in the car menu. The other menus need ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`;
   $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
   $('blackOptic').checked = opts.blackOptic;
   const stock = $('wheels').querySelector('[data-v=a4]'), from = rimFile(opts.wheels), haveDonor = !from || !!originals[from];
@@ -458,16 +439,8 @@ function controls() {
     b.onclick = () => { opts.paint = hex; update(); };
     $('swatches').insertBefore(b, $('swatches').querySelector('.custom'));
   }
-  for (const [label, v] of LIGHTS) {
-    const b = document.createElement('button');
-    b.title = label; b.dataset.v = v; b.style.background = v === 'audi' ? '#8d9096' : v;
-    b.setAttribute('aria-label', `${label} light`);
-    b.onclick = () => { opts.light = v; update(); };
-    $('lights').insertBefore(b, $('lights').querySelector('.custom'));
-  }
-  $('light').oninput = (e) => { opts.light = e.target.value; update(); };
   $('paint').oninput = (e) => { opts.paint = e.target.value; update(); };
-  for (const id of ['gloss', 'lightStrength', 'rimSize', 'lowerCm', 'windowTint']) {
+  for (const id of ['gloss', 'rimSize', 'lowerCm', 'windowTint']) {
     $(id).oninput = (e) => { opts[id] = +e.target.value; update(); };
   }
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
@@ -554,7 +527,7 @@ async function sharePicture() {
 function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(o.light === 'audi' ? [] : [`light ${o.light}, ${Math.round(o.lightStrength * 100)} % of it on the car`]), ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
 }
 
 /** the MMI has its order and stops answering: nothing more to do here */

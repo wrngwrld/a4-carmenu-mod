@@ -23,7 +23,7 @@ export const DEFAULTS = {
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4', see bumpers.js
   lowerCm: 9,              // from 0 down to the ground, see lowest in wheels.js
   windowTint: 0.82,        // glass opacity, stock 0.6
-  light: 'audi',           // the light on the horizon, in the car menu and behind the other menus: 'audi' (as it is) | a colour, #rrggbb
+  light: 'audi',           // (not offered on the page) the light on the horizon, in the car menu and behind the other menus: 'audi' (as it is) | a colour, #rrggbb
   lightStrength: 0.4,      // how much of that colour the car's reflections take: 0 (white light) to 1 (the full colour)
   boot: 'off',             // boot animation: 'off' (left as it is) | 'a4' | 'quattro' (the lettering), see boot.js
 };
