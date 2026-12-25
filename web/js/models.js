@@ -64,7 +64,7 @@ export const MODELS = {
     images: { ATLAS: 'Car_Tex/AU492_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU492_Atlas_RGB.png' },
     nodes: ['AU492', 'AU492_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/b9/Au492/${n}`)),      // lowered
     clips: { AdBlue: 'AdBlue_492' },              // the page has two camera positions, one for each car
-    keep: [[795, 1025, 1280, 1230], [1362, 1186, 1500, 1234], [1208, 1246, 1310, 1308]],      // body texture (of 1500): headlight, its picture from above, badge
+    keep: [[795, 1025, 1280, 1230], [1362, 1186, 1500, 1234], [1208, 1246, 1305, 1297]],      // body texture (of 1500): headlight, its picture from above, badge
     doors: { ...DOORS,
       'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [
         ['light', [[240, 314], [260, 320], [400, 337], [500, 357], [645, 387], [645, 482], [240, 482]]],        // door
@@ -112,7 +112,8 @@ export const MODELS = {
     meshes: { Exterior: 'AU491_Exterior', Glas: 'AU491_Glas', Interior: 'AU491_Interior_x1', Tires: 'AU491_Tires', Reflection: 'AU491_ReflModel' },
     images: { ATLAS: 'Car_Tex/AU491_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU491_Atlas_RGB.png' },
     nodes: ['AU491', 'AU491_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/Q7/Au491/AU491_${n}`)),
-    keep: [[795, 1025, 1280, 1230], [1364, 1051, 1500, 1102], [1208, 1246, 1310, 1308]],      // where the Avant has the second one, the sedan has its boot lid
+    keep: [[795, 1025, 1280, 1230], [1364, 1051, 1500, 1102], [1208, 1246, 1305, 1297], [15, 1381, 98, 1440]],      // where the Avant has the second one, the sedan has its boot lid; the last one: the rings at the back, here with the paint's material
+    rails: [[1208, 1246, 1310, 1290], [15, 1381, 98, 1440]], frayed: [[1302, 1307, 1424, 1318]],
     doors: { ...DOORS,                       // its pictures of the seats and the steering wheel have no silver car in them
       'Overlays_AU491/sideAssist.png': [
         ['cut', [[205, 125], [285, 125], [285, 150], [205, 140]]], ['cut', [[253, 340], [357, 340], [357, 352], [253, 352]]],        // hood, bumper
@@ -159,7 +160,8 @@ export const MODELS = {
     images: { ATLAS: 'Car_Tex/AU496_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU492_Atlas_RGB.png' },
     nodes: nodes(['AU496/b9/Au496/', 'AU496_RHD/b9/Au496/'], ['Exterior', 'Glas', 'Interior']),
     clips: { AdBlue: 'AdBlue_492' },
-    keep: [[795, 1025, 1280, 1230], [1362, 1186, 1500, 1234], [1208, 1246, 1310, 1308]],
+    keep: [[795, 1052, 1280, 1230], [1140, 1025, 1280, 1052], [1362, 1186, 1500, 1234], [1208, 1246, 1305, 1297], [612, 1028, 625, 1256], [5, 1469, 160, 1497], [1268, 1486, 1282, 1500]],      // also the bars of its grille, the silver lip and a dark tone
+    rails: [[1208, 1246, 1310, 1290], [612, 1028, 625, 1256]],
     doors: {},
     pictures: {
       MAINWIZARD: [pic('decorators/AU491/mw_B9_ALLROAD.png', [334, 175], 'ground')],
@@ -333,7 +335,7 @@ export const MODELS = {
     images: { ...CUBE, 'Overlays_AU491/Saule_rechts.png': 'Overlays/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png', ATLAS: 'Car_Tex/Q1_Atlas_BW_1024.png', ATLAS_RGB: 'Car_Tex/Q1_Atlas_RGB_1024.jpg' },
     nodes: nodes(['AU276_car/Q7/Q2/AU276_', 'AU276_car_RHD/Q7/AU276_'], ['Exterior', 'Glass', 'Interior']),
     mats: { ...Q_MATS, 335: SHADER + 'Chrome', 344: 'GlassShader/Glass_New' },
-    keep: [[671, 543, 1075, 700], [590, 562, 676, 770], [671, 705, 902, 762], [783, 1099, 935, 1131], [1036, 1393, 1165, 1449]],      // headlights, rear and brake lights, badge
+    keep: [[671, 543, 1075, 700], [590, 562, 676, 770], [671, 705, 902, 762], [783, 1099, 935, 1131], [1036, 1393, 1165, 1449], [1103, 1108, 1225, 1132]],      // headlights, rear and brake lights, badge, trims at the front
     doors: {},
     pictures: {
       MAINWIZARD: [pic('decorators/AU276/car_ref_Q1.png', [313, 222], 'ground')],
@@ -379,7 +381,7 @@ export const MODELS = {
     mats: { ...Q_MATS, 335: SHADER + 'Chrom', 350: SHADER + 'Singleframe', 351: SHADER + 'Q7_Grillstreben', 352: SHADER + 'Reiling', 360: SHADER + 'Scheinwerfer_dunkler',
       361: SHADER + 'Q7_Alu_diffusor', 362: SHADER + 'CarLack_Shader_darker', 344: 'GlassShader/Glass_Sides', 346: 'GlassShader/Glass_Rear', 347: 'GlassShader/Glass_front_rear' },
     trims: [335, 350, 351, 352], windows: [344, 347], white: { mats: [352], at: [0.4407, 0.4099] },
-    keep: [[1000, 1424, 1203, 1440], [1031, 1443, 1109, 1484]],      // brake light, badge
+    keep: [[1000, 1424, 1203, 1440], [1031, 1443, 1109, 1484], [1264, 1486, 1274, 1500]],      // brake light, badge, a dark tone
     doors: {                                  // pictures with the silver car's roof, pillars, grille and fog lights in them, to polish the 3D car's
       'Fahrzeuginfo.png': [['cut', [[-4, 42], [190, 42], [190, 52], [292, 52], [292, 238], [-4, 238]]]],
       'datum_uhrzeit.png': [['cut', [[-4, 90], [162, 90], [162, 100], [278, 100], [278, 298], [-4, 298]]]],

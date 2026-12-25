@@ -202,6 +202,18 @@ if (part('light')) {
   check('A5 Sportback: no paint on the mirror glass', [[1595, 1455], [1606, 1460], [1618, 1468]].every(([x, y]) => of[texel(sb, x, y)] !== 1));
   check('A5 Sportback: paint above the tail lamp', [[1801, 1666], [1806, 1673]].every(([x, y]) => of[texel(sb, x, y)] === 1));
   check('A4: paint on the shoulder', of && ['AU491', 'AU492', 'AU496'].every((id) => { const c = open(id), r = atlasMasks(c); return [[1755, 1401], [1758, 1425]].every(([x, y]) => r[texel(c, x, y)] === 1); }));
+  const what = (id, spots) => { const c = open(id), r = atlasMasks(c); return spots.map(([x, y]) => r[texel(c, x, y)]).join(); };
+  check('A4 allroad: paint above the tail lamp, on the wing and below the headlight', what('AU496', [[1773, 1782], [1722, 1784], [1412, 1415], [1507, 1410], [163, 1884], [167, 1886]]) === '1,1,1,1,1,1');
+  check('A4 allroad: no paint on the grille bars and the silver lip', what('AU496', [[844, 1565], [843, 1611], [842, 1679], [17, 2011], [168, 2024]]) === '2,2,2,0,0');
+  check('A4 sedan: paint beside the tail lamp, rings at the back go with the black optic', what('AU491', [[1787, 1785], [127, 1925]]) === '1,2');
+  check('Q2: no paint on the trims at the front', what('AU276', [[800, 760], [815, 759], [813, 767]]) === '0,0,0');
+  check('Q5: no paint behind the rings', what('AU426', [[1731, 2037], [1732, 2037], [1733, 2037]]) === '0,0,0');
+  for (const id of ['AU494', 'AU495']) {                                // a lip only a few texels high
+    const c = open(id), a = c.image('ATLAS').img.data, b = bodyTexture(c);
+    let most = 0;
+    for (let y = 2014; y < 2022; y++) for (let x = 20; x < 105; x++) most = Math.max(most, Math.abs(a[y * 2048 + x] - b[y * 2048 + x]));
+    check(id + ' clean: the lip at the front stays even', most < 25, most);
+  }
   for (const id of ['AU493', 'AU494', 'AU495']) {                       // the same page as a picture with and without alpha
     const c = open(id), name = Object.keys(MODELS[id].doors).find((n) => n.includes('HUD')), { img } = c.image(name), out = doorPicture(img, MODELS[id].doors[name], { ...DEFAULTS, paint: '#ff0000' });
     let blue = 0;

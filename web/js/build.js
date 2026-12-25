@@ -126,6 +126,7 @@ export function atlasMasks(car) {
   const S = car.image('ATLAS').img.width;
   const ext = car.mesh('Exterior');
   const others = uvMask(ext, S, (mat) => mat !== MAT.PAINT && mat !== MAT.REAR);          // rear lights: other texture
+  const solid = maxFilter(maxFilter(others.map((v) => 1 - v), S, S, 3).map((v) => 1 - v), S, S, 3);          // without lines one or two texels thin: across a painted part they are no part of their own
   const exact = uvMask(ext, S, (mat) => mat === MAT.PAINT), paint = maxFilter(exact, S, S, 7);
   // in the cars that came later some of the inside lies close to painted parts: only what is really painted counts there
   const inside = car.model.bumpers ? null : uvMask(car.mesh('Interior'), S, (mat) => mat === MAT.INTERIOR_BW);
@@ -135,7 +136,7 @@ export function atlasMasks(car) {
   const region = new Uint8Array(S * S);
   for (let i = 0; i < S * S; i++) {
     if (car.model.paintedFrame && paint[i] && frameBox[i]) region[i] = 2;            // the Q7's grille frame has the paint's material
-    else if (paint[i] && !others[i] && !keep[i] && !housing?.[i] && !(inside?.[i] && !exact[i])) region[i] = 1;
+    else if (paint[i] && !(exact[i] ? solid : others)[i] && !keep[i] && !housing?.[i] && !(inside?.[i] && !exact[i])) region[i] = 1;
     else if ((alu[i] && frameBox[i]) || rails[i]) region[i] = 2;
   }
   masksCache.set(car, region);

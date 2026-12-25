@@ -52,6 +52,15 @@ function edges(px, S, region, painted, others, body) {
   const beside = new Uint8Array(S * S);
   for (const i of body) if (others[i - 1] || others[i + 1] || others[i - S] || others[i + S]) for (let d = -4 * S; d <= 4 * S; d += S) beside.fill(1, Math.max(0, i + d - 4), Math.max(0, i + d + 5));
   for (const i of body) if (beside[i]) known[i] = 1;
+  // a narrow part (a lip, a bar) has no inside to take it from: it stays, too
+  const deep = Uint8Array.from(known);
+  for (const i of border) for (let d = -(wide + 2) * S; d <= (wide + 2) * S; d += S) deep.fill(0, Math.max(0, i + d - wide - 2), Math.max(0, i + d + wide + 3));
+  const near = 2 * wide + 4, narrow = body.filter((i) => {
+    if (!painted[i] || known[i]) return false;
+    for (let dy = -near; dy <= near; dy += 2) for (let dx = -near; dx <= near; dx += 2) if (deep[i + dy * S + dx]) return false;
+    return true;
+  });
+  for (const i of narrow) known[i] = 1;
   const outward = (known) => {                              // from the known texels outwards, one ring at a time
     let rim = body.filter((i) => !known[i]);
     for (let round = 0; round < 2 * wide + 4 && rim.length; round++) {
