@@ -52,7 +52,7 @@ ARA_AU492.orig.kzb
 (another car: the same names with its code instead of AU492, for example AU426 for the Q5; the allroad has
 OPS_AU492, the Q2 has no ARA)
 They are the files in a4carmenu_backup/ on your M.I.B. card, with ".orig" added before ".kzb".
-Only if you use coloured light behind the menus: menu_background.png from there too, under that name.
+Only if you use coloured light: menu_background.png from there too, under that name.
 T
 
 rm -f "$OUT/a4carmenu-wifi-card-$V.zip" "$OUT/a4carmenu-sd-card-$V.zip" "$OUT/a4carmenu-rescue-card-$V.zip"

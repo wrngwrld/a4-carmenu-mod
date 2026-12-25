@@ -23,8 +23,8 @@ export const DEFAULTS = {
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4', see bumpers.js
   lowerCm: 9,              // from 0 down to the ground, see lowest in wheels.js
   windowTint: 0.82,        // glass opacity, stock 0.6
-  light: 'audi',           // the light on the car menu's horizon: 'audi' (as it is) | a colour, #rrggbb
-  menuLight: false,        // the same light behind the menus (main menu, drive select ...): the MMI's own picture, not a file of the car
+  light: 'audi',           // the light on the horizon, in the car menu and behind the other menus: 'audi' (as it is) | a colour, #rrggbb
+  lightStrength: 0.4,      // how much of that colour the car's reflections take: 0 (white light) to 1 (the full colour)
   boot: 'off',             // boot animation: 'off' (left as it is) | 'a4' | 'quattro' (the lettering), see boot.js
 };
 
@@ -44,7 +44,6 @@ export function optionsFor(model, opts) {
   if (a4 && o.wheels === 'rA5') o.wheels = 'a5';                       // there the tyre comes too
   if (RIMS[o.wheels] && sameRim(model.id, RIMS[o.wheels].car)) o.wheels = 'a4';       // the car's own
   if (o.boot !== 'off' && !model.boot[o.boot]) o.boot = model.boot.quattro ? 'quattro' : 'off';
-  if (!o.light || o.light === 'audi') o.menuLight = false;
   o.rimSize = rimSize(o, model.rims);
   o.lowerCm = Math.min(lowest(model, o.bumpers).max, o.lowerCm);
   o.windowTint = Math.max(stockTint(model), o.windowTint);
@@ -209,16 +208,22 @@ export function surroundings({ gloss, bumpers }) {
   return (surroundingsFor[key] = { side, top });
 }
 
-/** Coloured light: Audi's scene stays, only the light on the horizon gets the colour, and the edges of light on the car a touch of it.
- *  {sky, side, top}: factors for red, green and blue; null: Audi's light */
-export function lightTint({ light }) {
+/** Coloured light: Audi's scene stays, only the light on the horizon gets the colour, and the light on the car a touch of it.
+ *  {sky, glow: factors for red, green and blue; shine: the light's colour, 1 at most; strength}; null: Audi's light */
+export function lightTint({ light, lightStrength: strength = DEFAULTS.lightStrength }) {
   if (!light || light === 'audi') return null;
   const c = hexToRgb(light), grey = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] + 0.02, full = c.map((v) => Math.min(1.7, Math.max(0.35, (v + 0.02) / grey)));
-  const touch = (k) => full.map((v) => 1 + (v - 1) * k), most = Math.max(...full);
-  // a touch of red on a bright edge is pink: red light is red all the way
-  const red = Math.min(1, Math.max(0, (full[0] - Math.max(full[1], full[2]) - 0.6) / 0.5)), edge = (k, r) => touch(k).map((v, i) => v + (1 + (full[i] / most - 1) * r - v) * red);
-  return { sky: touch(0.85), glow: 1.4 - 0.45 * red, side: edge(0.42, 0.95), top: edge(0.18, 0.8) };
+  const most = Math.max(...full), red = Math.min(1, Math.max(0, (full[0] - Math.max(full[1], full[2]) - 0.6) / 0.5));
+  return { sky: full.map((v) => 1 + (v - 1) * 0.85), glow: 1.4 - 0.45 * red, shine: full.map((v) => v / most), strength };
 }
+/** a grey reflection image in that light: bright light stays nearly white, where it fades it takes the colour. The same all over would paint the car */
+const inShine = (px, { shine, strength }) => {
+  const bright = strength ** 1.75, dim = 1 - (1 - strength) ** 5.4, touch = (g) => bright + (dim - bright) * (1 - g / 255) ** 2.5;
+  const table = Array.from({ length: 256 }, (_, g) => shine.map((v) => Math.round(g * (1 + (v - 1) * touch(g)))));
+  const out = new Uint8Array(3 * px.length);
+  for (let i = 0; i < px.length; i++) out.set(table[px[i]], 3 * i);
+  return out;
+};
 /** a grey picture in colour, a little brighter if wanted */
 const inColour = ({ width, height, channels, data }, t, gain = 1) => {
   const out = new Uint8Array(3 * width * height);
@@ -253,9 +258,9 @@ export function menuGlow({ width, height, channels, data }, opts) {
   }
   return { width, height, channels: 3, data: out };
 }
-/** the menus' background in this look as a PNG, or null if it stays Audi's */
+/** the menus' background in this look as a PNG, or null if it stays Audi's (or is not there) */
 export async function menuFile(originals, opts) {
-  if (!opts.menuLight || !lightTint(opts)) return null;
+  if (!originals[MENU.name] || !lightTint(opts)) return null;
   const png = originals[MENU.name], img = decodePng(png);
   return encodePng(menuGlow(img, opts), colourHeader(png), Infinity, NATIVE);
 }
@@ -267,8 +272,8 @@ const windowFace = (img, top) => img.data.map((v, i) => (!top ? 0 : i % img.chan
 function reflectionImages(car, opts) {
   const { side, top } = surroundings(opts), body = car.cube(MAT.PAINT).faces, glass = car.cube(MAT.GLASS).faces;
   const tint = lightTint(opts), N = 256;
-  const grey = (name, px, t) => { const { img } = car.image(name); if (t) return [name, inColour({ width: N, height: N, channels: 1, data: px }, t)]; return [name, { ...img, data: img.data.map((v, i) => (i % img.channels ? v : px[i / img.channels])) }]; };
-  return [grey(body[1], side, tint?.side), grey(body[2], top, tint?.top), ...[[glass[0], false], [glass[2], true]].map(([n, up]) => { const { img } = car.image(n); return [n, { ...img, data: windowFace(img, up) }]; })];
+  const grey = (name, px) => { const { img } = car.image(name); if (tint) return [name, { width: N, height: N, channels: 3, data: inShine(px, tint) }]; return [name, { ...img, data: img.data.map((v, i) => (i % img.channels ? v : px[i / img.channels])) }]; };
+  return [grey(body[1], side), grey(body[2], top), ...[[glass[0], false], [glass[2], true]].map(([n, up]) => { const { img } = car.image(n); return [n, { ...img, data: windowFace(img, up) }]; })];
 }
 
 /** a picture of the car menu's pages with its bits of Audi's silver car changed (outlines: from model.doors). RGBA pictures store their colours multiplied with the alpha. */
@@ -479,14 +484,14 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
 // ------------------------------------------------------------------ pictures
 
 /** the reflection images for these options (null: as in the file): {cube, cubeWindow, cubeSoft}: the sides
- *  +x -x +y -y +z -z, each 256 x 256 grey. or in colour. For the pictures
- *  on the other screens, which stay without coloured light: cubePlain, and cubeSoft from above, where a panel of light with an edge lies on the roof like a slab */
+ *  +x -x +y -y +z -z, each 256 x 256, grey or in colour.
+ *  cubeSoft: for the pictures from above, where a panel of light with an edge lies on the roof like a slab */
 export function reflections(car, opts) {
   const made = Object.fromEntries(opts ? reflectionImages(car, opts) : []), grey = {};
   const plain = (img) => (img.channels > 2 ? img.data : greyOf(img)), of = (names) => names.map((n) => grey[n] ||= plain(made[n] || car.image(n).img));
   const [, side, top] = car.cube(MAT.PAINT).faces;
-  const around = (s, t) => [s, s, t, s, s, s], soft = opts && surroundings({ ...opts, gloss: Math.min(0.5, opts.gloss) });
-  return { cube: of(opts ? around(side, top) : car.cube(MAT.PAINT).faces), cubeWindow: of(car.cube(MAT.GLASS).faces), ...(soft && { cubeSoft: around(soft.side, soft.top), cubePlain: around(...['side', 'top'].map((k) => surroundings(opts)[k])) }) };
+  const around = (s, t) => [s, s, t, s, s, s], soft = opts && surroundings({ ...opts, gloss: Math.min(0.5, opts.gloss) }), tint = opts && lightTint(opts), lit = (px) => (tint ? inShine(px, tint) : px);
+  return { cube: of(opts ? around(side, top) : car.cube(MAT.PAINT).faces), cubeWindow: of(car.cube(MAT.GLASS).faces), ...(soft && { cubeSoft: around(lit(soft.side), lit(soft.top)) }) };
 }
 
 /** where drive select's reflections are looked up from in this look (null: as in the file): [body, glass] */

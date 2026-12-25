@@ -87,7 +87,7 @@ function listFiles(extra = {}) {
     $('fileList').append(li);
   }
   const li = document.createElement('li');
-  li.textContent = MENU.name + '.png (optional: light behind the menus)';
+  li.textContent = MENU.name + '.png (optional: coloured light behind the menus)';
   li.className = originals[MENU.name] ? 'ok' : 'optional';
   $('fileList').append(li);
   for (const [name, why] of Object.entries(extra)) {
@@ -215,9 +215,10 @@ async function fromRepo() {
 // ------------------------------------------------------------------ preview
 
 let cubes = {};                    // the reflection images: only gloss and bumpers change them
-const behindMenus = (o) => !!o && o.menuLight && o.light !== 'audi' && !!originals[MENU.name];
-let floor;                         // drive select's, without coloured light
-const cubesFor = (o) => cubes[o ? `${o.gloss} ${o.bumpers} ${o.light} ${behindMenus(o)}` : 'stock'] ||= { ...reflections(car, o),
+const cubesFor = (o) => ({ ...(cubes[o ? `${o.gloss} ${o.bumpers} ${o.light} ${o.light === 'audi' ? '' : o.lightStrength}` : 'stock'] ||= reflections(car, o)), ...sceneFor(o) });
+const behindMenus = (o) => !!o && o.light !== 'audi' && !!originals[MENU.name];         // without the MMI's picture only the car menu's horizon has the light
+let floor, scenes = {};            // drive select's without coloured light; floor and horizon in each light
+const sceneFor = (o) => scenes[o ? `${o.light} ${behindMenus(o)}` : 'stock'] ||= {
   floor: behindMenus(o) ? menuGlow(floor ||= driveFloor(), o) : floor ||= driveFloor(), horizon: (o && horizon(car, o)) || car.image('Gridtexture/horizon_new.png').img };
 
 let shape = {}, shown = '';        // the meshes with the chosen wheels and bumpers, and which the graphics card has
@@ -346,7 +347,7 @@ function start() {
   $('page').replaceChildren(...pages.map(({ id, label }) => new Option(label, id)));
   if (!pages.some((p) => p.id === pageId)) pageId = pages[0].id;
   $('page').value = pageId;
-  shown = ''; cubes = {}; hasStock = false; overlayCache = {};
+  shown = ''; cubes = {}; scenes = {}; hasStock = false; overlayCache = {};
   if (!preview) try {
     preview = new Preview($('gl'));
     // a phone may take the graphics card's memory back while another app is in front
@@ -404,11 +405,11 @@ function syncControls() {
   $('lightOut').textContent = light ? light[0] : opts.light.toUpperCase();
   if (opts.light !== 'audi') $('light').value = opts.light;
   for (const b of $('lights').children) b.classList.toggle('on', b.dataset.v ? b.dataset.v === opts.light : !light);
-  $('menuField').hidden = opts.light === 'audi';
-  $('menuLight').disabled = !originals[MENU.name];
-  $('menuLight').checked = behindMenus(opts);
-  $('menuHint').textContent = originals[MENU.name] ? 'One picture for the main menu, drive select and other menus. Not tried in a car yet.'
-    : IN_CAR ? 'The MMI\'s background was not found, or it is not Audi\'s.' : `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`;
+  $('strengthField').hidden = opts.light === 'audi';
+  $('lightStrength').value = opts.lightStrength; $('strengthOut').textContent = Math.round(opts.lightStrength * 100) + ' %';
+  $('lightHint').textContent = opts.light === 'audi' || originals[MENU.name] ? 'On the horizon behind your car and behind the menus.'
+    : IN_CAR ? 'Only in the car menu: the background of the other menus was not found, or it is not Audi\'s.'
+      : `Only in the car menu. The other menus need ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`;
   $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
   $('blackOptic').checked = opts.blackOptic;
   const stock = $('wheels').querySelector('[data-v=a4]'), from = rimFile(opts.wheels), haveDonor = !from || !!originals[from];
@@ -464,10 +465,9 @@ function controls() {
     b.onclick = () => { opts.light = v; update(); };
     $('lights').insertBefore(b, $('lights').querySelector('.custom'));
   }
-  $('menuLight').onchange = (e) => { opts.menuLight = e.target.checked; update(); };
   $('light').oninput = (e) => { opts.light = e.target.value; update(); };
   $('paint').oninput = (e) => { opts.paint = e.target.value; update(); };
-  for (const id of ['gloss', 'rimSize', 'lowerCm', 'windowTint']) {
+  for (const id of ['gloss', 'lightStrength', 'rimSize', 'lowerCm', 'windowTint']) {
     $(id).oninput = (e) => { opts[id] = +e.target.value; update(); };
   }
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
@@ -554,7 +554,7 @@ async function sharePicture() {
 function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, o.blackOptic ? 'black optic' : 'chrome trim',
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(o.light === 'audi' ? [] : [`light ${o.light}${behindMenus(o) ? ', behind the menus too' : ''}`]), ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(o.light === 'audi' ? [] : [`light ${o.light}, ${Math.round(o.lightStrength * 100)} % of it on the car`]), ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
 }
 
 /** the MMI has its order and stops answering: nothing more to do here */
@@ -603,7 +603,7 @@ async function build() {
   $('done').hidden = true;
   $('build').disabled = true;
   const say = (s) => { log.textContent += s + '\n'; log.scrollTop = log.scrollHeight; };
-  const m = model, o = { ...opts, menuLight: behindMenus(opts) }, steps = buildSteps(m, o), work = steps.reduce((n, [, t]) => n + t, 0);      // another car may be chosen while this one is built
+  const m = model, o = { ...opts }, steps = buildSteps(m, o), work = steps.reduce((n, [, t]) => n + t, 0);      // another car may be chosen while this one is built
   const bar = new Progress($('buildBar'), [...steps, ...(IN_CAR ? [['send', 0.6 * work]] : [])], (s) => (s === 'send' ? 'Sending to the MMI' : `Building: ${STEP_NAMES[s]}`));
   try {
     say('Building …');

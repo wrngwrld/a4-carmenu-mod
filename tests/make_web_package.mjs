@@ -19,7 +19,7 @@ if (BOOT[opts.boot]) {
   for (const n of model.bootFiles) originals[n] = new Uint8Array(readFileSync(`${root}files/${n}.canim`));
   boot = await bootFile(originals, model, wheels, opts);
 }
-originals.menu_background = opts.menuLight ? new Uint8Array(readFileSync(`${root}files/menu_background.png`)) : null;
+originals.menu_background = opts.light !== 'audi' ? new Uint8Array(readFileSync(`${root}files/menu_background.png`)) : null;
 const menu = await menuFile(originals, optionsFor(model, opts));
 const shas = {};
 for (const n of model.files) shas[n] = await sha256(built[n]);

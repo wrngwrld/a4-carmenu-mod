@@ -33,7 +33,7 @@ screenshots from the car: they match nearly pixel for pixel.
 | **Bumpers** | Audi's standard ones, S line, or RS4 with its wide wings (A4 Avant and sedan) |
 | **Ride height** | from stock down to the ground, as with an air suspension |
 | **Windows** | from Audi's tint to nearly black |
-| **Light** | the horizon in cold, warm, red, violet or any colour, behind the MMI's menus too if you like |
+| **Light** | the horizon in cold, warm, red, violet or any colour, in all menus, and how much of it your car reflects |
 | **Boot animation** | Audi's start-up film with your car in it and your model's lettering |
 
 **Rims.** Five are Audi's own and fit every car, so an A4 can wear the Q7's. The other four were modelled for this project.
@@ -111,7 +111,7 @@ best with a few screenshots from the Tools page. A different model or firmware? 
 - **It writes carefully.** Each new file is written next to the old one, checked, and only then swapped in. If the result is not
   right, the old one goes back.
 - **It touches little.** Four or five files with the 3D model and the pictures of the car, and, if you choose
-  them, the boot animation and the picture behind the menus. No coding, no adaptations, no other software.
+  them, the boot animation and coloured light behind the menus. No coding, no adaptations, no other software.
 - **It writes a log** of every run to the card.
 
 **What you need:**

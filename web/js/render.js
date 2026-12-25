@@ -398,7 +398,7 @@ export class Preview {
     if (look.shadow) this.texture2d('shadow', look.shadow.w, look.shadow.h, 'R', look.shadow.data);
     if (look.cube) this.cube('cube', look.cube, 256);
     if (look.cubeWindow) this.cube('cubeWin', look.cubeWindow, 256);
-    if (look.cubeSoft) { this.cube('cubeSoft', look.cubeSoft, 256); this.cube('cubePlain', look.cubePlain, 256); }
+    if (look.cubeSoft) this.cube('cubeSoft', look.cubeSoft, 256);
     if (look.horizon) this.picture('scene_horizon', look.horizon);
     if (look.floor) this.picture('drivefloor', look.floor);
     this.draw();
@@ -486,7 +486,7 @@ export class Preview {
     };
     // upside down, so that the first row read is the top one
     const proj = frustum((-cx * n) / F, ((w - cx) * n) / F, (cy * n) / F, (-(h - cy) * n) / F, n, 100);
-    const cam = { R, t, s: 1, eye, refl: { body, glass }, lamps: lights, soft, pictures: true }, vp = mul4(proj, view(C, eye));
+    const cam = { R, t, s: 1, eye, refl: { body, glass }, lamps: lights, soft }, vp = mul4(proj, view(C, eye));
     const clear = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, many.fb); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); };
     clear();
     this.drawCar(cam, vp, this.parts);
@@ -657,7 +657,7 @@ export class Preview {
     gl.uniform3fv(P.u.uLCol, lights.flatMap((l) => l.color));
     const nrm = new Float32Array([cam.R[0], cam.R[3], cam.R[6], cam.R[1], cam.R[4], cam.R[7], cam.R[2], cam.R[5], cam.R[8]]);
     gl.uniformMatrix3fv(P.u.uNrm, false, nrm);
-    [['uBW', 'bw', gl.TEXTURE_2D], ['uRGB', 'rgb', gl.TEXTURE_2D], ['uCube', cam.pictures ? (cam.soft ? 'cubeSoft' : 'cubePlain') : 'cube', gl.TEXTURE_CUBE_MAP], ['uCubeWin', 'cubeWin', gl.TEXTURE_CUBE_MAP]]
+    [['uBW', 'bw', gl.TEXTURE_2D], ['uRGB', 'rgb', gl.TEXTURE_2D], ['uCube', cam.soft ? 'cubeSoft' : 'cube', gl.TEXTURE_CUBE_MAP], ['uCubeWin', 'cubeWin', gl.TEXTURE_CUBE_MAP]]
       .forEach(([u, k, target], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(target, this.tex[k]); gl.uniform1i(P.u[u], i); });
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);

@@ -185,8 +185,9 @@ async function car() {
   check('nothing half copied is left', !readdirSync(dirs.backup).some((f) => f.endsWith('.new')), readdirSync(dirs.backup).join());
   await p.tap('#otherRims [data-v=rQ7]'); await p.waitForFunction(() => /Q7 on your car/.test(document.getElementById('wheelsHint').textContent)); await p.ready();
   await p.tap('#swatches [data-v="#e9e9e6"]'); await p.tap('#boot [data-v=quattro]');
-  check('no light behind the menus without coloured light', await p.$eval('#menuField', (e) => e.hidden));
-  await p.tap('#lights [data-v="#4f86d8"]'); await p.waitForFunction(() => !document.getElementById('menuLight').disabled); await p.tap('#menuLight');
+  check('no strength without coloured light', await p.$eval('#strengthField', (e) => e.hidden));
+  await p.tap('#lights [data-v="#4f86d8"]'); await p.waitForFunction(() => !document.getElementById('strengthField').hidden && /behind the menus/.test(document.getElementById('lightHint').textContent));
+  await p.$eval('#lightStrength', (e) => { e.value = 0.7; e.dispatchEvent(new Event('input')); }); check('the strength', await p.text('strengthOut') === '70 %', await p.text('strengthOut'));
   await p.click('#build'); await p.waitForFunction(() => !document.getElementById('sent').hidden || document.getElementById('logBox').open);
   check('sent', !await p.$eval('#sent', (e) => e.hidden), await p.text('log'));
   await ended;

@@ -6,9 +6,9 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SH=${1:-/bin/sh}
 T=$(mktemp -d); trap 'chmod -R u+w "$T"; rm -rf "$T"' EXIT
 mkdir -p "$T/card" "$T/unit" "$T/images" "$T/one" "$T/two" "$T/none"
-node "$ROOT/tests/make_web_package.mjs" "$T/one" '{"light":"#4f86d8","menuLight":true}' >/dev/null || exit 1
-node "$ROOT/tests/make_web_package.mjs" "$T/two" '{"light":"#d02a2a","menuLight":true}' >/dev/null || exit 1
-node "$ROOT/tests/make_web_package.mjs" "$T/none" '{"light":"#d02a2a"}' >/dev/null || exit 1
+node "$ROOT/tests/make_web_package.mjs" "$T/one" '{"light":"#4f86d8"}' >/dev/null || exit 1
+node "$ROOT/tests/make_web_package.mjs" "$T/two" '{"light":"#d02a2a"}' >/dev/null || exit 1
+node "$ROOT/tests/make_web_package.mjs" "$T/none" '{}' >/dev/null || exit 1
 O=$ROOT/files/menu_background.png; M=$T/images/27.png
 export A4_TDIR=$T/unit A4_WAIT=0 A4_MP=$(command -v python3) A4_MENU=$M
 pass=0; failn=0
@@ -35,8 +35,8 @@ use "$T/two"
 check "other light rc" "$(run install)" 0
 check "other light installed" "$(same "$M" "$P2")" yes
 use "$T/none"
-check "switched off rc" "$(run install)" 0
-check "switched off: Audi's is back" "$(same "$M" "$O")" yes
+check "Audi's light again rc" "$(run install)" 0
+check "Audi's light again: Audi's is back" "$(same "$M" "$O")" yes
 use "$T/one"; run install >/dev/null
 check "restore rc" "$(run restore)" 0
 check "restored" "$(same "$M" "$O")" yes

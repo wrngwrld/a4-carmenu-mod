@@ -186,9 +186,10 @@ the quattro's animation, where the same car stands further left; that is why bot
 
 **Coloured light (`lightTint`, `horizon`, `menuGlow` in `web/js/build.js`).** The car menu's horizon (`Gridtexture/horizon_new.png`) is a grey
 picture; in colour it only fits into its place without its fine noise, so it is smoothed (0.13 of 255 off on average). The two lit
-reflection pictures get a touch of the colour, and all six are then stored as RGB, because the graphics chip wants one format; drive
-select uses the same ones. Red goes all the way: a touch of red on a bright edge is pink. The headlights share the paint's
-material, so they take a little of it. The pictures on the other screens keep neutral light. The background of the menus is a file of
+reflection pictures get a touch of the colour (`inShine`, how much: `lightStrength`), and all six are then stored as RGB, because the graphics chip wants one format; drive
+select uses the same ones, and the pictures on the other screens are drawn with them. Bright light stays nearly white and takes the
+colour where it fades: the same all over painted the car. The headlights share the paint's
+material, so they take a trace of it. The background of the menus is a file of
 its own, `27.png` (1154 x 480, the screen shows it from x = 65; compared with screenshots of the main menu and drive select: about 0.5 of 255 off).
 Its colour fades out on the floor. The installer treats it like the boot animation: only Audi's or one of ours is replaced, and a problem
 with it never stops the car's files.

@@ -22,7 +22,7 @@ for (const m of Object.values(MODELS).filter((x) => !only || x.id === only)) for
   const opts = optionsFor(m, { ...DEFAULTS, paint: random() < 0.5 ? pick(PAINTS) : '#' + Math.floor(random() * 0xffffff).toString(16).padStart(6, '0'), gloss: between(0.2, 0.9),
     blackOptic: random() < 0.5, wheels: pick(['a4', 'a4', 'a5', ...Object.keys(OWN), ...rimsFor(m)]), rimSize: Math.round(between(17, 24)), bumpers: pick(['a4', 'sline', 'rs4']),
     lowerCm: Math.round(between(0, 31)), windowTint: between(0.3, 0.95), boot: pick(['off', 'a4', 'quattro']),
-    light: random() < 0.4 ? 'audi' : '#' + Math.floor(random() * 0xffffff).toString(16).padStart(6, '0') });
+    light: random() < 0.4 ? 'audi' : '#' + Math.floor(random() * 0xffffff).toString(16).padStart(6, '0'), lightStrength: between(0, 1) });
   const log = [];
   all++;
   try {

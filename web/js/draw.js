@@ -15,18 +15,22 @@ function sample({ width: w, height: h, channels: ch, data }, u, v, out) {
   }
 }
 
-/** a reflection's brightness in a direction; faces: +x -x +y -y +z -z, null for a black one, else size x size grey */
-function sampleCube(faces, size, x, y, z) {
+/** a reflection in a direction; faces: +x -x +y -y +z -z, null for a black one, else size x size, grey or in colour */
+function sampleCube(faces, size, x, y, z, out) {
   const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
   let f, s, t, m;
   if (ax >= ay && ax >= az) { m = ax; f = x > 0 ? 0 : 1; s = x > 0 ? -z : z; t = -y; }
   else if (ay >= az) { m = ay; f = y > 0 ? 2 : 3; s = x; t = y > 0 ? z : -z; }
   else { m = az; f = z > 0 ? 4 : 5; s = z > 0 ? x : -x; t = -y; }
   const d = faces[f];
-  if (!d) return 0;
+  if (!d) { out[0] = out[1] = out[2] = 0; return; }
   const px = Math.min(size - 1, Math.max(0, ((s / m + 1) / 2) * size - 0.5)), py = Math.min(size - 1, Math.max(0, ((t / m + 1) / 2) * size - 0.5));
   const x0 = Math.floor(px), y0 = Math.floor(py), x1 = Math.min(size - 1, x0 + 1), y1 = Math.min(size - 1, y0 + 1), fx = px - x0, fy = py - y0;
-  return ((d[y0 * size + x0] * (1 - fx) + d[y0 * size + x1] * fx) * (1 - fy) + (d[y1 * size + x0] * (1 - fx) + d[y1 * size + x1] * fx) * fy) / 255;
+  const ch = d.length > size * size ? 3 : 1, a = ch * (y0 * size + x0), b = ch * (y0 * size + x1), c = ch * (y1 * size + x0), e = ch * (y1 * size + x1);
+  for (let q = 0; q < 3; q++) {
+    const k = ch > 1 ? q : 0;
+    out[q] = ((d[a + k] * (1 - fx) + d[b + k] * fx) * (1 - fy) + (d[c + k] * (1 - fx) + d[e + k] * fx) * fy) / 255;
+  }
 }
 
 /**
@@ -36,7 +40,7 @@ function sampleCube(faces, size, x, y, z) {
  */
 export function drawCar({ meshes, look, scene, w, h, ss = 4 }) {
   const W = w * ss, H = h * ss, depth = new Float32Array(W * H).fill(Infinity), px = new Float32Array(4 * W * H), lamp = new Uint8Array(W * H);
-  const { eye, lights } = scene, t3 = [0, 0, 0];
+  const { eye, lights } = scene, t3 = [0, 0, 0], shine = [0, 0, 0];
   const pass = (glass) => {
     for (const [name, mesh] of Object.entries(meshes)) {
       const own = name !== 'Tires', n = mesh.count, dy = own ? look.dy : 0;
@@ -92,9 +96,10 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4 }) {
               let nx = mix(nrm, 3, 0), ny = mix(nrm, 3, 1), nz = mix(nrm, 3, 2);
               const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
               const vx = mix(pos, 3, 0) - ra[0], vy = mix(pos, 3, 1) - ra[1], vz = mix(pos, 3, 2) - ra[2], d = 2 * (vx * nx + vy * ny + vz * nz);
-              const r = sampleCube(cube, 256, vx - d * nx, vy - d * ny, vz - d * nz), keep = glass ? 1 - m.blend : 0;
+              const keep = glass ? 1 - m.blend : 0;
+              sampleCube(cube, 256, vx - d * nx, vy - d * ny, vz - d * nz, shine);
               for (let q = 0; q < 3; q++) {
-                const v = mix(lit, 6, 3 + q) + r * m.cube[q] + (glass ? 0 : mix(lit, 6, q) * t3[q]);
+                const v = mix(lit, 6, 3 + q) + shine[q] * m.cube[q] + (glass ? 0 : mix(lit, 6, q) * t3[q]);
                 px[4 * o + q] = Math.min(1, v + px[4 * o + q] * keep);
               }
               px[4 * o + 3] = glass ? m.blend + px[4 * o + 3] * keep : 1;

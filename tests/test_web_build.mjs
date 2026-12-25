@@ -568,10 +568,13 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) for (const kind 
 // coloured light: Audi's stays without it; the horizon, the reflections and the background of the menus take the colour
 if (part('light')) {
   const audi = new Uint8Array(readFileSync(`${root}files/${MENU.name}.png`)), was = decodePng(audi), W = was.width, own = { ...DEFAULTS, wheels: 'a4' };
-  check('Audi\'s light: nothing to do', !lightTint(own) && !horizon(new CarFile(orig.CARMENU_AU492, model), own) && await menuFile({ [MENU.name]: audi }, { ...own, menuLight: true }) === null);
-  check('switch off: Audi\'s menus', await menuFile({ [MENU.name]: audi }, { ...own, light: '#4f86d8' }) === null && !optionsFor(model, { ...own, menuLight: true }).menuLight);
+  check('Audi\'s light: nothing to do', !lightTint(own) && !horizon(new CarFile(orig.CARMENU_AU492, model), own) && await menuFile({ [MENU.name]: audi }, own) === null);
+  check('without the MMI\'s background: only the car\'s files', await menuFile({}, { ...own, light: '#4f86d8' }) === null);
+  const colour = (lightStrength) => { const f = reflections(new CarFile(orig.CARMENU_AU492, model), { ...own, light: '#4f86d8', lightStrength }).cube[1]; let most = 0; for (let i = 0; i < f.length; i += 3) most = Math.max(most, Math.max(f[i], f[i + 1], f[i + 2]) - Math.min(f[i], f[i + 1], f[i + 2])); return most; };
+  const steps = [0, 0.2, 0.4, 0.7, 1].map(colour);
+  check('strength: from white light to the full colour', steps[0] === 0 && steps.every((v, i) => !i || v > steps[i - 1]) && steps[4] > 120, steps.join());
   for (const [name, light, most] of [['cold', '#4f86d8', 2], ['red', '#d02a2a', 0], ['any', '#00ff40', 1]]) {
-    const opts = { ...own, light, menuLight: true }, now = decodePng(await menuFile({ [MENU.name]: audi }, opts));
+    const opts = { ...own, light }, now = decodePng(await menuFile({ [MENU.name]: audi }, opts));
     const at = (x, y) => [0, 1, 2].map((c) => now.data[3 * (y * W + x) + c]), top = at(577, 60), low = at(577, 420), grey = was.data[2 * (420 * W + 577)];
     check(`${name}: menus the same size`, now.width === W && now.height === was.height && now.channels === 3);
     check(`${name}: its light behind the menus`, top.indexOf(Math.max(...top)) === most && Math.max(...top) > 1.4 * Math.min(...top), top.join());
@@ -579,6 +582,12 @@ if (part('light')) {
     if (name === 'red') check('red: dark enough for the red headline', top[0] < 110, top.join());
     const file = await buildCarmenu(orig.CARMENU_AU492, model, opts, baseCar(orig.CARMENU_AU492, model, opts, () => null, wheels)), car = new CarFile(file, model);
     for (const n of ['Gridtexture/horizon_new.png', ...car.cube(MAT.PAINT).faces.slice(0, 6)]) check(`${name}: ${n} in colour`, car.image(n).img.channels === 3, car.image(n).img.channels);
+    // a hint on the car, on the other screens as in the car menu: bright light stays nearly white
+    const lit = reflections(new CarFile(orig.CARMENU_AU492, model), opts), brightest = lit.cube[1].reduce((b, v, i, d) => (i % 3 === 0 && d[i] + d[i + 1] + d[i + 2] > d[b] + d[b + 1] + d[b + 2] ? i : b), 0), px = [...lit.cube[1].slice(brightest, brightest + 3)];
+    check(`${name}: bright light on the car stays nearly white`, Math.min(...px) > 0.8 * Math.max(...px), px.join());
+    const sum = (o) => { const p = pictures(orig[model.fileOf.MAINWIZARD], model, 'MAINWIZARD')[0], d = carPicture(pictureCamera(baseCar(orig.CARMENU_AU492, model, o, () => null, wheels), model, o), model, p, o.blackOptic), s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 250) for (let c = 0; c < 3; c++) s[c] += d[i + c]; return s; };
+    const [a, b] = [sum({ ...opts, light: 'audi' }), sum(opts)], share = b.map((v, c) => v / a[c]);
+    check(`${name}: a hint of it in the main menu`, share.indexOf(Math.max(...share)) === most && Math.max(...share) > 1.03 * Math.min(...share) && Math.max(...share) < 1.6 * Math.min(...share), share.map((v) => v.toFixed(3)).join());
     const before = new CarFile(orig.CARMENU_AU492, model).image('Gridtexture/horizon_new.png'), after = car.image('Gridtexture/horizon_new.png');
     check(`${name}: same place and length`, before.off === after.off && before.length === after.length && file.length === orig.CARMENU_AU492.length);
   }
