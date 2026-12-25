@@ -263,7 +263,7 @@ the customizer's paint and reflections; else the customizer's defaults are the s
 
 ![Stock against a black look](img/ready-made.jpg)
 
-Stock (left) and the customizer's defaults (right): the main menu picture and Audi drive select.
+Stock (left) and the customizer's defaults, still with the older paint (right): the main menu picture and Audi drive select.
 
 To install it without the customizer you need the firmware archive: `make_files.sh`
 ([below](#build-from-the-firmware-archive)) builds the modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in
