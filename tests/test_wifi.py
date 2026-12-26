@@ -328,6 +328,14 @@ if os.path.exists(AUDI + 'OPS_AU492.orig.kzb'):
     until(lambda: 'shots idle 0 0' in info())
     got = info()
     check('script: status', sum(x.endswith('_AU492 original') for x in got) == 5 and 'file BOOT none' in got and 'shots idle 0 0' in got, got)
+    # started again while the first one still runs (one only leaves the menu): the new one takes over
+    old, p = p, subprocess.Popen([SHELL, T + '/card/mod/custom.sh'], env=env, stdout=open(T + '/said2', 'w'), stderr=subprocess.STDOUT)
+    until(lambda: 'Stops by itself' in open(T + '/said2').read(), 60)
+    said = open(T + '/said').read(), open(T + '/said2').read()
+    check('script: a second start ends the first', old.wait(20) == 0 and 'started again' in said[0] and 'cannot be used' not in said[1] and not os.path.exists(T + '/restarts'), said[1][-500:])
+    s.cookie, s.pin = '', re.search(r'PIN: (\d{4})', said[1])[1]
+    check('script: the second one works', s.login()[0] == 303 and until(lambda: 'shots idle 0 0' in info()) and os.path.exists(T + '/card/a4carmenu_look/shots.on'), info())
+    os.replace(T + '/said2', T + '/said')
     s.ask('POST', '/tools/restart', '')
     check('script: restart', p.wait(20) == 0 and open(T + '/restarts').read() == 'x\n' and 'Nothing was sent' not in open(T + '/said').read(), open(T + '/said').read()[-500:])
     check('script: files as before', all(open('%s/%s_AU492.kzb' % (unit, f), 'rb').read() == open('%s%s_AU492.orig.kzb' % (AUDI, f), 'rb').read() for f in FILES))

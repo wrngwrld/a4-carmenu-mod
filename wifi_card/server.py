@@ -511,14 +511,26 @@ def address():
 
 # One of the MMI's own programs listens on this port on all addresses. A server on exactly the hotspot's address gets the
 # phone's connections there; the other program keeps running and has them back at the end.
-s = socket.socket()
-try:
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.bind(address())
-    s.listen(8)
-except OSError as e:
-    say('port %d cannot be used: %r' % (PORT, e))
-    sys.exit(3)
+# If the script still runs from an earlier start, that one sees the new number in server.on (custom.sh) and ends: wait for it.
+OWN = text_of(LOOK + '/server.on')
+tries = 0
+while True:
+    s = socket.socket()
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(address())
+        s.listen(8)
+        break
+    except OSError as e:
+        s.close()
+        tries += 1
+        if tries == 1:
+            say('waiting for the port (is the script still running from before?)')
+        if tries > 20:
+            say('port %d cannot be used: %r' % (PORT, e))
+            say('Restart the MMI and run the script again.')
+            sys.exit(3)
+        time.sleep(1)
 
 say('')
 say('  On your phone (in the car\'s Wi-Fi) open:')
@@ -528,8 +540,11 @@ say('')
 say('Leave the ignition on. Stops by itself in %d minutes.' % (SECONDS // 60))
 left, last = SECONDS, time.time()
 idle = []               # open connections that have not sent anything yet (browsers open spare ones)
-done = False
+done = replaced = False
 while not done and left > 0:
+    if text_of(LOOK + '/server.on') != OWN:
+        replaced = True
+        break
     now = time.time()
     left -= now - last if 0 <= now - last < 200 else 1       # the MMI's clock starts in 1970 and may jump to the real time
     last = now
@@ -564,5 +579,5 @@ while not done and left > 0:
 for c in idle:
     c.close()
 s.close()
-if not done:
+if not done and not replaced:
     say('Time is up.')
