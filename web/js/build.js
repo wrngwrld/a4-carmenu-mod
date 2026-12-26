@@ -64,10 +64,11 @@ function hexToRgb(hex) {
 function paintModel(opts) {
   const c = hexToRgb(opts.paint), max = Math.max(...c), min = Math.min(...c), sat = max > 0.02 ? (max - min) / max : 0;
   const rgb = sat > 0.07 && max - min > 0.015;
-  const white = Math.pow(max, 6) * (1 - sat);                    // white needs more base light, or it reads as silver
+  // white needs more base light, or it reads as silver: in drive select the lamps stand behind the A4, the Q5 and the Q7
+  const white = Math.max(max ** 6 * (1 - sat), smooth(clamp01((max - 0.7) / 0.2)) * (1 - sat) ** 2);
   // as a metallic paint: little base light and much from the lamps, so that the colour changes over the panels. On dark paints that
   // hardly shows, but it would take light from the headlights
-  const a = 0.22 + 0.18 * (1 - max) ** 2 + 0.6 * white, d = 1 - 0.25 * white;
+  const a = 0.22 + 0.18 * (1 - max) ** 2 + 0.76 * white, d = 1 - 0.8 * white;
   const shine = opts.gloss < 0.55 ? (0.96 * opts.gloss) / 0.55 : 0.96 + 0.2 * (opts.gloss - 0.55);
   const k = shine * (0.74 - 0.14 * sat - 0.36 * white);         // what is reflected is white: on a colour less of it, or that turns milky
   return { paint: rgb ? c : [max, max, max], rgb, white, ambient: [a, a, a], diffuse: [d, d, Math.min(1, d + 0.02)], cube: [k, k, k + 0.02 * shine],
@@ -157,12 +158,13 @@ export function atlasMasks(car) {
 /** the colours of the body's texels for every brightness of Audi's (256 times [r, g, b], 0..255); step: coarser levels.
  *  Audi's texture is about 0.34 on the body and carries the shading of the panels: a colour gets deeper in the shade, not only darker */
 export function paintTable(opts, step = 1) {
-  const { paint, white } = paintModel(opts), top = 0.9 - 0.16 * white, gain = 1.35 - 0.35 * white;
+  const { paint, white } = paintModel(opts), top = 0.9 - 0.04 * white, gain = 1.35 - 0.35 * white;
   return Array.from({ length: 256 }, (_, v) => {
     const k = (Math.floor(v / step) * step) / 255 / 0.34, t = Math.min(1, k), over = clamp01(k - 1);
     return paint.map((p) => {
       const c = 0.012 + 0.988 * p, colour = c ** (1 + 0.3 * (1 - t)) * t ** 1.15 + 0.15 * over * (0.7 * c + 0.3);
-      const plain = (0.03 + 0.97 * p) * (top * Math.min(1, k ** 1.15) + 0.16 * clamp01(k ** 1.15 - 1));             // white: only darker
+      const lift = 1 + 0.6 * white * smooth(clamp01((k - 0.35) / 0.3));             // the shade that Audi painted on doors and wings reads as grey on white: only the gaps keep it
+      const plain = (0.03 + 0.97 * p) * (top * Math.min(1, lift * k ** 1.15) + 0.16 * clamp01(k ** 1.15 - 1));             // white: only darker
       return Math.round(255 * Math.min(1, gain * (colour * (1 - white) + plain * white)));
     });
   });
@@ -173,7 +175,7 @@ export const FRAME = 0.12;               // black optic: brightness of grille fr
 /** the body texture as the paint gets it: cleaned (clean.js). img: the car's own, or the one with other wheels or bumpers in it */
 export function bodyTexture(car, img = car.image('ATLAS').img) {
   const region = atlasMasks(car);
-  return cleanBody(img.data, img.width, region, (own) => (own && paintedPart.get(region)) || uvMask(car.mesh('Exterior'), img.width, (mat) => (mat === MAT.PAINT) === own), car.model.frayed);
+  return cleanBody(img.data, img.width, region, (own) => (own && paintedPart.get(region)) || uvMask(car.mesh('Exterior'), img.width, (mat) => (mat === MAT.PAINT) === own), car.model.frayed, car.model.dark);
 }
 
 /** the atlas for these options: one byte per texel, or three for a coloured paint.
@@ -330,6 +332,8 @@ export function doorPicture(img, outlines, opts) {
  *  and its shadow, which move with it. Under the see-through car of the tyre pressure page the RS4's wide wings and the S line's lip
  *  would look out: there it stands a little further back. */
 export function pageFor(page, opts, model) {
+  const shine = opts && page.bodyAt && model?.pageShine?.[page.id];
+  if (shine) page = { ...page, body: page.body.map((v, i) => v + shine[i]) };
   const low = lowerUnits(opts, model), back = page.covered && opts.bumpers && opts.bumpers !== 'a4' ? BACK : 0;
   if (!page.at || (!low && !back)) return page;
   const middle = back && inScene(page, [0, 0.7, 0]).map((v, i) => page.pos[i] + v - PAGE.eye[i]);
@@ -478,11 +482,17 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
     const [off] = car.record(node, 'ReflectionAdjustment_DS');
     model.driveShine[i % (model.nodes.length / 2)].forEach((v, k) => car.dv.setFloat32(off + 4 * k, v, true));
   });
+  if (model.driveLamp) {
+    const lamp = `/Scenes/${model.scene || 'B9'}_driveSelect/Point Light1`, [at] = car.record(lamp, P.SRT), [att] = car.record(lamp, P.LIGHT_ATT);
+    model.driveLamp.pos?.forEach((v, k) => car.dv.setFloat32(at + 28 + 4 * k, v, true));
+    car.dv.setFloat32(att, model.driveLamp.att, true);
+  }
   const moved = new Set();                      // two pages can share a value
   for (const page of carPages(src)) {
     for (const p of [page, page.rhd]) {
       if (!p?.at) continue;
-      const { pos } = pageFor(p, opts, model);
+      const { pos, body } = pageFor(p, opts, model);
+      p.bodyAt?.forEach((off, k) => { if (body[k] !== p.body[k]) car.dv.setFloat32(off, body[k], true); });
       p.at.forEach((off, k) => {
         if (moved.has(off)) { if (Math.abs(car.dv.getFloat32(off, true) - pos[k]) > 1e-3) throw new Error(page.id + ': shares its position'); return; }
         moved.add(off);
@@ -562,6 +572,12 @@ export function reflections(car, opts) {
 
 /** where drive select's reflections are looked up from in this look (null: as in the file): [body, glass] */
 export const driveShine = (car, opts) => (opts && car.model.driveShine) || car.driveReflections();
+
+/** the lamps in this look (null: as in the file) */
+export function lamps(car, opts) {
+  const [first, second] = car.lights('driveSelect');
+  return { driveSelect: [opts && car.model.driveLamp ? { ...first, ...car.model.driveLamp } : first, second], carMenu: car.lights('carMenu') };
+}
 
 /** the pictures of one file ('MAINWIZARD', 'OPS' ...): [{id, off, length, png, img, kind}] */
 export function pictures(bytes, model, file) {

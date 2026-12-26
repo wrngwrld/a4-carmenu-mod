@@ -36,6 +36,11 @@ const A5 = { scene: 'A5', tint: 0.3, low: { max: 17, lean: 10, by: 4 }, rims: { 
   blades: [[[481.6, 1325.9], [486.3, 1325.9], [492.9, 1330.7], [509.0, 1330.7], [516.8, 1325.9], [546.1, 1325.9], [554.4, 1330.8], [553.7, 1331.1], [492.2, 1332.7], [488.5, 1331.9]]],      // the bright trims on the front wings and doors
   bootLabels: { a4: 'A5', quattro: 'A5 quattro' } };
 // the Q models: other materials (the numbers: see kzb.js), cladding, grille and rails in materials of their own
+// where a page's reflections are looked up from, moved: on the A4s' seats page the light met only the two ends of the sill, now it runs along it
+const SEATS_A4 = { Sitze: [0, -25, 0] };
+// drive select's first lamp. Audi has it behind the A4s, the Q5 and the Q7, whose bonnet is left in the shade. The A4s get the A5's, above the car.
+// On the Q5 and Q7 the MMI places it itself, whatever the file says (seen in Audi's software): there it is only made stronger
+const ABOVE = { pos: [-8, 60, 18], att: 0.8 }, STRONGER = { att: 1.4 };
 const SHADER = 'car_cubeMapShader/';
 const Q = { cladding: true, frame: [0, 0, 0, 0], rails: [], trims: [335], windows: [344], raise: ['HUD'] };      // raise: more pages on which a lowered car is raised, because the 3D door shows beside the picture
 const Q_MATS = { 298: 'car_surfaceShader/Q7_InteriorBWMaterial', 299: 'car_surfaceShader/Q7_InteriorRGBMaterial', 336: SHADER + 'CarLack_Shader', 337: SHADER + 'Q7_KunstoffMat',
@@ -52,7 +57,7 @@ const OPS_AVANT = {
 
 export const MODELS = {
   AU492: {
-    id: 'AU492', key: 'avant', label: 'A4 Avant', tried: true, bumpers: true,          // tried in a car
+    id: 'AU492', driveLamp: ABOVE, pageShine: SEATS_A4, key: 'avant', label: 'A4 Avant', tried: true, bumpers: true,          // tried in a car
     sums: {       // the five files, in the installer's order
       MEKKA_COMPASS_AU492: '94882add6a0fd8868cd9a9ed7a74d04c7ec1863fc02d7f79b66d81f7db01efdb',
       OPS_AU492: 'a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9',
@@ -104,7 +109,7 @@ export const MODELS = {
   },
 
   AU491: {
-    id: 'AU491', key: 'sedan', label: 'A4 sedan', tried: false, bumpers: true,
+    id: 'AU491', driveLamp: ABOVE, pageShine: SEATS_A4, key: 'sedan', label: 'A4 sedan', tried: false, bumpers: true,
     sums: {
       MEKKA_COMPASS_AU491: '07365d364e83e6cdc01599734919abdc0ac14b1b618ebfc5bd1bf56db43e1851',
       OPS_AU491: 'b1f0bc9ee135fd88047922456aa6f2d90d753b0fc08790eb4295813ae7b072e0',
@@ -151,7 +156,7 @@ export const MODELS = {
   },
 
   AU496: {
-    id: 'AU496', key: 'allroad', label: 'A4 allroad', tried: false,
+    id: 'AU496', driveLamp: ABOVE, pageShine: SEATS_A4, key: 'allroad', label: 'A4 allroad', tried: false,
     sums: {
       MEKKA_COMPASS_AU496: 'c8188f9ab9fc78ccd8898fcfd86e2b77b50228758585deec89ea5bba4818c6ff',
       OPS_AU492: 'a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9',
@@ -207,6 +212,7 @@ export const MODELS = {
       A5_quattro_NavigationPlus: 'fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec' },
     ...A5, keep: [...A5.keep, [1160, 1058, 1192, 1080]],          // the mirrors' glass: here it has the paint's material
     blades: [[[472.0, 1325.0], [476.1, 1325.0], [482.7, 1329.3], [498.8, 1329.3], [506.8, 1325.0], [538.7, 1325.0], [546.0, 1329.7], [544.9, 1330.3], [484.1, 1331.8], [480.5, 1330.8]]],
+    dark: [[88, 1361, 110.6, 1389]],             // the corner between grille and headlight: Audi's body texture is dark there, on this car only
     front: { x: 347.3, y: 1447.5 },
     meshes: { Exterior: 'AU493_Exterior', Glas: 'AU493_Glass', Interior: 'AU493_Interior', Tires: 'AU493_Wheels', Reflection: 'AU493_Mirror' },
     driveShine: [[0, -35, 100], [-20, 9, 26]],          // where drive select's reflections are looked up from: Audi left it at zero, these are the Coupé's
@@ -370,7 +376,7 @@ export const MODELS = {
   },
 
   AU426: {
-    id: 'AU426', key: 'q5', label: 'Q5', tried: false,
+    id: 'AU426', driveLamp: STRONGER, key: 'q5', label: 'Q5', tried: false,
     sums: {
       MEKKA_COMPASS_AU426: 'ae95c9cdc083b383043475b4141e7bab9328b4536a1713e1c875026b0c7bc410',
       OPS_AU426: 'ce41f4572062634c2605aa1167d98050fd7994f2488ccdf3350c8a91b32a0541',
@@ -428,7 +434,7 @@ export const MODELS = {
   },
 
   AU736: {
-    id: 'AU736', key: 'q7', label: 'Q7', tried: false,
+    id: 'AU736', driveLamp: STRONGER, key: 'q7', label: 'Q7', tried: false,
     sums: {
       MEKKA_COMPASS_AU736: '83a1a77aad9c76defe4422bebb6a26d1e13499eb73f0b18a0d68bbc09b6b5a46',
       OPS_AU736: '8754ab0f033d9384e553b77a539686a35e000809b02a15e2d6df10c15120859b',

@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { readFileSync } from 'node:fs';
-import { atlas, atlasMasks, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, horizon, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
+import { atlas, atlasMasks, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, horizon, lamps, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { cleanBody } from '../web/js/clean.js';
 import { carPicture } from '../web/js/carpics.js';
@@ -57,8 +57,10 @@ if (built) for (const n of NAMES) {
     const car = new CarFile(orig[n], model);
     for (const name of Object.keys(DOORS)) { const im = car.image(name); inside.fill(1, im.off, im.off + im.length); }
     for (const p of carPages(car)) for (const off of [...(p.at || []), ...(p.rhd?.at || [])]) inside.fill(1, off, off + 4);      // moved with the body, checked below
+    for (const p of carPages(car)) if (model.pageShine?.[p.id]) for (const off of [...p.bodyAt, ...(p.rhd?.bodyAt || [])]) inside.fill(1, off, off + 4);      // the seats page's light, checked below
     // paint and reflections are newer than the Python build: checked below, too
     for (const id of [P.AMBIENT, P.DIFFUSE, P.SPECULAR, P.CUBEMAP]) { const [off] = car.record('/Materials/' + car.mats[MAT.PAINT], id); inside.fill(1, off, off + 12); }
+    if (model.driveLamp) { const lamp = `/Scenes/${model.scene || 'B9'}_driveSelect/Point Light1`, at = car.record(lamp, P.SRT)[0], att = car.record(lamp, P.LIGHT_ATT)[0]; inside.fill(1, at + 28, at + 40); inside.fill(1, att, att + 4); }
     for (const off of car.cube(MAT.PAINT).at) inside.fill(1, off, off + 4);
     { const [off] = car.record('/Materials/' + car.mats[MAT.PLASTIC], P.CUBEMAP); inside.fill(1, off, off + 12); check('black parts reflect less than in the Python build', new CarFile(a, model).material(MAT.PLASTIC).cube.every((v) => Math.abs(v - 0.2) < 1e-6)); }
   }
@@ -141,6 +143,7 @@ if (built) {
 // the car's own door on two pages of the car menu
 if (built) {
   const car = new CarFile(orig.CARMENU_AU492, model), now = new CarFile(built.CARMENU_AU492, model);
+  check('drive select: the first lamp above the car, in the file as in the preview; compared with Audi\'s own car it is Audi\'s', now.lights('driveSelect')[0].pos.join() === '-8,60,18' && lamps(car, DEFAULTS).driveSelect[0].pos.join() === '-8,60,18' && lamps(car, null).driveSelect[0].pos.join() === '-6,21,92');
   const spots = { 'Overlays_AU491/HUD.png': [[400, 450], [560, 210]], 'Overlays_AU491/HUD_RHD.png': [[560, 400], [590, 270]], 'Overlays_AU492/Sitze_AU492_RHD.png': [[200, 11], [135, 105]],
     'Overlays_AU492/Belegung_Lenkradtaste_AU492.png': [[560, 425], [545, 330]],
     'Overlays_AU492/SideAssist_492.png': [[270, 139], [165, 300]], 'Overlays_AU491/laneAssist.png': null, 'Overlays_AU491/umluft.png': [[6, 38], [90, 80]],
@@ -196,6 +199,11 @@ if (built) {
     if (Math.abs(Math.hypot(...q.pos.map((v, k) => v - p.pos[k])) - (p.at ? 0.136 : 0)) > 1e-3) far += p.id + ' ';
   }
   check('pages: car raised in the file as in the preview', !file, file);
+  {
+    const p = pages.find((x) => x.id === 'Sitze'), m = car.model, moved = [p, p.rhd].every((x) => { const { body } = pageFor(x, DEFAULTS, m); return body[1] === x.body[1] - 25 && x.bodyAt.every((off, k) => f32(orig.CARMENU_AU492, off).toFixed(3) === x.body[k].toFixed(3) && f32(built.CARMENU_AU492, off).toFixed(3) === body[k].toFixed(3)); });
+    check('seats page: the light along the sill, left- and right-hand drive', moved);
+    check('no other page has its reflections moved', pages.every((x) => x === p || pageFor(x, DEFAULTS, m).body === x.body));
+  }
   check('pages: raised by the lowering, or not at all', !far, far);
   check('right-hand drive clips raised too', pages.filter((p) => p.rhd).length === 5);
   check('stock height: pages stay', pages.every((p) => pageFor(p, { ...DEFAULTS, lowerCm: 0 }) === p));
@@ -608,6 +616,7 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
     for (let y = cy - 10; y < cy + 10; y++) for (let x = cx - 10; x < cx + 10; x++) { const c = px(x, y); if (Math.max(...c) !== Math.min(...c) || Math.abs(c[0] - was.data[y * S + x]) > 4) lamp++; }
     check(`${what}: body painted, headlight not`, painted / S / S > 0.1 && painted / S / S < 0.45 && lamp === 0, `${(painted / S / S).toFixed(3)} ${lamp}`);
     check(`${what}: windows darker`, (m.windows || [344]).every((id) => Math.abs(now.material(id).blend - full.windowTint) < 1e-6));
+    check(`${what}: drive select's first lamp is above the car or stronger, the preview has the same`, (([a], [b]) => (!m.driveLamp || (m.driveLamp.pos ? a.pos[1] === 60 : a.att > 1)) && JSON.stringify(a) === JSON.stringify({ ...b, att: Math.fround(b.att) }))(now.lights('driveSelect'), lamps(car, DEFAULTS).driveSelect));
     check(`${what}: drive select's reflections have a place`, now.driveReflections().every((p, i) => Math.hypot(...p) > 5 && (!m.driveShine || p.every((v, k) => Math.abs(v - m.driveShine[i][k]) < 1e-4))), JSON.stringify(now.driveReflections()));
     if (m.glassSwapped) { const box = (c, mat) => { const g = c.mesh('Glas'), s = g.subs.find((q) => q.mat === mat); return Math.max(...[...s.indices].map((i) => g.positions[3 * i + 1])); }; check(`${what}: the windows have the windows' glass`, box(car, 344) < 1.3 && box(now, 344) > 1.9 && box(now, 345) < 1.3); }
     for (const f of Object.keys(m.pictures)) for (const [i, p] of pictures(b[m.fileOf[f]], m, f).entries()) {

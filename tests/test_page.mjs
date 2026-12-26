@@ -128,13 +128,13 @@ async function page() {
     return seen.length;
   });
   check('from one car to the next without anything in between', both === 2, both + ' pictures');
-  await p.ready(); await p.tap('#wheels [data-v=a4]'); await p.tap('#swatches [data-v="#e9e9e6"]');
+  await p.ready(); await p.tap('#wheels [data-v=a4]'); await p.tap('#swatches [data-v="#f6f6f4"]');
   await p.click('#build'); await built(); info = await p.text('zipInfo');
-  check('a white Q2', /a4carmenu-q2-e9e9e6/.test(info), info + await p.text('log'));
+  check('a white Q2', /a4carmenu-q2-f6f6f4/.test(info), info + await p.text('log'));
   const width = await p.$eval('#gl', (c) => c.width);
   await p.click('#share'); await wait(3000);
   const files = existsSync(join(T, 'downloads')) ? readdirSync(join(T, 'downloads')) : [];
-  check('a picture to share', files.join() === 'mmi-q2-e9e9e6.jpg', files.join());
+  check('a picture to share', files.join() === 'mmi-q2-f6f6f4.jpg', files.join());
   check('the preview has its size again', width === await p.$eval('#gl', (c) => c.width));
 
   // what is remembered, also from older versions
@@ -152,7 +152,7 @@ async function page() {
 
 async function exact() {
   const { url, close } = await serve();
-  const LOOKS = [{ paint: '#000000' }, { paint: '#8a0f12', gloss: 0.3, wheels: 'a4', lowerCm: 0 }, { paint: '#1f4f9a', blackOptic: false }, { paint: '#e9e9e6', gloss: 0.9 }];
+  const LOOKS = [{ paint: '#000000' }, { paint: '#8a0f12', gloss: 0.3, wheels: 'a4', lowerCm: 0 }, { paint: '#1f4f9a', blackOptic: false }, { paint: '#f6f6f4', gloss: 0.9 }];
   const cars = [...readdirSync(ROOT + 'files').flatMap((f) => /^CARMENU_(AU\d+)\.orig\.kzb$/.exec(f)?.[1] || []).entries()].filter(([, id]) => !process.env.CARS || process.env.CARS.includes(id));      // CARS=AU493,AU494: only these
   // three cars at the same time, each with settings of its own
   const some = async () => { const own = await browser.createBrowserContext(), p = await tab({ width: 1300, height: 1000 }, own); while (cars.length) await one(p, ...cars.shift()); await own.close(); };
@@ -230,7 +230,7 @@ async function car() {
   check('its originals are in the backup', ['CARMENU', 'MAINWIZARD', 'MEKKA_COMPASS', 'OPS'].every((n) => sha(readFileSync(join(dirs.backup, n + '_AU276.kzb'))) === sha(readFileSync(`${ROOT}files/${n}_AU276.orig.kzb`))));
   check('nothing half copied is left', !readdirSync(dirs.backup).some((f) => f.endsWith('.new')), readdirSync(dirs.backup).join());
   await p.tap('#otherRims [data-v=rQ7]'); await p.waitForFunction(() => /Q7 on your car/.test(document.getElementById('wheelsHint').textContent)); await p.ready();
-  await p.tap('#swatches [data-v="#e9e9e6"]'); await p.tap('#boot [data-v=quattro]');
+  await p.tap('#swatches [data-v="#f6f6f4"]'); await p.tap('#boot [data-v=quattro]');
   check('no choice of light', await p.$('#lights') === null);
   await p.click('#build'); await p.waitForFunction(() => !document.getElementById('sent').hidden || document.getElementById('logBox').open);
   check('sent', !await p.$eval('#sent', (e) => e.hidden), await p.text('log'));
