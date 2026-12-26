@@ -110,6 +110,8 @@ body texture and in neutral material values, because the headlights share the pa
 
 Where the reflections are looked up from in drive select (`ReflectionAdjustment_DS`) is zero in the A5 Sportback's file, and in the left-hand drive Q5
 a place that shows hardly any. They get the Coupé's and the right-hand drive Q5's (`driveShine` in `web/js/models.js`).
+Drive select's first lamp stands behind the car on the A4s, the Q5 and the Q7, so that the bonnet is in the shade: it gets the A5's place above the car
+(`driveLamp`). On white, the shade that Audi painted on doors and wings is taken back too (`paintTable`), or it reads as grey.
 
 The shader itself stays as it is. Its text is in the file, but beside it is the compiled program for the MMI's graphics chip, which is
 probably what runs; a mistake there could keep the MMI from starting.

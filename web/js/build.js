@@ -68,7 +68,7 @@ function paintModel(opts) {
   const white = Math.max(max ** 6 * (1 - sat), smooth(clamp01((max - 0.7) / 0.2)) * (1 - sat) ** 2);
   // as a metallic paint: little base light and much from the lamps, so that the colour changes over the panels. On dark paints that
   // hardly shows, but it would take light from the headlights
-  const a = 0.22 + 0.18 * (1 - max) ** 2 + 0.76 * white, d = 1 - 0.65 * white;
+  const a = 0.22 + 0.18 * (1 - max) ** 2 + 0.76 * white, d = 1 - 0.8 * white;
   const shine = opts.gloss < 0.55 ? (0.96 * opts.gloss) / 0.55 : 0.96 + 0.2 * (opts.gloss - 0.55);
   const k = shine * (0.74 - 0.14 * sat - 0.36 * white);         // what is reflected is white: on a colour less of it, or that turns milky
   return { paint: rgb ? c : [max, max, max], rgb, white, ambient: [a, a, a], diffuse: [d, d, Math.min(1, d + 0.02)], cube: [k, k, k + 0.02 * shine],
@@ -163,7 +163,8 @@ export function paintTable(opts, step = 1) {
     const k = (Math.floor(v / step) * step) / 255 / 0.34, t = Math.min(1, k), over = clamp01(k - 1);
     return paint.map((p) => {
       const c = 0.012 + 0.988 * p, colour = c ** (1 + 0.3 * (1 - t)) * t ** 1.15 + 0.15 * over * (0.7 * c + 0.3);
-      const plain = (0.03 + 0.97 * p) * (top * Math.min(1, k ** 1.15) + 0.16 * clamp01(k ** 1.15 - 1));             // white: only darker
+      const lift = 1 + 0.6 * white * smooth(clamp01((k - 0.35) / 0.3));             // the shade that Audi painted on doors and wings reads as grey on white: only the gaps keep it
+      const plain = (0.03 + 0.97 * p) * (top * Math.min(1, lift * k ** 1.15) + 0.16 * clamp01(k ** 1.15 - 1));             // white: only darker
       return Math.round(255 * Math.min(1, gain * (colour * (1 - white) + plain * white)));
     });
   });
@@ -481,6 +482,11 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
     const [off] = car.record(node, 'ReflectionAdjustment_DS');
     model.driveShine[i % (model.nodes.length / 2)].forEach((v, k) => car.dv.setFloat32(off + 4 * k, v, true));
   });
+  if (model.driveLamp) {
+    const lamp = `/Scenes/${model.scene || 'B9'}_driveSelect/Point Light1`, [at] = car.record(lamp, P.SRT), [att] = car.record(lamp, P.LIGHT_ATT);
+    model.driveLamp.pos.forEach((v, k) => car.dv.setFloat32(at + 28 + 4 * k, v, true));
+    car.dv.setFloat32(att, model.driveLamp.att, true);
+  }
   const moved = new Set();                      // two pages can share a value
   for (const page of carPages(src)) {
     for (const p of [page, page.rhd]) {
@@ -566,6 +572,12 @@ export function reflections(car, opts) {
 
 /** where drive select's reflections are looked up from in this look (null: as in the file): [body, glass] */
 export const driveShine = (car, opts) => (opts && car.model.driveShine) || car.driveReflections();
+
+/** the lamps in this look (null: as in the file) */
+export function lamps(car, opts) {
+  const [first, second] = car.lights('driveSelect');
+  return { driveSelect: [opts && car.model.driveLamp ? { ...first, ...car.model.driveLamp } : first, second], carMenu: car.lights('carMenu') };
+}
 
 /** the pictures of one file ('MAINWIZARD', 'OPS' ...): [{id, off, length, png, img, kind}] */
 export function pictures(bytes, model, file) {
