@@ -23,9 +23,9 @@ driver's seat.
 
 ## This is what it looks like in the car
 
-![Two screenshots from the MMI: the black A4 Avant in the main menu and in Audi drive select](docs/img/in-the-car.jpg)
+![Two screenshots from the MMI: a green, lowered A4 Avant with S line bumpers in the main menu and in Audi drive select](docs/img/in-the-car.jpg)
 
-Screenshots taken on the MMI of an A4 Avant. The other pictures on this page are from the customizer's preview, which
+Screenshots taken on the MMI of an A4 Avant, with v1.5. The other pictures on this page are from the customizer's preview, which
 draws the MMI's own 3D model with its own materials and lights, or from Audi's own MMI software running on a computer, where
 the text below them says so. Drive select and 25 pages of the car menu were compared with
 screenshots from the car: they match nearly pixel for pixel.
