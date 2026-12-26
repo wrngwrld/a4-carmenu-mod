@@ -331,6 +331,8 @@ export function doorPicture(img, outlines, opts) {
  *  and its shadow, which move with it. Under the see-through car of the tyre pressure page the RS4's wide wings and the S line's lip
  *  would look out: there it stands a little further back. */
 export function pageFor(page, opts, model) {
+  const shine = opts && page.bodyAt && model?.pageShine?.[page.id];
+  if (shine) page = { ...page, body: page.body.map((v, i) => v + shine[i]) };
   const low = lowerUnits(opts, model), back = page.covered && opts.bumpers && opts.bumpers !== 'a4' ? BACK : 0;
   if (!page.at || (!low && !back)) return page;
   const middle = back && inScene(page, [0, 0.7, 0]).map((v, i) => page.pos[i] + v - PAGE.eye[i]);
@@ -483,7 +485,8 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
   for (const page of carPages(src)) {
     for (const p of [page, page.rhd]) {
       if (!p?.at) continue;
-      const { pos } = pageFor(p, opts, model);
+      const { pos, body } = pageFor(p, opts, model);
+      p.bodyAt?.forEach((off, k) => { if (body[k] !== p.body[k]) car.dv.setFloat32(off, body[k], true); });
       p.at.forEach((off, k) => {
         if (moved.has(off)) { if (Math.abs(car.dv.getFloat32(off, true) - pos[k]) > 1e-3) throw new Error(page.id + ': shares its position'); return; }
         moved.add(off);

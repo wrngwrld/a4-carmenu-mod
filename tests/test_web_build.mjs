@@ -57,6 +57,7 @@ if (built) for (const n of NAMES) {
     const car = new CarFile(orig[n], model);
     for (const name of Object.keys(DOORS)) { const im = car.image(name); inside.fill(1, im.off, im.off + im.length); }
     for (const p of carPages(car)) for (const off of [...(p.at || []), ...(p.rhd?.at || [])]) inside.fill(1, off, off + 4);      // moved with the body, checked below
+    for (const p of carPages(car)) if (model.pageShine?.[p.id]) for (const off of [...p.bodyAt, ...(p.rhd?.bodyAt || [])]) inside.fill(1, off, off + 4);      // the seats page's light, checked below
     // paint and reflections are newer than the Python build: checked below, too
     for (const id of [P.AMBIENT, P.DIFFUSE, P.SPECULAR, P.CUBEMAP]) { const [off] = car.record('/Materials/' + car.mats[MAT.PAINT], id); inside.fill(1, off, off + 12); }
     for (const off of car.cube(MAT.PAINT).at) inside.fill(1, off, off + 4);
@@ -196,6 +197,11 @@ if (built) {
     if (Math.abs(Math.hypot(...q.pos.map((v, k) => v - p.pos[k])) - (p.at ? 0.136 : 0)) > 1e-3) far += p.id + ' ';
   }
   check('pages: car raised in the file as in the preview', !file, file);
+  {
+    const p = pages.find((x) => x.id === 'Sitze'), m = car.model, moved = [p, p.rhd].every((x) => { const { body } = pageFor(x, DEFAULTS, m); return body[1] === x.body[1] - 25 && x.bodyAt.every((off, k) => f32(orig.CARMENU_AU492, off).toFixed(3) === x.body[k].toFixed(3) && f32(built.CARMENU_AU492, off).toFixed(3) === body[k].toFixed(3)); });
+    check('seats page: the light along the sill, left- and right-hand drive', moved);
+    check('no other page has its reflections moved', pages.every((x) => x === p || pageFor(x, DEFAULTS, m).body === x.body));
+  }
   check('pages: raised by the lowering, or not at all', !far, far);
   check('right-hand drive clips raised too', pages.filter((p) => p.rhd).length === 5);
   check('stock height: pages stay', pages.every((p) => pageFor(p, { ...DEFAULTS, lowerCm: 0 }) === p));

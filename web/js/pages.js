@@ -122,11 +122,12 @@ export function carPages(car) {
     for (const n of retouch) { const l = layerOf(n) && layer(car, layerOf(n)); if (l?.img) page.overlays.push({ ...l, retouch: page.overlays.every((o) => o.img !== l.img) }); }
     if (!APART.has(id) || car.model.raise?.includes(id)) {                    // file offsets of pos: a lowered car is raised there
       page.at = vec(where, 'CarmenueObjects');
+      page.bodyAt = vec(where, 'ReflectionAdjustmentNode');
       // some pages have a second clip for right-hand drive. The seats page is a mix of both on every car (seen on
       // screenshots of the MMI), so the car has to be raised in both.
       if (car.exists(`/Animation Clips/${name}_RHD`)) {
         const at = {}, r = { ...start, ...clip(name + '_RHD', at) };
-        page.rhd = { pos: vec(r, 'CarmenueObjects'), rot: vec(r, 'CarmenueObjects', R), at: vec(at, 'CarmenueObjects') };
+        page.rhd = { id, body: vec(r, 'ReflectionAdjustmentNode'), bodyAt: vec(at, 'ReflectionAdjustmentNode'), pos: vec(r, 'CarmenueObjects'), rot: vec(r, 'CarmenueObjects', R), at: vec(at, 'CarmenueObjects') };
       }
     }
     if (id === 'Reifendruckkontrolle') { page.covered = true; if (page.rhd) page.rhd.covered = true; }      // Audi's picture of a see-through car covers the whole car
