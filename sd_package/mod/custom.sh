@@ -437,7 +437,7 @@ if [ "$MODE" = wifi ]; then
         if [ "$b" = "$MENUO" ]; then b=original; elif menu_ours "$b"; then b=modified; else b=unknown; fi
         stat "MENU $b"
     fi
-    mv -f "$STAT" "$L/status.txt" 2>/dev/null
+    cp "$STAT" "$L/status.txt" 2>/dev/null; rm -f "$STAT"
     # screenshots for the Tools page, beside the server; it ends when shots.on is gone
     if [ -f "$PKG/web/shots.sh" ]; then
         echo $$ > "$L/shots.on"

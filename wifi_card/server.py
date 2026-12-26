@@ -370,6 +370,15 @@ def is_shot(name):
     return len(name) == 8 and name[4:] == '.png' and all([x in '0123456789' for x in name[:4]])
 
 
+def shots():
+    """the screenshots that are whole: name -> name on the card, which can be in capitals there (0001.PNG)"""
+    new = text_of(LOOK + '/shots.new').strip()
+    try:
+        return {x.lower(): x for x in os.listdir(SHOTS) if is_shot(x.lower()) and x.lower() != new}
+    except OSError:
+        return {}
+
+
 def tools(c, method, path, rest, size):
     """the Tools page: what is installed, logs, screenshots (web/shots.sh takes them), restart; True: there is an order"""
     if method == 'GET' and path == '':
@@ -377,20 +386,17 @@ def tools(c, method, path, rest, size):
         out += ['file ' + x for x in text_of(LOOK + '/status.txt').split('\n') if x]
         state = text_of(LOOK + '/shots.txt').split()
         out.append('shots ' + (' '.join(state[:3]) if len(state) == 4 else 'none 0 0'))
-        try:
-            names = [x for x in os.listdir(SHOTS) if is_shot(x)]
-        except OSError:
-            names = []
-        out += ['shot %s %d' % (x, size_of(SHOTS + '/' + x)) for x in sorted(names)]
+        there = shots()
+        out += ['shot %s %d' % (x, size_of(SHOTS + '/' + there[x])) for x in sorted(there)]
         out += ['log %s %d' % (x, size_of(LOGS[x])) for x in sorted(LOGS) if size_of(LOGS[x]) > 0]
         reply(c, '200 OK', '\n'.join(out) + '\n')
     elif method == 'GET' and path[:5] == '/log/' and path[5:] in LOGS:
         give(c, LOGS[path[5:]], 'text/plain; charset=utf-8')
     elif method == 'GET' and path[:6] == '/shot/' and is_shot(path[6:]):
-        give(c, SHOTS + '/' + path[6:], 'image/png')
+        give(c, SHOTS + '/' + shots().get(path[6:], path[6:]), 'image/png')
     elif method == 'DELETE' and path[:6] == '/shot/' and is_shot(path[6:]):
         try:
-            os.remove(SHOTS + '/' + path[6:])
+            os.remove(SHOTS + '/' + shots().get(path[6:], path[6:]))
             reply(c, '200 OK', 'ok')
         except OSError:
             reply(c, '404 Not Found', 'not there')

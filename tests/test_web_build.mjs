@@ -754,6 +754,11 @@ if (part('light')) {
   check('boot animation: the floor in front stays', ground.every((v, i) => Math.abs(v - before[i]) <= 1), `${ground} ${before}`);
   check('boot animation: the other pictures stay', [0, 2, 3, 4, 5].every((i) => !Buffer.compare(blue.anim.images[i].data, plain.anim.images[i].data)));
   check('boot animation: small enough for the MMI\'s page', blue.f.length < 2e6, blue.f.length);
+  // down to the ground: the bumper reaches below Audi's car, and was cut off there (seen in a car with v1.5-beta9)
+  const high = async (lowerCm) => readAnimation(await bootFile(orig, model, wheels, { ...own, boot: 'a4', lowerCm })).images[1].data, [up, low] = [await high(0), await high(20)];
+  let below = 0;
+  for (let y = 422; y < 440; y++) for (let x = 100; x < 560; x++) if (Math.abs(up[4 * (y * 1024 + x)] - low[4 * (y * 1024 + x)]) > 2) below++;
+  check('boot animation: a very low car is whole', below > 1500, below);
   const installer = readFileSync(root + 'sd_package/mod/custom.sh', 'utf8');
   check('the menus\' background in the installer', installer.includes('MENUO=' + MENU.sha + '\n') && readFileSync(root + 'rescue_card/Launcher/stuff.sh', 'utf8').includes('= ' + audi.length + ' ]'));
 }
