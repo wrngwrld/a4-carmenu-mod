@@ -1,8 +1,8 @@
 # Installing with a computer
 
 The way without the phone: you copy the original files from your car, design your look in the browser and install the zip it
-makes. Read [Before you start](../README.md#before-you-start) first. The easier way is
-[from your phone](../README.md#the-easy-way-from-your-phone).
+makes. You do this at your own risk, without any warranty: read [Before you start](../README.md#before-you-start) first. The
+easier way is [from your phone](../README.md#the-easy-way-from-your-phone).
 
 You need a computer (macOS, Linux or Windows) with a current **Chrome, Edge, Safari or Firefox**, your M.I.B. SD card, a second
 SD card, and the car with the engine running or a battery charger connected: the MMI must not switch off during a run. The first
