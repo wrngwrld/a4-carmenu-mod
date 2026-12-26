@@ -8,11 +8,29 @@ import { strFromU8, unzipSync } from '../vendor/fflate.js';
 /** opened from the MMI? */
 export const IN_CAR = typeof location !== 'undefined' && new URLSearchParams(location.search).has('car');
 
+/** started again on the MMI, the script has a new PIN and does not know this page any more: back to where the PIN is entered.
+ *  Asks every few seconds while the page is to be seen, and at once when one comes back to it */
+export function watchPin() {
+  let asking = false, timer = 0;
+  const look = async () => {
+    if (asking) return;
+    asking = true; clearTimeout(timer);
+    if (document.visibilityState === 'visible') {
+      const stop = new AbortController(), t = setTimeout(() => stop.abort(), 10000);
+      try { if ((await fetch('/version', { cache: 'no-store', signal: stop.signal })).status === 403) location.replace('/'); } catch { /* no answer: out of reach, or it is busy */ }
+      clearTimeout(t);
+    }
+    asking = false; timer = setTimeout(look, 5000);
+  };
+  document.addEventListener('visibilitychange', look); addEventListener('pageshow', look);
+  look();
+}
+
 /** one of the originals from the card (Uint8Array), or null if it is not there. name: with its ending; progress(0..1) */
 export async function original(name, progress = () => {}) {
   const r = await fetch('/original/' + name);
   if (r.status === 404) return null;
-  if (!r.ok) throw new Error(r.status === 403 ? 'the MMI asks for the PIN again: reload this page' : `${name}: error ${r.status}`);
+  if (!r.ok) throw new Error(r.status === 403 ? 'the MMI asks for the PIN again' : `${name}: error ${r.status}`);
   const all = +r.headers.get('Content-Length'), out = new Uint8Array(all), from = r.body.getReader();
   let n = 0;
   for (;;) {

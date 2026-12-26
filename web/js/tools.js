@@ -1,7 +1,7 @@
 // The Tools page in the car (tools.html): what is installed, screenshots, logs, a report to share, restart. It stands on its
 // own, so that it also works when the customizer does not. The other side is tools() in wifi_card/server.py.
 import { strToU8, zipSync } from '../vendor/fflate.js';
-import { readCard, send } from './car.js';
+import { readCard, send, watchPin } from './car.js';
 import { newer } from './versions.js';
 
 const $ = (id) => document.getElementById(id);
@@ -149,7 +149,7 @@ async function choose() {
       try {
         await send(version, files, say);
         $('put').hidden = true;
-        say(`${version} is on its way to the card. The MMI then shows a new PIN: open the same address again.`);
+        say(`${version} is on its way to the card. The MMI then shows a new PIN, and this page asks for it.`);
       } catch (e) { say(`No update: ${e.message}`); $('put').disabled = $('pick').disabled = false; }
     };
   } catch (e) { say(e.message); }
@@ -174,5 +174,5 @@ if (typeof document !== 'undefined') {
   $('close').onclick = () => $('view').close();
   $('pick').onclick = () => $('zip').click(); $('zip').onchange = choose;
   $('report').onclick = report; $('restart').onclick = restart; $('no').onclick = calm;
-  fetch('/version').then((r) => { if (r.status === 403) location.href = '/'; else if (!r.ok) throw new Error(); $('tools').hidden = false; return refresh(); }).catch(() => { if ($('tools').hidden) $('away').hidden = false; else lost(); });
+  fetch('/version').then((r) => { if (r.status === 403) location.href = '/'; else if (!r.ok) throw new Error(); $('tools').hidden = false; watchPin(); return refresh(); }).catch(() => { if ($('tools').hidden) $('away').hidden = false; else lost(); });
 }

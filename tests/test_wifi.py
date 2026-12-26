@@ -91,9 +91,12 @@ class Server:
 
 s = Server()
 check('login page', s.ask('GET', '/')[0] == 200)
-for m, p in (('GET', '/web/index.html'), ('GET', '/original/OPS_AU492.kzb'), ('PUT', '/look/boot.canim'), ('POST', '/install'), ('POST', '/restore')):
+for m, p in (('GET', '/web/js/app.js'), ('GET', '/version'), ('GET', '/original/OPS_AU492.kzb'), ('PUT', '/look/boot.canim'), ('POST', '/install'), ('POST', '/restore')):
     check('needs the PIN: %s %s' % (m, p), s.ask(m, p, 'x' if m != 'GET' else None)[0] == 403)
-check('made-up cookie', s.ask('GET', '/web/index.html', cookie='a4=0123')[0] == 403)
+check('made-up cookie', s.ask('GET', '/web/js/app.js', cookie='a4=0123')[0] == 403)
+for p in ('/web/index.html', '/web/tools.html'):
+    st, _, h = s.ask('GET', p, cookie='a4=0123')
+    check('a page of an earlier start: back to the PIN: ' + p, st == 303 and h['Location'] == '/', st)
 check('wrong PIN', b'Wrong PIN' in s.ask('POST', '/', 'pin=1')[1])
 st, h = s.login()
 check('right PIN', st == 303 and h['Location'] == '/web/index.html?car' and 'HttpOnly' in h['Set-Cookie'] and 'SameSite=Strict' in h['Set-Cookie'], st)

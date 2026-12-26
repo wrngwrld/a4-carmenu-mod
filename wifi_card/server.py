@@ -477,6 +477,9 @@ def handle(c):
         else:
             reply(c, '200 OK', LOGIN % (text, FORM), TYPES['html'])
         return False
+    if not known and method == 'GET' and path[:5] == '/web/' and path[-5:] == '.html':       # a page still open from an earlier start
+        reply(c, '303 See Other', '', more='Location: /\r\n')
+        return False
     if not known:
         refuse(c, rest, size, '403 Forbidden', 'PIN needed')
         return False

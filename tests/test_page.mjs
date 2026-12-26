@@ -5,7 +5,7 @@
 // Needs Chrome (another place: CHROME=/path), python3 and Audi's files in files/ (make_files.sh). Not part of tests/all.sh.
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
@@ -211,9 +211,9 @@ async function car() {
     if (f.endsWith('.canim')) cpSync(ROOT + 'files/' + f, join(dirs.boots, f));
   }
   const port = 49100 + Math.floor(Math.random() * 50);
-  const server = spawn('python3', ['-u', ROOT + 'wifi_card/server.py', '127.0.0.1', port, 600, join(dirs.card, 'mod/a4carmenu/web'), dirs.backup, dirs.look, dirs.unit, dirs.boots]);
-  let out = ''; server.stdout.on('data', (d) => { out += d; });
-  const ended = new Promise((ok) => server.on('exit', ok));
+  const start = () => spawn('python3', ['-u', ROOT + 'wifi_card/server.py', '127.0.0.1', port, 600, join(dirs.card, 'mod/a4carmenu/web'), dirs.backup, dirs.look, dirs.unit, dirs.boots]);
+  let server = start(), out = ''; server.stdout.on('data', (d) => { out += d; });
+  let ended = new Promise((ok) => server.on('exit', ok));
   while (!/PIN: \d+/.test(out)) await wait(100);
   const p = await tab({ width: 390, height: 844, isMobile: true, hasTouch: true });
   await p.goto(`http://mmi.test:${port}/`);
@@ -221,6 +221,17 @@ async function car() {
   await login('0'); check('wrong PIN', /Wrong PIN/.test(await p.$eval('body', (e) => e.textContent)));
   await p.evaluate(() => localStorage.setItem('a4carmenu.opts', JSON.stringify({ light: '#4f86d8', lightStrength: 1 })));
   await login(/PIN: (\d+)/.exec(out)[1]);
+
+  // the script is started again: the pages still open go back to the PIN by themselves
+  for (const page of ['index.html?car', 'tools.html']) {
+    if (page === 'tools.html') await p.goto(`http://mmi.test:${port}/web/tools.html`);
+    await p.waitForFunction(() => (document.getElementById('tools') ? !document.getElementById('tools').hidden : window.a4));
+    out = ''; writeFileSync(join(dirs.look, 'server.on'), page);            // as custom.sh does it: the old one ends when it sees this
+    await ended; server = start(); server.stdout.on('data', (d) => { out += d; }); ended = new Promise((ok) => server.on('exit', ok));
+    while (!/PIN: \d+/.test(out)) await wait(100);
+    check('back to the PIN: ' + page, await p.waitForFunction(() => location.pathname === '/' && document.querySelector('input'), { timeout: 20000 }).then(() => true, () => false), p.url());
+    await login(/PIN: (\d+)/.exec(out)[1]);
+  }
 
   // another car while the first one is still loading: its bar stays, and its files arrive
   await p.waitForFunction(() => !document.getElementById('loadBar').hidden); await p.select('#model', 'AU276');

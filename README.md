@@ -165,7 +165,8 @@ You need a computer only once, to prepare the two SD cards.
    *Your look is on its way*.
 9. Watch the MMI: `written and checked` for every file, 20 seconds of saving, `DONE`, restart.
 
-The page stays open for 30 minutes at most. After that, start the script again. How it works inside, and how it is protected:
+The page stays open for 30 minutes at most. After that, start the script again. If the MMI then shows a Java error (*Thread is already started*),
+it is from the engineering menu itself and does no harm: go back once, and the new PIN is there. How it works inside, and how it is protected:
 [`wifi_card/README.md`](wifi_card/README.md).
 
 ## Step by step

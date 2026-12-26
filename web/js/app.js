@@ -1,8 +1,8 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { buildSteps, DEFAULTS, driveShine, lamps, MENU, optionsFor, rimsFor, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
+import { buildSteps, DEFAULTS, driveShine, lamps, MENU, optionsFor, rimsFor, startShine, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, multiplied, viewsFor } from './carpics.js';
-import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard } from './car.js';
+import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard, watchPin } from './car.js';
 import { CarFile } from './kzb.js';
 import { MODELS } from './models.js';
 import { customScript, makeZip } from './pack.js';
@@ -401,7 +401,7 @@ function syncControls() {
   $('paintHex').textContent = preset ? preset[0] : opts.paint.toUpperCase();
   for (const b of $('swatches').children) b.classList.toggle('on', b.dataset.v ? b.dataset.v === opts.paint : !preset);
   $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
-  $('shine').value = opts.shine; $('shineOut').textContent = Math.round(opts.shine * 100) + ' %';
+  $('shine').value = opts.shine ?? startShine(opts.paint); $('shineOut').textContent = Math.round($('shine').value * 100) + ' %';
   $('blackOptic').checked = opts.blackOptic;
   const stock = $('wheels').querySelector('[data-v=a4]'), from = rimFile(opts.wheels), haveDonor = !from || !!originals[from];
   stock.textContent = `${model.label.split(' ')[0]} (stock)`;
@@ -535,7 +535,7 @@ async function sharePicture() {
 // ------------------------------------------------------------------ package
 
 function summary(m, o) {
-  return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, ...((o.shine ?? 1) === 1 ? [] : [`reflections ${o.shine}`]), o.blackOptic ? 'black optic' : 'chrome trim',
+  return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, `reflections ${o.shine ?? startShine(o.paint)}`, o.blackOptic ? 'black optic' : 'chrome trim',
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
     `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
 }
@@ -570,7 +570,7 @@ async function lookForUpdate() {
     try {
       await updateCard(latest, (s) => { $('updateGo').textContent = s; });
       $('updateGo').hidden = true;
-      $('updateText').textContent = `${latest} is on its way to the card. The MMI then shows a new PIN: open the same address again.`;
+      $('updateText').textContent = `${latest} is on its way to the card. The MMI then shows a new PIN, and this page asks for it.`;
     } catch (e) {
       $('updateText').textContent = `No update: ${e.message}`;
       $('updateGo').disabled = false; $('updateGo').textContent = 'Try again';
@@ -658,7 +658,7 @@ async function build() {
   const stored = await Promise.all([...new Set([...KNOWN.values()].flat())].map(async (n) => [n, await loadFile(n).catch(() => null)]));
   const have = stored.filter(([, b]) => b);
   if (have.length) await addFiles(have);
-  if (IN_CAR) { if (!complete(model)) showModel(); else loadFromCar(); }
+  if (IN_CAR) { watchPin(); if (!complete(model)) showModel(); else loadFromCar(); }
   if (new URLSearchParams(location.search).has('repo')) await fromRepo();
   window.a4 = { clearFiles, get preview() { return preview; } };          // for the console: a4.clearFiles() forgets the stored originals
 })();

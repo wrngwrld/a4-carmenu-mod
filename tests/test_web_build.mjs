@@ -123,7 +123,7 @@ if (built) {
 }
 // the light on the paint is neutral, for the headlights that share its material, and a coloured car gets more of it from the lamps than a black one
 if (built) {
-  const [red, black] = (await Promise.all(['#8a0f12', '#000000'].map((paint) => buildAll(orig, model, wheels, { ...DEFAULTS, paint })))).map((f) => new CarFile(f.CARMENU_AU492, model).material(MAT.PAINT));
+  const [red, black] = (await Promise.all(['#8a0f12', '#000000'].map((paint) => buildAll(orig, model, wheels, { ...DEFAULTS, paint, shine: 1 })))).map((f) => new CarFile(f.CARMENU_AU492, model).material(MAT.PAINT));
   check('paint: neutral light', [red, black].every((m) => m.ambient[0] === m.ambient[2] && Math.abs(m.diffuse[0] - m.diffuse[2]) < 0.03 && m.spec[0] === m.spec[2]), JSON.stringify([red, black]));
   check('paint: black keeps light for its headlights, a colour turns milky with much reflection', black.ambient[0] > red.ambient[0] + 0.05 && black.cube[0] > red.cube[0] + 0.1, JSON.stringify([red, black]));
 }
@@ -773,12 +773,12 @@ if (part('light')) {
   check('the menus\' background in the installer', installer.includes('MENUO=' + MENU.sha + '\n') && readFileSync(root + 'rescue_card/Launcher/stuff.sh', 'utf8').includes('= ' + audi.length + ' ]'));
 }
 
-// the slider for the reflections: in every car's file, and every paint starts at all of it
+// the slider for the reflections: in every car's file, and black starts at 35 %
 if (part('kept')) for (const model of Object.values(MODELS)) {
   const read = (n) => new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`)), bytes = read('CARMENU_' + model.id);
   const cube = async (o) => { const full = optionsFor(model, { ...DEFAULTS, wheels: 'a4', rimSize: model.rims?.start || DEFAULTS.rimSize, ...o }); return new CarFile(await buildCarmenu(bytes, model, full, baseCar(bytes, model, full, () => null, wheels)), model).material(MAT.PAINT).cube[0]; };
-  const [none, half, all, black] = [await cube({ shine: 0 }), await cube({ shine: 0.5 }), await cube({ shine: 1 }), await cube({})];
-  check(`${model.label}: the reflections follow the slider`, none === 0 && Math.abs(half / all - 0.5) < 1e-4 && black === all, [none, half, all, black].join());
+  const [none, half, all, black] = [await cube({ shine: 0 }), await cube({ shine: 0.5 }), await cube({ shine: 1 }), await cube({ paint: '#000000' })];
+  check(`${model.label}: the reflections follow the slider`, none === 0 && Math.abs(half / all - 0.5) < 1e-4 && Math.abs(black / all - 0.35) < 1e-4, [none, half, all, black].join());
 }
 // the main menu's picture is kept as Audi keeps it: colours multiplied with the alpha, or its edge is a dotted white line in the MMI
 if (part('kept')) for (const model of Object.values(MODELS)) {
