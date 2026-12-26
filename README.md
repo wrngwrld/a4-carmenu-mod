@@ -38,7 +38,7 @@ screenshots from the car: they match nearly pixel for pixel.
 
 | Option | What you can have |
 |---|---|
-| **Paint** | eight presets or any colour, from satin to high gloss |
+| **Paint** | eight presets or any colour, from satin to high gloss, with weak or strong reflections |
 | **Black optic** | rings, badges, window trim, roof rails and grille frame in gloss black |
 | **Rims** | nine designs in every size from 17 to 23 inch (Q2 to 22, Q5 and Q7 to 24) |
 | **Bumpers** | Audi's standard ones, S line, or RS4 with its wide wings (A4 Avant and sedan) |
@@ -101,8 +101,8 @@ Left- and right-hand drive. Not the plug-in hybrids of the Q5 and Q7 (e-tron): t
 *All nine cars in Audi's own MMI software, running on a computer. Only the A4 Avant has been tried in a real car so far.*
 
 **What has been tried in a real car so far:** an A4 Avant with an iPhone, from the PIN to the restart, with several paints, black
-optic, S line bumpers, the A5's rims, 5-Y-spoke, Rotor and 5-twin-spoke, lowered down to the ground, with the boot animation and
-screenshots from the Tools page. The RS4 bumpers, the other rims and the other cars have not been in a car yet.
+optic, S line and RS4 bumpers, the A5's rims, 5-Y-spoke, Rotor and 5-twin-spoke, lowered down to the ground, with the boot animation,
+screenshots from the Tools page and an update over the phone. The other rims and the other cars have not been in a car yet.
 
 **You have one of the others? You can help.** Try it and [tell us how it went](https://github.com/wrngwrld/mmi-car-customizer/issues),
 best with a few screenshots from the Tools page. A different model or firmware? Run
@@ -165,7 +165,8 @@ You need a computer only once, to prepare the two SD cards.
    *Your look is on its way*.
 9. Watch the MMI: `written and checked` for every file, 20 seconds of saving, `DONE`, restart.
 
-The page stays open for 30 minutes at most. After that, start the script again. How it works inside, and how it is protected:
+The page stays open for 30 minutes at most. After that, start the script again. If the MMI then shows a Java error (*Thread is already started*),
+it is from the engineering menu itself and does no harm: go back once, and the new PIN is there. How it works inside, and how it is protected:
 [`wifi_card/README.md`](wifi_card/README.md).
 
 ## Step by step

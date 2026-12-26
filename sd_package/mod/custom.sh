@@ -426,6 +426,8 @@ if [ "$MODE" = wifi ]; then
     [ -n "$IP" ] || fail "the MMI's Wi-Fi hotspot is off: switch it on, connect the phone and run this again"
     L=$CARD/a4carmenu_look
     mkdir -p "$L" && rm -f "$L"/* && can_write "$L" || fail "the card cannot be written"
+    # leaving the engineering menu does not end this script: one that still runs sees another number here and makes room
+    echo $$ > "$L/server.on"
     b=none
     if [ -f "$BOOTPLAY" ]; then
         b=$(sha "$BOOTPLAY")
@@ -445,7 +447,9 @@ if [ "$MODE" = wifi ]; then
     fi
     # port 49152: the one that Audi's firewall lets in from the hotspot
     "$mp" "$PKG/server.py" "$IP" "${A4_PORT:-49152}" "${A4_SECS:-1800}" "$PKG/web" "$BK" "$L" "$TDIR" "$BOOTDIR" 2>&1 | while IFS= read -r l; do say "$l"; done
-    rm -f "$L/shots.on"
+    n=; [ -f "$L/server.on" ] && read -r n < "$L/server.on"
+    [ "$n" = $$ ] || { say "The script was started again: this one ends."; exit 0; }      # what is in $L now belongs to the new one
+    rm -f "$L/shots.on" "$L/server.on"
     MODE=; new=
     [ -f "$L/order.txt" ] && while read -r k a b; do
         case $k in CAR) new=$a ;; DO) [ "$b" = end ] && MODE=$a ;; BSHA) BSHA=$b ;; MENUSHA) MENUSHA=$b ;; esac

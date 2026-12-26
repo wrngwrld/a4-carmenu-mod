@@ -60,6 +60,7 @@ if (built) for (const n of NAMES) {
     for (const p of carPages(car)) if (model.pageShine?.[p.id]) for (const off of [...p.bodyAt, ...(p.rhd?.bodyAt || [])]) inside.fill(1, off, off + 4);      // the seats page's light, checked below
     // paint and reflections are newer than the Python build: checked below, too
     for (const id of [P.AMBIENT, P.DIFFUSE, P.SPECULAR, P.CUBEMAP]) { const [off] = car.record('/Materials/' + car.mats[MAT.PAINT], id); inside.fill(1, off, off + 12); }
+    if (model.driveShine) for (const node of model.nodes) if (car.has(node, 'ReflectionAdjustment_DS')) { const [off] = car.record(node, 'ReflectionAdjustment_DS'); inside.fill(1, off, off + 12); }      // checked below
     if (model.driveLamp) { const lamp = `/Scenes/${model.scene || 'B9'}_driveSelect/Point Light1`, at = car.record(lamp, P.SRT)[0], att = car.record(lamp, P.LIGHT_ATT)[0]; inside.fill(1, at + 28, at + 40); inside.fill(1, att, att + 4); }
     for (const off of car.cube(MAT.PAINT).at) inside.fill(1, off, off + 4);
     { const [off] = car.record('/Materials/' + car.mats[MAT.PLASTIC], P.CUBEMAP); inside.fill(1, off, off + 12); check('black parts reflect less than in the Python build', new CarFile(a, model).material(MAT.PLASTIC).cube.every((v) => Math.abs(v - 0.2) < 1e-6)); }
@@ -122,7 +123,7 @@ if (built) {
 }
 // the light on the paint is neutral, for the headlights that share its material, and a coloured car gets more of it from the lamps than a black one
 if (built) {
-  const [red, black] = (await Promise.all(['#8a0f12', '#000000'].map((paint) => buildAll(orig, model, wheels, { ...DEFAULTS, paint })))).map((f) => new CarFile(f.CARMENU_AU492, model).material(MAT.PAINT));
+  const [red, black] = (await Promise.all(['#8a0f12', '#000000'].map((paint) => buildAll(orig, model, wheels, { ...DEFAULTS, paint, shine: 1 })))).map((f) => new CarFile(f.CARMENU_AU492, model).material(MAT.PAINT));
   check('paint: neutral light', [red, black].every((m) => m.ambient[0] === m.ambient[2] && Math.abs(m.diffuse[0] - m.diffuse[2]) < 0.03 && m.spec[0] === m.spec[2]), JSON.stringify([red, black]));
   check('paint: black keeps light for its headlights, a colour turns milky with much reflection', black.ambient[0] > red.ambient[0] + 0.05 && black.cube[0] > red.cube[0] + 0.1, JSON.stringify([red, black]));
 }
@@ -770,6 +771,35 @@ if (part('light')) {
   check('boot animation: a very low car is whole', below > 1500, below);
   const installer = readFileSync(root + 'sd_package/mod/custom.sh', 'utf8');
   check('the menus\' background in the installer', installer.includes('MENUO=' + MENU.sha + '\n') && readFileSync(root + 'rescue_card/Launcher/stuff.sh', 'utf8').includes('= ' + audi.length + ' ]'));
+}
+
+// the slider for the reflections: in every car's file, and black starts at 35 %
+if (part('kept')) for (const model of Object.values(MODELS)) {
+  const read = (n) => new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`)), bytes = read('CARMENU_' + model.id);
+  const cube = async (o) => { const full = optionsFor(model, { ...DEFAULTS, wheels: 'a4', rimSize: model.rims?.start || DEFAULTS.rimSize, ...o }); return new CarFile(await buildCarmenu(bytes, model, full, baseCar(bytes, model, full, () => null, wheels)), model).material(MAT.PAINT).cube[0]; };
+  const [none, half, all, black] = [await cube({ shine: 0 }), await cube({ shine: 0.5 }), await cube({ shine: 1 }), await cube({ paint: '#000000' })];
+  check(`${model.label}: the reflections follow the slider`, none === 0 && Math.abs(half / all - 0.5) < 1e-4 && Math.abs(black / all - 0.35) < 1e-4, [none, half, all, black].join());
+}
+// the main menu's picture is kept as Audi keeps it: colours multiplied with the alpha, or its edge is a dotted white line in the MMI
+if (part('kept')) for (const model of Object.values(MODELS)) {
+  const o = optionsFor(model, { ...DEFAULTS, paint: '#ffffff' }), read = (n) => new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`));
+  const p = pictures(read(model.fileOf.MAINWIZARD), model, 'MAINWIZARD')[0], d = carPicture(pictureCamera(baseCar(read('CARMENU_' + model.id), model, o, () => null, wheels), model, o), model, p, false);
+  let above = 0;
+  for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) > d[i + 3]) above++;
+  check(`${model.label}: no colour above its alpha in the main menu's picture`, above === 0, above);
+}
+// a very low car is not cut off at the lower edge of the main menu's and the compass' picture; at stock height nothing moves
+if (part('kept')) for (const id of ['AU492', 'AU493']) {
+  const model = MODELS[id], bytes = new Uint8Array(readFileSync(`${root}files/CARMENU_${id}.orig.kzb`));
+  for (const [lowerCm, bumpers] of [[0, 'a4'], [40, 'a4'], ...(model.bumpers ? [[40, 'sline'], [40, 'rs4']] : [])]) {
+    const o = optionsFor(model, { ...DEFAULTS, bumpers, lowerCm }), camera = pictureCamera(baseCar(bytes, model, o, () => null, wheels), model, o);
+    for (const [view, file] of [['MAINWIZARD0', 'MAINWIZARD'], ['MEKKA_COMPASS0', 'MEKKA_COMPASS']]) {
+      const [w, h] = model.pictures[file][0].size, { data, lift } = camera.view(view, w, h);
+      let last = 0;
+      for (let x = 0; x < w; x++) if (data[4 * ((h - 1) * w + x) + 3] > 0.5) last++;
+      check(`${id} ${bumpers}, ${o.lowerCm} cm lower: ${view} is whole at the bottom`, lowerCm ? last === 0 && lift < 9 : lift === 0, `${last} pixels in the last row, lift ${lift}`);
+    }
+  }
 }
 
 if (!pass) { console.log('nothing was tested'); fail++; }
