@@ -64,10 +64,11 @@ function hexToRgb(hex) {
 function paintModel(opts) {
   const c = hexToRgb(opts.paint), max = Math.max(...c), min = Math.min(...c), sat = max > 0.02 ? (max - min) / max : 0;
   const rgb = sat > 0.07 && max - min > 0.015;
-  const white = Math.pow(max, 6) * (1 - sat);                    // white needs more base light, or it reads as silver
+  // white needs more base light, or it reads as silver: in drive select the lamps stand behind the A4, the Q5 and the Q7
+  const white = Math.max(max ** 6 * (1 - sat), smooth(clamp01((max - 0.7) / 0.2)) * (1 - sat) ** 2);
   // as a metallic paint: little base light and much from the lamps, so that the colour changes over the panels. On dark paints that
   // hardly shows, but it would take light from the headlights
-  const a = 0.22 + 0.18 * (1 - max) ** 2 + 0.6 * white, d = 1 - 0.25 * white;
+  const a = 0.22 + 0.18 * (1 - max) ** 2 + 0.76 * white, d = 1 - 0.65 * white;
   const shine = opts.gloss < 0.55 ? (0.96 * opts.gloss) / 0.55 : 0.96 + 0.2 * (opts.gloss - 0.55);
   const k = shine * (0.74 - 0.14 * sat - 0.36 * white);         // what is reflected is white: on a colour less of it, or that turns milky
   return { paint: rgb ? c : [max, max, max], rgb, white, ambient: [a, a, a], diffuse: [d, d, Math.min(1, d + 0.02)], cube: [k, k, k + 0.02 * shine],
@@ -157,7 +158,7 @@ export function atlasMasks(car) {
 /** the colours of the body's texels for every brightness of Audi's (256 times [r, g, b], 0..255); step: coarser levels.
  *  Audi's texture is about 0.34 on the body and carries the shading of the panels: a colour gets deeper in the shade, not only darker */
 export function paintTable(opts, step = 1) {
-  const { paint, white } = paintModel(opts), top = 0.9 - 0.16 * white, gain = 1.35 - 0.35 * white;
+  const { paint, white } = paintModel(opts), top = 0.9 - 0.04 * white, gain = 1.35 - 0.35 * white;
   return Array.from({ length: 256 }, (_, v) => {
     const k = (Math.floor(v / step) * step) / 255 / 0.34, t = Math.min(1, k), over = clamp01(k - 1);
     return paint.map((p) => {
@@ -173,7 +174,7 @@ export const FRAME = 0.12;               // black optic: brightness of grille fr
 /** the body texture as the paint gets it: cleaned (clean.js). img: the car's own, or the one with other wheels or bumpers in it */
 export function bodyTexture(car, img = car.image('ATLAS').img) {
   const region = atlasMasks(car);
-  return cleanBody(img.data, img.width, region, (own) => (own && paintedPart.get(region)) || uvMask(car.mesh('Exterior'), img.width, (mat) => (mat === MAT.PAINT) === own), car.model.frayed);
+  return cleanBody(img.data, img.width, region, (own) => (own && paintedPart.get(region)) || uvMask(car.mesh('Exterior'), img.width, (mat) => (mat === MAT.PAINT) === own), car.model.frayed, car.model.dark);
 }
 
 /** the atlas for these options: one byte per texel, or three for a coloured paint.

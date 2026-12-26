@@ -17,7 +17,7 @@ import { RIMS } from './rims.js';
 import { camber, DONOR, lowest, OWN, rimSize, SIZES } from './wheels.js';
 
 const $ = (id) => document.getElementById(id);
-const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#e9e9e6'],
+const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#f6f6f4'],
   ['Dark blue', '#14223f'], ['Blue', '#1f4f9a'], ['Red', '#8a0f12'], ['Green', '#1f3a2c']];
 const STEP_NAMES = { wheels: 'Wheels', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist', body: 'Body of the 3D car',
   pages: 'Pages of the car menu', MAINWIZARD: 'Main menu', boot: 'Boot animation' };

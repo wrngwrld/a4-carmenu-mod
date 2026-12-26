@@ -207,6 +207,7 @@ export const MODELS = {
       A5_quattro_NavigationPlus: 'fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec' },
     ...A5, keep: [...A5.keep, [1160, 1058, 1192, 1080]],          // the mirrors' glass: here it has the paint's material
     blades: [[[472.0, 1325.0], [476.1, 1325.0], [482.7, 1329.3], [498.8, 1329.3], [506.8, 1325.0], [538.7, 1325.0], [546.0, 1329.7], [544.9, 1330.3], [484.1, 1331.8], [480.5, 1330.8]]],
+    dark: [[88, 1361, 110.6, 1389]],             // the corner between grille and headlight: Audi's body texture is dark there, on this car only
     front: { x: 347.3, y: 1447.5 },
     meshes: { Exterior: 'AU493_Exterior', Glas: 'AU493_Glass', Interior: 'AU493_Interior', Tires: 'AU493_Wheels', Reflection: 'AU493_Mirror' },
     driveShine: [[0, -35, 100], [-20, 9, 26]],          // where drive select's reflections are looked up from: Audi left it at zero, these are the Coupé's
