@@ -37,7 +37,7 @@ export function viewScene(car, model, name, h = 0, low = 0) {
   }
   return { R, t, C: C.flatMap(([r, u, b]) => (side ? [-u, r, b] : [r, u, b])), eye: EYE, F, cx: mx, cy: my - lift, lift,
     lights: car.lights('carMenu').map((l, i) => ({ ...l, pos: at(page.lights[i].pos), att: page.lights[i].att })),
-    body: SHINE[name], soft: name.startsWith('OPS'), glass: page.glass.map((v, i) => v + EYE[i]) };
+    body: (name === 'MAINWIZARD0' && model.menuShine) || SHINE[name], soft: name.startsWith('OPS'), glass: page.glass.map((v, i) => v + EYE[i]) };
 }
 
 // Audi's car fills its pictures to the edge; the RS4 is wider and is drawn a little smaller in two of them: [scale, x, y]
@@ -50,16 +50,18 @@ export function viewsFor(model, bumpers) {
   return { ...model, views, small };
 }
 
-/** the materials as the pictures use them */
-export function viewMaterials(from, blackOptic) {
+/** the materials as the pictures use them; full: the paint reflects as strongly as in the 3D car */
+export function viewMaterials(from, blackOptic, full) {
   const m = { ...from };
   for (const id of Object.keys(m)) {
-    const trim = +id === MAT.ALU || (id >= 350 && id < 360), g = trim ? GAIN[MAT.ALU] : GAIN[id];
+    const trim = +id === MAT.ALU || (id >= 350 && id < 360), g = trim ? GAIN[MAT.ALU] : full && +id === MAT.PAINT ? 1 : GAIN[id];
     if (g && (blackOptic || !trim)) m[id] = { ...m[id], cube: m[id].cube.map((v) => v * g) };
   }
   m[MAT.REAR] = { ...m[MAT.REAR], ambient: m[MAT.REAR].ambient.map((v) => v * REAR), diffuse: m[MAT.REAR].diffuse.map((v) => v * REAR) };
   return m;
 }
+
+export const fully = (model, name) => name === 'MAINWIZARD0' && !!model.menuShine;
 
 /**
  * What takes the pictures: {view(name, w, h, dy) -> {data: RGBA 0..1, colours multiplied with the alpha; lamps: 0..1, how
@@ -71,12 +73,13 @@ export function cpuCamera(car, model, look, blackOptic) {
   const S = [1024, 2048].find((q) => look.atlasBW.length === q * q || look.atlasBW.length === 3 * q * q);
   const { atlasBW, cube, cubeWindow, cubeSoft, dy } = look;
   const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, car.mesh(n)]));
-  const drawn = { materials: viewMaterials(look.materials, blackOptic), rgb: car.image('ATLAS_RGB').img, cube, cubeWindow,
+  const materials = [false, true].map((full) => viewMaterials(look.materials, blackOptic, full));
+  const drawn = { rgb: car.image('ATLAS_RGB').img, cube, cubeWindow,
     atlas: { width: S, height: S, channels: atlasBW.length > S * S ? 3 : 1, data: atlasBW } };
   return { dy, small: model.small, view(name, w, h, low = dy) {
     const { R, t, C: K, eye, F, cx: mx, cy: my, soft, lift, ...scene } = viewScene(car, model, name, h, low);
     const turn = (p) => [R[0] * p[0] + R[1] * p[1] + R[2] * p[2], R[3] * p[0] + R[4] * p[1] + R[5] * p[2], R[6] * p[0] + R[7] * p[1] + R[8] * p[2]];
-    const drawing = drawCar({ meshes, w, h, ss: w * h < 40000 ? 4 : w * h < 100000 ? 3 : 2, look: { ...drawn, cube: soft ? cubeSoft : cube, dy: low }, scene: { ...scene, eye, turn,
+    const drawing = drawCar({ meshes, w, h, ss: w * h < 40000 ? 4 : w * h < 100000 ? 3 : 2, look: { ...drawn, materials: materials[+fully(model, name)], cube: soft ? cubeSoft : cube, dy: low }, scene: { ...scene, eye, turn,
       place: (p) => { const q = turn(p); return [q[0] + t[0], q[1] + t[1], q[2] + t[2]]; },
       project: (p) => {
         const a = p[0] - eye[0], b = p[1] - eye[1], c = p[2] - eye[2], z = -(K[2] * a + K[5] * b + K[8] * c);
@@ -195,7 +198,7 @@ function mainMenu(camera, model, img, blackOptic) {
     for (let c = 0; c < 3; c++) {
       let v = data[4 * i + c];
       if (from) v = v * (1 - m) + audi(from[0], from[1], c) * m * a;
-      if (ring > 0) v = Math.max(v, ring * (blackOptic ? 0.75 * audi((x - rx - kx) / k, (y - ry - ky) / k, c) ** 1.5 : audi((x - rx - kx) / k, (y - ry - ky) / k, c)));
+      if (ring > 0) v = Math.max(v, ring * (blackOptic ? (model.menuShine ? 0.3 : 0.75) * audi((x - rx - kx) / k, (y - ry - ky) / k, c) ** 1.5 : audi((x - rx - kx) / k, (y - ry - ky) / k, c)));
       data[4 * i + c] = v;
     }
   }

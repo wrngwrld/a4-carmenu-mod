@@ -60,6 +60,7 @@ if (built) for (const n of NAMES) {
     for (const p of carPages(car)) if (model.pageShine?.[p.id]) for (const off of [...p.bodyAt, ...(p.rhd?.bodyAt || [])]) inside.fill(1, off, off + 4);      // the seats page's light, checked below
     // paint and reflections are newer than the Python build: checked below, too
     for (const id of [P.AMBIENT, P.DIFFUSE, P.SPECULAR, P.CUBEMAP]) { const [off] = car.record('/Materials/' + car.mats[MAT.PAINT], id); inside.fill(1, off, off + 12); }
+    if (model.driveShine) for (const node of model.nodes) if (car.has(node, 'ReflectionAdjustment_DS')) { const [off] = car.record(node, 'ReflectionAdjustment_DS'); inside.fill(1, off, off + 12); }      // checked below
     if (model.driveLamp) { const lamp = `/Scenes/${model.scene || 'B9'}_driveSelect/Point Light1`, at = car.record(lamp, P.SRT)[0], att = car.record(lamp, P.LIGHT_ATT)[0]; inside.fill(1, at + 28, at + 40); inside.fill(1, att, att + 4); }
     for (const off of car.cube(MAT.PAINT).at) inside.fill(1, off, off + 4);
     { const [off] = car.record('/Materials/' + car.mats[MAT.PLASTIC], P.CUBEMAP); inside.fill(1, off, off + 12); check('black parts reflect less than in the Python build', new CarFile(a, model).material(MAT.PLASTIC).cube.every((v) => Math.abs(v - 0.2) < 1e-6)); }

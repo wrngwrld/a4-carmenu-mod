@@ -197,14 +197,16 @@ export function atlas(car, img, opts, step = 1) {
  *  in a studio: all around a line of light above a dark floor, on top two long lamps. Less gloss: softer, and above 75 % harder edges.
  *  {side, top}: size x size grey, the side's rows from the top down. The same picture on all sides, so none can be in the wrong place; below it is black. */
 const LINE = [[0, 0.01], [80, 0.03], [99, 0.12], [104, 0.85], [122, 1], [128, 0.05], [136, 0.01], [160, 0], [256, 0]];          // narrow, bright and with hard edges: that is what looks like gloss
+// one edge hard, to the other side it fades: as glossy, but no patches that look painted on
+const FADING = [[0, 0.01], [66, 0.03], [99, 0.4], [112, 0.8], [123, 1], [128, 0.05], [136, 0.01], [160, 0], [256, 0]];
 const surroundingsFor = {};
-export function surroundings({ gloss, bumpers }) {
-  const key = `${gloss} ${bumpers === 'rs4'}`;
+export function surroundings({ gloss, bumpers }, light) {
+  const key = `${gloss} ${bumpers === 'rs4'} ${light}`, across = light === 'across';
   if (surroundingsFor[key]) return surroundingsFor[key];
   // the RS4's wide body is not as even as Audi's: a hard edge of light would show it
-  const N = 256, hard = clamp01((gloss - 0.75) / 0.15), blur = Math.max(bumpers === 'rs4' ? 2 : 0, (0.75 - gloss) * 60);
+  const N = 256, hard = clamp01((gloss - 0.75) / 0.15), blur = Math.max(bumpers === 'rs4' ? (across ? 1 : 2) : 0, (0.75 - gloss) * 60);
   const soft = (row) => (blur ? gaussianBlur(Float32Array.from(row), N, 1, blur) : row), over = (f) => Array.from({ length: N }, (_, i) => f(i + 0.5));
-  const line = LINE.map(([y, v]) => [y === 99 ? 99 + 3 * hard : y === 128 ? 128 - 3 * hard : y === 136 ? 136 - 6 * hard : y, v]);
+  const line = (across ? FADING : LINE).map(([y, v]) => [y === 99 ? 99 + 3 * hard : y === 128 ? 128 - 3 * hard : y === 136 ? 136 - 6 * hard : y, v]);
   const rows = soft(over((y) => { const k = Math.max(1, line.findIndex(([at]) => at >= y)), [a, p] = line[k - 1], [b, q] = line[k]; return p + ((q - p) * (y - a)) / (b - a); }));
   const edge = 5 - 3 * hard, panel = (from, to) => soft(over((x) => smooth(clamp01((x - from + edge) / (2 * edge))) * (1 - smooth(clamp01((x - to + edge) / (2 * edge))))));
   const lamps = [panel(64, 104), panel(152, 192)], wide = lamps[0].map((v, i) => Math.max(v, lamps[1][i])), long = panel(16 + 1.5 * blur, 240 - 1.5 * blur);             // when soft, it still ends before the side begins
@@ -285,7 +287,7 @@ const windowFace = (img, top) => img.data.map((v, i) => (!top ? 0 : i % img.chan
 const BELOW = 3;                                                // of the six sides: +x -x +y -y +z -z
 /** the reflection images of the finished file: [[name, picture]] */
 function reflectionImages(car, opts) {
-  const { side, top } = surroundings(opts), body = car.cube(MAT.PAINT).faces, glass = car.cube(MAT.GLASS).faces;
+  const { side, top } = surroundings(opts, car.model.light), body = car.cube(MAT.PAINT).faces, glass = car.cube(MAT.GLASS).faces;
   const tint = lightTint(opts), N = 256;
   const grey = (name, px) => { const { img } = car.image(name); if (tint) return [name, { width: N, height: N, channels: 3, data: inShine(px, tint) }]; return [name, { ...img, data: img.data.map((v, i) => (i % img.channels ? v : px[i / img.channels])) }]; };
   return [grey(body[1], side), grey(body[2], top), ...[[glass[0], false], [glass[2], true]].map(([n, up]) => { const { img } = car.image(n); return [n, { ...img, data: windowFace(img, up) }]; })];
@@ -566,7 +568,7 @@ export function reflections(car, opts) {
   const made = Object.fromEntries(opts ? reflectionImages(car, opts) : []), grey = {};
   const plain = (img) => (img.channels > 2 ? img.data : greyOf(img)), of = (names) => names.map((n) => grey[n] ||= plain(made[n] || car.image(n).img));
   const [below, side, top] = car.cube(MAT.PAINT).faces, black = new Uint8Array(256 * 256);
-  const around = (s, t, b) => [s, s, t, tint ? s : b, s, s], soft = opts && surroundings({ ...opts, gloss: Math.min(0.5, opts.gloss) }), tint = opts && lightTint(opts), lit = (px) => (tint ? inShine(px, tint) : px);
+  const around = (s, t, b) => [s, s, t, tint ? s : b, s, s], soft = opts && surroundings({ ...opts, gloss: Math.min(0.5, opts.gloss) }, car.model.light), tint = opts && lightTint(opts), lit = (px) => (tint ? inShine(px, tint) : px);
   return { cube: of(opts ? around(side, top, below) : car.cube(MAT.PAINT).faces), cubeWindow: of(car.cube(MAT.GLASS).faces), ...(soft && { cubeSoft: around(lit(soft.side), lit(soft.top), black) }) };
 }
 

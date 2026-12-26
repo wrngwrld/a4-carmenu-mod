@@ -40,6 +40,9 @@ const A5 = { scene: 'A5', tint: 0.3, low: { max: 17, lean: 10, by: 4 }, rims: { 
 const SEATS_A4 = { Sitze: [0, -25, 0] };
 // drive select's first lamp. Audi has it behind the A4s, the Q5 and the Q7, whose bonnet is left in the shade. The A4s get the A5's, above the car.
 // On the Q5 and Q7 the MMI places it itself, whatever the file says (seen in Audi's software): there it is only made stronger
+// the A4s' light: across bonnet and roof as on the A5, where Audi's own point draws it lengthwise and in patches along the doors. Drive select's point, and
+// the main menu's, whose picture then reflects as strongly as drive select. light: the studio's line, see build.js
+const ACROSS = { light: 'across', driveShine: [[0, -10, 130], [-20, 9, 26]], menuShine: [31, -4, 10] };
 const ABOVE = { pos: [-8, 60, 18], att: 0.8 }, STRONGER = { att: 1.4 };
 const SHADER = 'car_cubeMapShader/';
 const Q = { cladding: true, frame: [0, 0, 0, 0], rails: [], trims: [335], windows: [344], raise: ['HUD'] };      // raise: more pages on which a lowered car is raised, because the 3D door shows beside the picture
@@ -57,7 +60,7 @@ const OPS_AVANT = {
 
 export const MODELS = {
   AU492: {
-    id: 'AU492', driveLamp: ABOVE, pageShine: SEATS_A4, key: 'avant', label: 'A4 Avant', tried: true, bumpers: true,          // tried in a car
+    id: 'AU492', driveLamp: ABOVE, pageShine: SEATS_A4, ...ACROSS, key: 'avant', label: 'A4 Avant', tried: true, bumpers: true,          // tried in a car
     sums: {       // the five files, in the installer's order
       MEKKA_COMPASS_AU492: '94882add6a0fd8868cd9a9ed7a74d04c7ec1863fc02d7f79b66d81f7db01efdb',
       OPS_AU492: 'a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9',
@@ -109,7 +112,7 @@ export const MODELS = {
   },
 
   AU491: {
-    id: 'AU491', driveLamp: ABOVE, pageShine: SEATS_A4, key: 'sedan', label: 'A4 sedan', tried: false, bumpers: true,
+    id: 'AU491', driveLamp: ABOVE, pageShine: SEATS_A4, ...ACROSS, key: 'sedan', label: 'A4 sedan', tried: false, bumpers: true,
     sums: {
       MEKKA_COMPASS_AU491: '07365d364e83e6cdc01599734919abdc0ac14b1b618ebfc5bd1bf56db43e1851',
       OPS_AU491: 'b1f0bc9ee135fd88047922456aa6f2d90d753b0fc08790eb4295813ae7b072e0',
@@ -156,7 +159,7 @@ export const MODELS = {
   },
 
   AU496: {
-    id: 'AU496', driveLamp: ABOVE, pageShine: SEATS_A4, key: 'allroad', label: 'A4 allroad', tried: false,
+    id: 'AU496', driveLamp: ABOVE, pageShine: SEATS_A4, ...ACROSS, key: 'allroad', label: 'A4 allroad', tried: false,
     sums: {
       MEKKA_COMPASS_AU496: 'c8188f9ab9fc78ccd8898fcfd86e2b77b50228758585deec89ea5bba4818c6ff',
       OPS_AU492: 'a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9',

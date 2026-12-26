@@ -1,7 +1,7 @@
 // WebGL2 preview of the car menu model with the MMI's own data: meshes, materials, textures, reflection
 // images and the lights of the two scenes. Shading is a per-pixel port of car_cubeMapShader and GlassShader
 // Reflections are looked up from the scene's ReflectionAdjustment point (REFL).
-import { viewMaterials, viewScene } from './carpics.js';
+import { fully, viewMaterials, viewScene } from './carpics.js';
 import { isGlass, MAT } from './kzb.js';
 
 const UNLIT = { [MAT.INTERIOR_BW]: 2, [MAT.INTERIOR_RGB]: 3 };
@@ -460,9 +460,9 @@ export class Preview {
 
   /** takes the pictures of the other screens in the present look, as cpuCamera in carpics.js */
   photographer(car, model, blackOptic) {
-    const { look } = this, materials = viewMaterials(look.materials, blackOptic);
+    const { look } = this, materials = [false, true].map((full) => viewMaterials(look.materials, blackOptic, full));
     return { dy: look.dy, small: model.small, view: (name, w, h, dy = look.dy) => {
-      this.look = { ...look, materials, dy };
+      this.look = { ...look, materials: materials[+fully(model, name)], dy };
       const scene = viewScene(car, model, name, h, dy);
       try { return { ...this.photo(scene, w, h, name === 'MAINWIZARD0'), lift: scene.lift }; } finally { this.look = look; }
     } };
