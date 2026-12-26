@@ -38,8 +38,9 @@ const A5 = { scene: 'A5', tint: 0.3, low: { max: 17, lean: 10, by: 4 }, rims: { 
 // the Q models: other materials (the numbers: see kzb.js), cladding, grille and rails in materials of their own
 // where a page's reflections are looked up from, moved: on the A4s' seats page the light met only the two ends of the sill, now it runs along it
 const SEATS_A4 = { Sitze: [0, -25, 0] };
-// drive select's first lamp, where the A5 has it: above the car. Audi has it behind the A4s, the Q5 and the Q7, whose bonnet is left in the shade
-const ABOVE = { pos: [-8, 60, 18], att: 0.8 };
+// drive select's first lamp. Audi has it behind the A4s, the Q5 and the Q7, whose bonnet is left in the shade. The A4s get the A5's, above the car.
+// On the Q5 and Q7 the MMI places it itself, whatever the file says (seen in Audi's software): there it is only made stronger
+const ABOVE = { pos: [-8, 60, 18], att: 0.8 }, STRONGER = { att: 1.4 };
 const SHADER = 'car_cubeMapShader/';
 const Q = { cladding: true, frame: [0, 0, 0, 0], rails: [], trims: [335], windows: [344], raise: ['HUD'] };      // raise: more pages on which a lowered car is raised, because the 3D door shows beside the picture
 const Q_MATS = { 298: 'car_surfaceShader/Q7_InteriorBWMaterial', 299: 'car_surfaceShader/Q7_InteriorRGBMaterial', 336: SHADER + 'CarLack_Shader', 337: SHADER + 'Q7_KunstoffMat',
@@ -375,7 +376,7 @@ export const MODELS = {
   },
 
   AU426: {
-    id: 'AU426', driveLamp: ABOVE, key: 'q5', label: 'Q5', tried: false,
+    id: 'AU426', driveLamp: STRONGER, key: 'q5', label: 'Q5', tried: false,
     sums: {
       MEKKA_COMPASS_AU426: 'ae95c9cdc083b383043475b4141e7bab9328b4536a1713e1c875026b0c7bc410',
       OPS_AU426: 'ce41f4572062634c2605aa1167d98050fd7994f2488ccdf3350c8a91b32a0541',
@@ -433,7 +434,7 @@ export const MODELS = {
   },
 
   AU736: {
-    id: 'AU736', driveLamp: ABOVE, key: 'q7', label: 'Q7', tried: false,
+    id: 'AU736', driveLamp: STRONGER, key: 'q7', label: 'Q7', tried: false,
     sums: {
       MEKKA_COMPASS_AU736: '83a1a77aad9c76defe4422bebb6a26d1e13499eb73f0b18a0d68bbc09b6b5a46',
       OPS_AU736: '8754ab0f033d9384e553b77a539686a35e000809b02a15e2d6df10c15120859b',

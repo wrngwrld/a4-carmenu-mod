@@ -484,7 +484,7 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
   });
   if (model.driveLamp) {
     const lamp = `/Scenes/${model.scene || 'B9'}_driveSelect/Point Light1`, [at] = car.record(lamp, P.SRT), [att] = car.record(lamp, P.LIGHT_ATT);
-    model.driveLamp.pos.forEach((v, k) => car.dv.setFloat32(at + 28 + 4 * k, v, true));
+    model.driveLamp.pos?.forEach((v, k) => car.dv.setFloat32(at + 28 + 4 * k, v, true));
     car.dv.setFloat32(att, model.driveLamp.att, true);
   }
   const moved = new Set();                      // two pages can share a value
