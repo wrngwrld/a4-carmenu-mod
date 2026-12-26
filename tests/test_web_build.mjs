@@ -772,6 +772,20 @@ if (part('light')) {
   check('the menus\' background in the installer', installer.includes('MENUO=' + MENU.sha + '\n') && readFileSync(root + 'rescue_card/Launcher/stuff.sh', 'utf8').includes('= ' + audi.length + ' ]'));
 }
 
+// a very low car is not cut off at the lower edge of the main menu's and the compass' picture; at stock height nothing moves
+if (part('kept')) for (const id of ['AU492', 'AU493']) {
+  const model = MODELS[id], bytes = new Uint8Array(readFileSync(`${root}files/CARMENU_${id}.orig.kzb`));
+  for (const [lowerCm, bumpers] of [[0, 'a4'], [40, 'a4'], ...(model.bumpers ? [[40, 'sline'], [40, 'rs4']] : [])]) {
+    const o = optionsFor(model, { ...DEFAULTS, bumpers, lowerCm }), camera = pictureCamera(baseCar(bytes, model, o, () => null, wheels), model, o);
+    for (const [view, file] of [['MAINWIZARD0', 'MAINWIZARD'], ['MEKKA_COMPASS0', 'MEKKA_COMPASS']]) {
+      const [w, h] = model.pictures[file][0].size, { data, lift } = camera.view(view, w, h);
+      let last = 0;
+      for (let x = 0; x < w; x++) if (data[4 * ((h - 1) * w + x) + 3] > 0.5) last++;
+      check(`${id} ${bumpers}, ${o.lowerCm} cm lower: ${view} is whole at the bottom`, lowerCm ? last === 0 && lift < 9 : lift === 0, `${last} pixels in the last row, lift ${lift}`);
+    }
+  }
+}
+
 if (!pass) { console.log('nothing was tested'); fail++; }
 console.log(`web build${ONLY ? ' ' + ONLY : ''}: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

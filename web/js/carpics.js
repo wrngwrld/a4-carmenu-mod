@@ -11,6 +11,7 @@ import { clamp01, polyMask } from './raster.js';
 const EYE = [18.2, 3.6, 4.5], TURN = 92, TILT = -7.7, LIGHTS = 'Aussenbeleuchtung';
 const SHINE = { MAINWIZARD0: [31.2, -4.4, 24.5], MEKKA_COMPASS0: [18.2, 1.6, 4.5], OPS0: [25.2, 0.1, 16.5], OPS1: [30, -20, 4.5],
   OPS2: [30, -20, 4.5], ARA0: [18.2, 3.6, 4.5], boot: [18.2, 3.6, 4.5] };
+const LIFTED = ['MAINWIZARD0', 'MEKKA_COMPASS0'];
 const GAIN = { [MAT.PAINT]: 0.5, [MAT.ALU]: 0.5, [MAT.PLASTIC]: 0.3, [MAT.PLASTIC_DARK]: 0.3 }, REAR = 1.6;      // reflections; rear lights' brightness
 
 const rad = (a) => (a * Math.PI) / 180;
@@ -19,15 +20,22 @@ const C = [[cy, sy * sx, sy * cx], [0, cx, -sx], [-sy, cy * sx, cy * cx]];      
 
 /**
  * The view `name` of models.js in the car menu's scene: {R (3 x 3, by rows), t: the car's place; C: the camera's
- * directions (columns right, up, back), eye; F, cx, cy: focal length and middle in pixels; lights, body, glass; soft: with soft reflections}
+ * directions (columns right, up, back), eye; F, cx, cy: focal length and middle in pixels; lights, body, glass; soft: with soft reflections;
+ * lift: how many pixels higher than in Audi's picture}. h: the picture's height, low: how far the body is lowered
  */
-export function viewScene(car, model, name) {
+export function viewScene(car, model, name, h = 0, low = 0) {
   // M: rows right, up, forward (each with its offset); side: the picture lies on its side, the light stays with the car
   const { M, F, cx: mx, cy: my, side } = model.views[name], page = carPages(car).find((p) => p.id === LIGHTS), rows = side ? [M[1], M[0].map((v) => -v), M[2]] : M;
   const R = [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => C[i][0] * rows[0][j] + C[i][1] * rows[1][j] - C[i][2] * rows[2][j]));
   const t = [0, 1, 2].map((i) => C[i][0] * rows[0][3] + C[i][1] * rows[1][3] - C[i][2] * rows[2][3] + EYE[i]);
   const at = (p) => [0, 1, 2].map((i) => R[3 * i] * p[0] + R[3 * i + 1] * p[1] + R[3 * i + 2] * p[2] + t[i]);
-  return { R, t, C: C.flatMap(([r, u, b]) => (side ? [-u, r, b] : [r, u, b])), eye: EYE, F, cx: mx, cy: my,
+  // Audi's pictures of the A4s end right below the tyres: the front of a very low car reaches further down, so it goes up by that much
+  let lift = 0;
+  if (low && LIFTED.includes(name)) {
+    const { positions: p, count } = car.mesh('Exterior'), [, u, f] = rows, y = (v, a) => v[0] * a[0] + v[1] * a[1] + v[2] * a[2] + v[3];
+    for (let i = 0; i < count; i++) { const a = [p[3 * i], p[3 * i + 1] + low, p[3 * i + 2]]; lift = Math.max(lift, my - (F * y(u, a)) / y(f, a) + 0.5 - h); }
+  }
+  return { R, t, C: C.flatMap(([r, u, b]) => (side ? [-u, r, b] : [r, u, b])), eye: EYE, F, cx: mx, cy: my - lift, lift,
     lights: car.lights('carMenu').map((l, i) => ({ ...l, pos: at(page.lights[i].pos), att: page.lights[i].att })),
     body: SHINE[name], soft: name.startsWith('OPS'), glass: page.glass.map((v, i) => v + EYE[i]) };
 }
@@ -66,14 +74,15 @@ export function cpuCamera(car, model, look, blackOptic) {
   const drawn = { materials: viewMaterials(look.materials, blackOptic), rgb: car.image('ATLAS_RGB').img, cube, cubeWindow,
     atlas: { width: S, height: S, channels: atlasBW.length > S * S ? 3 : 1, data: atlasBW } };
   return { dy, small: model.small, view(name, w, h, low = dy) {
-    const { R, t, C: K, eye, F, cx: mx, cy: my, soft, ...scene } = viewScene(car, model, name);
+    const { R, t, C: K, eye, F, cx: mx, cy: my, soft, lift, ...scene } = viewScene(car, model, name, h, low);
     const turn = (p) => [R[0] * p[0] + R[1] * p[1] + R[2] * p[2], R[3] * p[0] + R[4] * p[1] + R[5] * p[2], R[6] * p[0] + R[7] * p[1] + R[8] * p[2]];
-    return drawCar({ meshes, w, h, ss: w * h < 40000 ? 4 : w * h < 100000 ? 3 : 2, look: { ...drawn, cube: soft ? cubeSoft : cube, dy: low }, scene: { ...scene, eye, turn,
+    const drawing = drawCar({ meshes, w, h, ss: w * h < 40000 ? 4 : w * h < 100000 ? 3 : 2, look: { ...drawn, cube: soft ? cubeSoft : cube, dy: low }, scene: { ...scene, eye, turn,
       place: (p) => { const q = turn(p); return [q[0] + t[0], q[1] + t[1], q[2] + t[2]]; },
       project: (p) => {
         const a = p[0] - eye[0], b = p[1] - eye[1], c = p[2] - eye[2], z = -(K[2] * a + K[5] * b + K[8] * c);
         return [mx + (F * (K[0] * a + K[3] * b + K[6] * c)) / z, my - (F * (K[1] * a + K[4] * b + K[7] * c)) / z, z];
       } } });
+    return { ...drawing, lift };
   } };
 }
 
@@ -168,9 +177,9 @@ function affine([[x0, y0], [x1, y1], [x2, y2]], b) {
 
 function mainMenu(camera, model, img, blackOptic) {
   const { width: w, height: h } = img, { scale, dx, dy } = model.menu;
-  const { data, lamps } = camera.view('MAINWIZARD0', w, h);
+  const { data, lamps, lift } = camera.view('MAINWIZARD0', w, h);
   const [k, kx, ky] = camera.small?.MAINWIZARD0 || [1, 0, 0];                 // the car drawn smaller than Audi's
-  const put = ([x, y]) => [scale * x + dx, scale * y + dy], now = ([x, y]) => [k * x + kx, k * y + ky], low = -camera.dy * DOWN * scale * k;
+  const put = ([x, y]) => [scale * x + dx, scale * y + dy], now = ([x, y]) => [k * x + kx, k * y + ky], low = -camera.dy * DOWN * scale * k - lift;
   const audi = (x, y, c) => {
     const x0 = Math.floor(x - 0.5), y0 = Math.floor(y - 0.5), fx = x - 0.5 - x0, fy = y - 0.5 - y0;
     const px = (a, b) => (a >= 0 && b >= 0 && a < w && b < h ? img.data[4 * (b * w + a) + c] / 255 : 0);

@@ -463,7 +463,8 @@ export class Preview {
     const { look } = this, materials = viewMaterials(look.materials, blackOptic);
     return { dy: look.dy, small: model.small, view: (name, w, h, dy = look.dy) => {
       this.look = { ...look, materials, dy };
-      try { return this.photo(viewScene(car, model, name), w, h, name === 'MAINWIZARD0'); } finally { this.look = look; }
+      const scene = viewScene(car, model, name, h, dy);
+      try { return { ...this.photo(scene, w, h, name === 'MAINWIZARD0'), lift: scene.lift }; } finally { this.look = look; }
     } };
   }
 
