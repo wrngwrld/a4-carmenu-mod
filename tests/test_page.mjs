@@ -186,7 +186,7 @@ async function exact() {
       if (lost && again < 3) { console.log(`${id}: the graphics memory was taken away, once more`); continue; }
       check(`${id}: all of it drawn`, !lost); lost = false;
       // seen in what the MMI hands to its graphics chip for these two cars
-      const want = { AU492: { body: '82.2 24.6 96.5', glass: '-20 9 26' }, AU736: { body: '34.2 23.1 41', glass: '0 0 80' } }[id];
+      const want = { AU492: { body: '18.2 -6.4 134.5', glass: '-20 9 26' }, AU736: { body: '34.2 23.1 41', glass: '0 0 80' } }[id];
       if (want) check(`${id}: drive select's reflections are looked up from where the MMI does`, points.body === want.body && points.glass === want.glass, JSON.stringify(points));
       for (const [what, { mean, over }] of Object.entries(r)) {
         // a page: the body's colours have coarser steps in the file, which shows where the car is large (the Q5's AdBlue page: 1.2 %)

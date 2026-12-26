@@ -3,7 +3,7 @@
 //   audisProgram: the car drawn by the programs that are in the car's own file (Materials/.../Vertex Shader, Fragment Shader). The MMI has
 //   them compiled; their text is GLSL for OpenGL ES 2, which a browser understands as it is
 import { materials, reflections } from '../web/js/build.js';
-import { carPicture } from '../web/js/carpics.js';
+import { carPicture, multiplied } from '../web/js/carpics.js';
 import { CarFile } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { carPages } from '../web/js/pages.js';
@@ -83,7 +83,7 @@ export function pictures(list, cameras, model, opts) {
   return Object.fromEntries(list.map((p) => {
     const ch = p.img.channels, rgba = cameras.map((c) => carPicture(c, model, p, opts.blackOptic)), on = [[], []];
     for (let i = 0; i < p.img.width * p.img.height; i++) {
-      const alpha = rgba.map((d) => (ch === 4 ? d[4 * i + 3] / 255 : 1));
+      const alpha = rgba.map((d) => (ch === 4 && !multiplied(p.img) ? d[4 * i + 3] / 255 : 1));
       if (alpha[0] || alpha[1]) rgba.forEach((d, k) => on[k].push(...[0, 1, 2].map((c) => d[ch * i + c] * alpha[k]), 0));          // on black, as in the MMI
     }
     return ['picture ' + p.id, compare(...on, 24)];

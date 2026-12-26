@@ -773,6 +773,21 @@ if (part('light')) {
   check('the menus\' background in the installer', installer.includes('MENUO=' + MENU.sha + '\n') && readFileSync(root + 'rescue_card/Launcher/stuff.sh', 'utf8').includes('= ' + audi.length + ' ]'));
 }
 
+// the slider for the reflections: in every car's file, and every paint starts at all of it
+if (part('kept')) for (const model of Object.values(MODELS)) {
+  const read = (n) => new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`)), bytes = read('CARMENU_' + model.id);
+  const cube = async (o) => { const full = optionsFor(model, { ...DEFAULTS, wheels: 'a4', rimSize: model.rims?.start || DEFAULTS.rimSize, ...o }); return new CarFile(await buildCarmenu(bytes, model, full, baseCar(bytes, model, full, () => null, wheels)), model).material(MAT.PAINT).cube[0]; };
+  const [none, half, all, black] = [await cube({ shine: 0 }), await cube({ shine: 0.5 }), await cube({ shine: 1 }), await cube({})];
+  check(`${model.label}: the reflections follow the slider`, none === 0 && Math.abs(half / all - 0.5) < 1e-4 && black === all, [none, half, all, black].join());
+}
+// the main menu's picture is kept as Audi keeps it: colours multiplied with the alpha, or its edge is a dotted white line in the MMI
+if (part('kept')) for (const model of Object.values(MODELS)) {
+  const o = optionsFor(model, { ...DEFAULTS, paint: '#ffffff' }), read = (n) => new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`));
+  const p = pictures(read(model.fileOf.MAINWIZARD), model, 'MAINWIZARD')[0], d = carPicture(pictureCamera(baseCar(read('CARMENU_' + model.id), model, o, () => null, wheels), model, o), model, p, false);
+  let above = 0;
+  for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) > d[i + 3]) above++;
+  check(`${model.label}: no colour above its alpha in the main menu's picture`, above === 0, above);
+}
 // a very low car is not cut off at the lower edge of the main menu's and the compass' picture; at stock height nothing moves
 if (part('kept')) for (const id of ['AU492', 'AU493']) {
   const model = MODELS[id], bytes = new Uint8Array(readFileSync(`${root}files/CARMENU_${id}.orig.kzb`));

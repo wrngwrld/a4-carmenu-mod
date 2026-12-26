@@ -101,8 +101,27 @@ function pixels(data) {
   return out;
 }
 
-/** one of the pictures (as from pictures() in build.js) in this look: its new pixels */
-export function carPicture(camera, model, { img, id, kind }, blackOptic) {
+const isMultiplied = new WeakMap();
+/** does Audi keep the colours of this picture multiplied with the alpha? The MMI shows it as it is kept: a bright edge that is not multiplied becomes a
+ *  dotted white line. In all main menu pictures and most others no colour is above its alpha; a few have them unmultiplied */
+export function multiplied(img) {
+  if (img.channels !== 4) return false;
+  if (!isMultiplied.has(img)) {
+    let edge = 0, above = 0;
+    for (let i = 0, d = img.data; i < d.length; i += 4) if (d[i + 3] && d[i + 3] < 255) { edge++; if (Math.max(d[i], d[i + 1], d[i + 2]) > d[i + 3] + 2) above++; }
+    isMultiplied.set(img, above < 0.02 * edge);
+  }
+  return isMultiplied.get(img);
+}
+
+/** one of the pictures (as from pictures() in build.js) in this look: its new pixels, kept as Audi keeps them */
+export function carPicture(camera, model, picture, blackOptic) {
+  const out = drawPicture(camera, model, picture, blackOptic);
+  if (multiplied(picture.img)) for (let i = 0; i < out.length; i += 4) if (out[i + 3] < 255) for (let c = 0; c < 3; c++) out[i + c] = Math.round((out[i + c] * out[i + 3]) / 255);
+  return out;
+}
+
+function drawPicture(camera, model, { img, id, kind }, blackOptic) {
   const { width: w, height: h } = img;
   if (kind === 'main') return mainMenu(camera, model, img, blackOptic);
   if (kind === 'ara') return trailer(camera, img);
@@ -131,14 +150,14 @@ function covered(camera, id, w, h) {
 /** main menu and compass of the other cars: Audi's shadow and reflection on the ground stay, with the new car on top. Where Audi's
  *  car was and the new one is not, the ground is the one below it; next to the car nothing is left over. */
 function onGround(camera, id, img) {
-  const { width: w, height: h, data: was } = img, { data } = camera.view(id, w, h), old = covered(camera, id, w, h);
+  const { width: w, height: h, data: was } = img, { data } = camera.view(id, w, h), old = covered(camera, id, w, h), kept = multiplied(img);
   const out = new Float32Array(4 * w * h), bottom = Math.floor(0.5 * h);
   for (let x = 0; x < w; x++) {
     let ground = 0;                             // the shadow's strength, from the bottom up
     for (let y = h - 1; y >= 0; y--) {
       const i = y * w + x, a = data[4 * i + 3];
       let g = 0, c = [0, 0, 0];
-      if (old[i] < 0.02) { g = was[4 * i + 3] / 255; c = [0, 1, 2].map((k) => (was[4 * i + k] / 255) * g); if (y < bottom || Math.max(...c) > 0.25) { g = 0; c = [0, 0, 0]; } ground = g; }
+      if (old[i] < 0.02) { g = was[4 * i + 3] / 255; c = [0, 1, 2].map((k) => (was[4 * i + k] / 255) * (kept ? 1 : g)); if (y < bottom || Math.max(...c) > 0.25) { g = 0; c = [0, 0, 0]; } ground = g; }
       else if (y >= bottom) g = ground;
       for (let k = 0; k < 3; k++) out[4 * i + k] = data[4 * i + k] + c[k] * (1 - a);
       out[4 * i + 3] = a + g * (1 - a);

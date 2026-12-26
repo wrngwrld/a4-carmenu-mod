@@ -18,6 +18,7 @@ import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, toHal
 export const DEFAULTS = {
   paint: '#000000',        // body colour
   gloss: 0.75,             // the paint's reflections: how strong and how sharp
+  shine: 1,                // how strong the paint's reflections are, 0 to 1
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
   wheels: 'rotor',         // rim design: 'a4' (Audi's for this car) | an own one (OWN in wheels.js) | another car's (RIMS in rims.js; 'a5' in the A4s: with its tyre)
   rimSize: 20,             // inches, see rimSize in wheels.js
@@ -70,8 +71,8 @@ function paintModel(opts) {
   // hardly shows, but it would take light from the headlights
   const a = 0.22 + 0.18 * (1 - max) ** 2 + 0.76 * white, d = 1 - 0.8 * white;
   const shine = opts.gloss < 0.55 ? (0.96 * opts.gloss) / 0.55 : 0.96 + 0.2 * (opts.gloss - 0.55);
-  const k = shine * (0.74 - 0.14 * sat - 0.36 * white);         // what is reflected is white: on a colour less of it, or that turns milky
-  return { paint: rgb ? c : [max, max, max], rgb, white, ambient: [a, a, a], diffuse: [d, d, Math.min(1, d + 0.02)], cube: [k, k, k + 0.02 * shine],
+  const k = (opts.shine ?? 1) * shine * (0.74 - 0.14 * sat - 0.36 * white);         // what is reflected is white: on a colour less of it, or that turns milky
+  return { paint: rgb ? c : [max, max, max], rgb, white, ambient: [a, a, a], diffuse: [d, d, Math.min(1, d + 0.02)], cube: [k, k, k + 0.02 * (opts.shine ?? 1) * shine],
     lamps: [0.08, 0.08, 0.08] };                               // the lamps' own spots are soft and grey: their light is in the reflections
 }
 

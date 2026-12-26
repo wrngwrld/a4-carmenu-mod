@@ -38,7 +38,7 @@ screenshots from the car: they match nearly pixel for pixel.
 
 | Option | What you can have |
 |---|---|
-| **Paint** | eight presets or any colour, from satin to high gloss |
+| **Paint** | eight presets or any colour, from satin to high gloss, with weak or strong reflections |
 | **Black optic** | rings, badges, window trim, roof rails and grille frame in gloss black |
 | **Rims** | nine designs in every size from 17 to 23 inch (Q2 to 22, Q5 and Q7 to 24) |
 | **Bumpers** | Audi's standard ones, S line, or RS4 with its wide wings (A4 Avant and sedan) |
