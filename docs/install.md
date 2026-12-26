@@ -11,7 +11,7 @@ time takes about 30 minutes.
 ## 1. Download the latest release
 
 From [**Releases**](https://github.com/wrngwrld/mmi-car-customizer/releases) download these two zips and unzip them. For a car
-other than the A4 Avant and sedan take v1.5 or its test version (*v1.5-beta…*):
+other than the A4 Avant and sedan it has to be v1.5 or newer:
 
 - `a4carmenu-sd-card-….zip`: the installer for your M.I.B. card
 - `a4carmenu-rescue-card-….zip`: the rescue card (step 3)

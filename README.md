@@ -27,7 +27,7 @@ driver's seat.
 
 Screenshots taken on the MMI of an A4 Avant. The other pictures on this page are from the customizer's preview, which
 draws the MMI's own 3D model with its own materials and lights, or from Audi's own MMI software running on a computer, where
-the text below them says so. Drive select and 23 pages of the car menu were compared with
+the text below them says so. Drive select and 25 pages of the car menu were compared with
 screenshots from the car: they match nearly pixel for pixel.
 
 ## What you can change
@@ -101,16 +101,16 @@ Left- and right-hand drive. Not the plug-in hybrids of the Q5 and Q7 (e-tron): t
 *All nine cars in Audi's own MMI software, running on a computer. Only the A4 Avant has been tried in a real car so far.*
 
 **What has been tried in a real car so far:** an A4 Avant with an iPhone, from the PIN to the restart, with several paints, black
-optic, the A5's rims, 5-Y-spoke and Rotor, lowered, and with the boot animation. The S line and RS4 bumpers, the newer rims, the Tools page
-and the other cars have not been in a car yet.
+optic, S line bumpers, the A5's rims, 5-Y-spoke, Rotor and 5-twin-spoke, lowered down to the ground, with the boot animation and
+screenshots from the Tools page. The RS4 bumpers, the other rims and the other cars have not been in a car yet.
 
 **You have one of the others? You can help.** Try it and [tell us how it went](https://github.com/wrngwrld/mmi-car-customizer/issues),
 best with a few screenshots from the Tools page. A different model or firmware? Run
 [only the backup](docs/install.md#2-copy-the-original-files-from-your-car-backup-mode), which changes nothing, and
 [post its log](https://github.com/wrngwrld/mmi-car-customizer/issues/new?template=my-car.yml).
 
-> **Which version?** Every car besides the A4 Avant and sedan, and the Tools page, need **v1.5**. While that is not finished,
-> take its test version (*v1.5-beta…*, marked *Pre-release*) from [Releases](https://github.com/wrngwrld/mmi-car-customizer/releases).
+> **Which version?** Every car besides the A4 Avant and sedan, and the Tools page, need **v1.5** or newer from
+> [Releases](https://github.com/wrngwrld/mmi-car-customizer/releases).
 
 ## Before you start
 

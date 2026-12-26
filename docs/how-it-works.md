@@ -114,7 +114,7 @@ a place that shows hardly any. They get the Coupé's and the right-hand drive Q5
 The shader itself stays as it is. Its text is in the file, but beside it is the compiled program for the MMI's graphics chip, which is
 probably what runs; a mistake there could keep the MMI from starting.
 
-**Is the preview what the MMI shows?** Four steps, two of them are tests (`tests/test_page.mjs exact`, with `tests/exact_view.js`):
+**Is the preview what the MMI shows?** Five steps, two of them are tests (`tests/test_page.mjs exact`, with `tests/exact_view.js`):
 
 1. The finished file, drawn just as it is, looks like the preview, on every page of the car menu and on all nine cars: the same in
    black, about 0.2 of 255 levels apart in colours, whose texture has to be packed a little coarser.
@@ -124,6 +124,8 @@ probably what runs; a mistake there could keep the MMI from starting.
    0 to 1 levels apart, from black to the brightest reflection. Edges differ, because the MMI smooths them in its own way.
 4. All nine cars in Audi's own MMI software running on a computer (not part of this repository), 265 pages of the car menu: 1.2 of 255
    levels apart on average, edges included. The pages for right-hand drive were looked at in the same way.
+5. v1.5-beta10 in a real A4 Avant (green, S line, 20 cm lower): screenshots of drive select and 25 pages of the car menu are 1.5 of 255 levels
+   apart from the preview on average, edges included; for half of all pixels it is 0 to 1.
 
 **Rim design (`web/js/wheels.js`).** The firmware has five rim designs, one per model family (A4, A5, Q2, Q5,
 Q7). The A5's wheel mesh (`AU493_Wheels` in `CARMENU_AU493.kzb`: 13520 vertices, 1280 tyre and 5176 rim
