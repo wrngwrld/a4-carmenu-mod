@@ -56,7 +56,7 @@ needs a second SD card and your car's files from step 2.
    is unless you choose one). The preview shows drive select, every page of the car menu, or the car from all sides. Hold
    **Hold for stock** to compare with Audi's original. Below are the pictures of the other screens. *Save this view as a
    picture* saves what you see, to share it.
-4. **3 SD card package:** *Build package* takes a few seconds on a computer, about half a minute on a phone. Then *Download zip*.
+4. **3 SD card package:** *Build package* takes a few seconds. Then *Download zip*.
 
 You can also run the page from a copy of this repository: open a terminal in its folder, start a small web server with
 `python3 -m http.server 8000` (Windows: `py -m http.server 8000`) and open **http://localhost:8000/web/**.

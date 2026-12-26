@@ -114,14 +114,16 @@ a place that shows hardly any. They get the Coupé's and the right-hand drive Q5
 The shader itself stays as it is. Its text is in the file, but beside it is the compiled program for the MMI's graphics chip, which is
 probably what runs; a mistake there could keep the MMI from starting.
 
-**Is the preview what the MMI shows?** Three steps, two of them are tests (`tests/test_page.mjs exact`, with `tests/exact_view.js`):
+**Is the preview what the MMI shows?** Four steps, two of them are tests (`tests/test_page.mjs exact`, with `tests/exact_view.js`):
 
-1. The finished file, drawn just as it is, looks like the preview: the same in black, about 0.2 of 255 levels apart in colours,
-   whose texture has to be packed a little coarser.
+1. The finished file, drawn just as it is, looks like the preview, on every page of the car menu and on all nine cars: the same in
+   black, about 0.2 of 255 levels apart in colours, whose texture has to be packed a little coarser.
 2. The preview's program for the car draws what Audi's own draws. Its text from the car's file runs in the browser as it is:
    fewer than one in ten thousand pixels differ, on all nine cars.
 3. A file that was in a real car, rebuilt with the same checksum, against that car's screenshots (drive select and parking aid): the paint is
    0 to 1 levels apart, from black to the brightest reflection. Edges differ, because the MMI smooths them in its own way.
+4. All nine cars in Audi's own MMI software running on a computer (not part of this repository), 265 pages of the car menu: 1.2 of 255
+   levels apart on average, edges included. The pages for right-hand drive were looked at in the same way.
 
 **Rim design (`web/js/wheels.js`).** The firmware has five rim designs, one per model family (A4, A5, Q2, Q5,
 Q7). The A5's wheel mesh (`AU493_Wheels` in `CARMENU_AU493.kzb`: 13520 vertices, 1280 tyre and 5176 rim
@@ -266,8 +268,8 @@ All but `test_release.sh` need the `.kzb` files (build them first); the customiz
   is lowered, together with the floor, so that it fits; the body still sits lower over the wheels. The
   ready-made look does not: there the pictures sit about 10 pixels too high.
 - Some of these pictures contain bits of the stock car's silver paint or chrome. Packages from the customizer take
-  them out or give them your look, on nine pages (listed in `doors` in `web/js/models.js`; the other cars have their own, fewer); chrome trim only with
-  black optic. The ready-made look leaves them. The see-through car on *Tyre pressure* stays grey, and the silver
+  them out or give them your look, in the pictures for left- and for right-hand drive (measured for every car, listed in `doors` in
+  `web/js/models.js`); chrome trim only with black optic. The ready-made look leaves them. The see-through car on *Tyre pressure* stays grey, and the silver
   cars on the parking aid, cruise control, distance warning and traffic jam pages are other cars.
 - Not shown: the plug-in hybrid's consumption page (no A4 has it) and the right-hand drive pictures.
 

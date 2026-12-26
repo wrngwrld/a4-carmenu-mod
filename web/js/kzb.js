@@ -118,6 +118,12 @@ export class CarFile {
     return img.slice(IMAGES.length);
   }
 
+  /** a layer's picture (name as for image(), null: none): most have a texture with it, some of the Q2's the picture itself */
+  layerPicture(path) {
+    const own = this.has(path, 'ImageLayerImage') && this.ref[this.dv.getUint32(this.record(path, 'ImageLayerImage')[0], true)];
+    return this.textureOf(path, 'ImageLayerTexture') || (own ? own.slice(IMAGES.length) : null);
+  }
+
   /** where the texture records of a picture (name as for image()) are: seven numbers, the third is the filter (1: plain, 2: with smaller
    *  copies), the sixth how sharp it stays at a slant (0 to 8 in Audi's files) */
   texturesOf(name) {
@@ -146,6 +152,7 @@ export class CarFile {
       diffuse: this.prop(p, P.DIFFUSE).slice(0, 3), ambient: this.prop(p, P.AMBIENT).slice(0, 3),
       cube: this.prop(p, P.CUBEMAP).slice(0, 3), spec: this.prop(p, P.SPECULAR).slice(0, 3),
       exp: this.prop(p, P.SPEC_EXP)[0], window: this.cube(id)?.name !== this.cube(MAT.PAINT).name,          // window: which reflections
+      at: this.has(p, 'ReflectionAdjustment') ? this.prop(p, 'ReflectionAdjustment').slice(0, 3) : [0, 0, 0],          // from where, on parts whose node does not say it: the wheels
     };
     if (isGlass(id)) {
       m.blend = this.prop(p, P.GLASS_OPACITY)[0];
@@ -162,7 +169,7 @@ export class CarFile {
       att: this.prop(n, P.LIGHT_ATT)[0] }));
   }
 
-  /** where drive select's reflections are looked up from: [body, glass] (before the car's own + (18.2, 3.6, 4.5)) */
+  /** where drive select's reflections are looked up from: [body, glass] (render.js adds what the car's node adds) */
   driveReflections() { return ['Exterior', 'Glas'].map((_, i) => this.prop(this.model.nodes[i], 'ReflectionAdjustment_DS').slice(0, 3)); }
 
   /** how large drive select shows the car: the Q models a little smaller than the A4 and A5 */
@@ -181,6 +188,15 @@ export class CarFile {
     const png = this.buf.subarray(start, start + size);
     return { off: start, length: size, png, img: decodePng(png) };
   }
+
+  /** how sharp a texture is kept where it is seen at a slant (anisotropy; 0: not at all) */
+  slantOf(name) { return this.dv.getFloat32(this.body('/Textures/' + name)[0] + 20, true); }
+
+  /** a picture's width, without unpacking it (PNG) */
+  widthOf(name) { return this.dv.getUint32(this.body(IMAGES + (this.model.images[name] || name))[0] + 16); }
+
+  /** width and height of a plane */
+  planeSize(name) { const [at, size] = this.body(name); return [16, 12].map((k) => this.dv.getFloat32(at + size - k, true)); }
 
   /** byte layout of a mesh: where the vertices and the index lists are (for in-place edits).
    *  name: Exterior, Glas, Interior, Tires, Reflection (as in models.js), or the file's own name */

@@ -125,6 +125,18 @@ check "read-only card: no noise" "$(grep -c -i 'create\|denied' "$T/out")" 0
 check "read-only card: restored" "$(all orig)" yes
 chmod u+w "$T/card" "$LOG"
 
+# the list of what this card installed cannot be written (a folder is in its place): nothing is changed, or the next look would refuse these files
+rm -f "$BK/installed_sha256.txt"; mkdir "$BK/installed_sha256.txt"
+check "no list rc" "$(run install)" 1
+check "no list: unchanged" "$(all orig)" yes
+check "no list: says so" "$(grep -c 'the card cannot be written' "$T/out")" 1
+rmdir "$BK/installed_sha256.txt"
+check "with a list again rc" "$(run install)" 0
+check "every file is on it once" "$(sort "$BK/installed_sha256.txt" | uniq | wc -l | tr -d ' ') $(wc -l < "$BK/installed_sha256.txt" | tr -d ' ')" "5 5"
+check "install again rc, list" "$(run install)" 0
+check "and not longer" "$(wc -l < "$BK/installed_sha256.txt" | tr -d ' ')" 5
+stock
+
 # main menu file swapped in but not verifying afterwards: its original must be put back
 cat > "$T/liar" <<LIAR
 #!/bin/sh

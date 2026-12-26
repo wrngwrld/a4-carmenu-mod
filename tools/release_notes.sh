@@ -22,6 +22,8 @@ DL=https://github.com/$REPO/releases/download/$TAG
 
 ## 📲 How to install or update
 
+**You install this at your own risk:** [what can go wrong, and how to prepare](https://github.com/$REPO#before-you-start). No warranty, and no liability as far as the law allows.
+
 **📱 From your phone (the easy way)**
 
 1. Download [a4carmenu-wifi-card-$TAG.zip]($DL/a4carmenu-wifi-card-$TAG.zip) and copy the contents of its \`mod\` folder into the \`mod\` folder on your M.I.B. SD card.
@@ -43,7 +45,7 @@ The [step-by-step guide](https://github.com/$REPO#step-by-step) explains every s
 
 Use the Wi-Fi card, or build a new package in the [customizer](https://wrngwrld.github.io/mmi-car-customizer/) and install it over the one you have. Your backup stays.
 
-Only for the Audi A4 (B9), A5 (F5), Q2, Q5 (FY) and Q7 (4M) with firmware \`MHI2Q_ER_AUG22_P5092_MU1329\`. Unofficial, at your own risk.
+Only for the Audi A4 (B9), A5 (F5), Q2, Q5 (FY) and Q7 (4M) with firmware \`MHI2Q_ER_AUG22_P5092_MU1329\`. Not made, checked or supported by Audi.
 T
     if [ -n "$prev" ]; then
         printf '\n[All changes since %s](https://github.com/%s/compare/%s...%s)\n' "$prev" "$REPO" "$prev" "$TAG"

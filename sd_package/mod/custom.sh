@@ -487,6 +487,8 @@ put() {
     return 0
 }
 
+noted() { grep "^$n $WANT\$" "$INSTALLED" >/dev/null 2>&1; }
+
 mount -uw /mnt/app 2>/dev/null || true
 for n in $NAMES; do
     info $n
@@ -494,7 +496,10 @@ for n in $NAMES; do
     TARGET=$TDIR/$n.kzb
     # Already right: skip.  (A restore over an original still writes: that is the test run.)
     [ "$MODE" = install ] && [ "$(sha "$TARGET")" = "$WANT" ] && { say "$n: already up to date"; continue; }
-    [ "$MODE" = install ] && { mkdir -p "$BK"; ( echo "$n $WANT" >> "$INSTALLED" ) 2>/dev/null; }   # before the write
+    if [ "$MODE" = install ] && ! noted; then       # before the write: a file that is not on this list would be refused by the next look
+        mkdir -p "$BK" 2>/dev/null; ( echo "$n $WANT" >> "$INSTALLED" ) 2>/dev/null
+        noted || { say "FAILED: the card cannot be written (locked or full?). $n and the files after it were not changed."; exit 1; }
+    fi
     put "$SRC" "$WANT"
     case $? in
         0) say "$n: written and checked" ;;

@@ -33,11 +33,10 @@ let model, opts, originals = {}, car, pages, drive, preview, hasStock = false, p
 
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 const hashes = {};                 // checksums asked for: number -> what waits for it
-let asked = 0, hashed = 0, builder = null;
+let hashed = 0, builder = null;
 worker.onmessage = ({ data: m }) => {
   if (m.hashed) { hashes[m.hashed](m.sha); delete hashes[m.hashed]; }
-  else if (m.ready) { if (m.ready === asked) shapeReady(m); }
-  else if (m.error && m.of === 'preview') { $('busy').hidden = true; $('caption').textContent = 'No preview: ' + m.error; }
+  else if (m.ready || (m.error && m.of === 'preview')) shapeReady(m);
   else builder?.(m);
 };
 worker.onerror = (e) => builder?.({ error: e.message || 'worker failed' });
@@ -211,21 +210,31 @@ let cubes = {};                    // the reflection images: only gloss and bump
 const cubesFor = (o) => ({ ...(cubes[o ? `${o.gloss} ${o.bumpers}` : 'stock'] ||= reflections(car, o)), floor: floor ||= driveFloor() });
 let floor;                         // drive select's
 
-let shape = {}, shown = '';        // the meshes with the chosen wheels and bumpers, and which the graphics card has
-const shapeOf = (o) => `${o.wheels} ${o.rimSize} ${o.bumpers} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean
-/** asks the worker for the chosen wheels and bumpers, if the preview does not have them yet */
+let shape = {}, shown = '', making = '';        // the meshes with the chosen wheels and bumpers; which of them the graphics card has, and which the worker is at
+const shapeOf = (o) => `${model.id} ${o.wheels} ${o.rimSize} ${o.bumpers} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean
+/** asks the worker for the chosen wheels and bumpers, if the preview does not have them yet. One order at a time: a slider gives dozens of them,
+ *  and in the car each takes seconds */
 function askShape() {
-  if (shown === shapeOf(opts)) return;
-  $('busy').hidden = false;
-  worker.postMessage({ prepare: { id: ++asked, car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, lowerCm: opts.lowerCm } } });
-}
-function shapeReady({ shape: of, tires, exterior, body, region }) {
-  $('busy').hidden = true;
+  const want = shapeOf(opts);
   if (!preview.setBody) return;
-  shape = { Tires: tires, Exterior: exterior }; shown = shapeOf(of);
-  if (!comparing) setShape(shape);
-  preview.setBody('look', body, region);
-  repaint();
+  $('busy').hidden = shown === want;
+  if (shown === want || making) return;
+  making = want;
+  worker.postMessage({ prepare: { car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, lowerCm: opts.lowerCm } } });
+}
+/** the worker's answer. What has been chosen since is next */
+function shapeReady({ ready: id, error, tires, exterior, body, region }) {
+  const made = making, want = car && shapeOf(opts);
+  making = '';
+  if (error && made === want) { $('busy').hidden = true; $('caption').textContent = 'No preview: ' + error; return; }
+  if (!car) return;                          // another car was chosen, and its files are not here yet
+  if (id === model.id && shown !== want) {
+    shape = { Tires: tires, Exterior: exterior }; shown = made;
+    if (!comparing) setShape(shape);
+    preview.setBody('look', body, region);
+    repaint();
+  }
+  askShape();
 }
 
 const setShape = (meshes) => { for (const [name, m] of Object.entries(meshes)) preview.setMesh(name, m); };
@@ -353,7 +362,7 @@ function start() {
   if (preview.look) preview.look.materials = null;          // nothing is drawn before the paint is there
   preview.setLook({ ...cubesFor(opts), lights, driveScale: car.driveScale(), driveRefl: driveShine(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: greyOf(sh) } });
   const pic = (name) => car.image(name).img;
-  preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('Reflection'),
+  preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('Reflection'), slant: car.slantOf('grid_new'),
     images: { grid: pic('Gridtexture/grid_new.png'), horizon: pic('Gridtexture/horizon_new.png'), shade: pic('Overlays_AU491/WeicheMaske2.png'), shadow: sh, pole: pic('Overlays_AU491/Saule_rechts.png') } });
   showDrive();
   if (!preview.ready) { preview.enableOrbit?.(setView); preview.ready = true; }

@@ -2,20 +2,27 @@
 // the panels are stairs and the areas are noisy: hardly seen on Audi's small silver car, but in a light or bright paint they are.
 // Only where something is to be done is anything calculated: in the car this runs on a phone, without a compiler.
 
-const cache = new WeakMap();
+const cache = new WeakMap();           // what the texels are -> the last texture with them, and what came out
 /** the texture (one byte per texel) with a clean body. region: what the texels are (build.js, atlasMasks), mask(own): 1 where the
  *  car's painted parts (true) or its others (false) have their picture; frayed: boxes with a broken line of Audi's to take out, in 1/1500. Everything but the body stays as it is */
 export function cleanBody(data, S, region, mask, frayed = []) {
-  const had = cache.get(data);
-  if (had?.region === region) return had.out;
+  const had = cache.get(region);
+  if (had?.data === data) return had.out;
   const out = Uint8Array.from(data), body = [];
+  if (had && sameBody(data, had, region, out)) { cache.set(region, { data, out }); return out; }
   for (let y = 1; y < S - 1; y++) for (let i = y * S + 1, end = y * S + S - 1; i < end; i++) if (region[i] === 1) body.push(i);
   fill(out, S, region, frayed);
   edges(out, S, region, mask(true), mask(false), body);
   smoothen(out, S, region, body);
   gaps(out, S, region, body);
-  cache.set(data, { region, out });
+  cache.set(region, { data, out });
   return out;
+}
+
+/** other wheels: has the texture the same body as the last one? Then out gets that one's clean body */
+function sameBody(data, had, region, out) {
+  for (let i = 0; i < data.length; i++) if (region[i] === 1) { if (data[i] !== had.data[i]) { out.set(data); return false; } out[i] = had.out[i]; }
+  return true;
 }
 
 /** takes thin dark lines out of these boxes: each texel becomes as bright as the brightest near it, then as dark as the darkest of those */

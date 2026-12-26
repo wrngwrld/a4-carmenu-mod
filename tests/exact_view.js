@@ -1,24 +1,28 @@
 // For test_page.mjs, loaded into the page: is the preview what the MMI will show?
-//   fileView: a finished .kzb drawn just as it is, with nothing of the customizer's choices
+//   fileView: a finished .kzb drawn just as it is, with nothing of the customizer's choices; gives back what shows another of its pages
 //   audisProgram: the car drawn by the programs that are in the car's own file (Materials/.../Vertex Shader, Fragment Shader). The MMI has
 //   them compiled; their text is GLSL for OpenGL ES 2, which a browser understands as it is
 import { materials, reflections } from '../web/js/build.js';
+import { carPicture } from '../web/js/carpics.js';
 import { CarFile } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { carPages } from '../web/js/pages.js';
 
 export function fileView(q, bytes, id, pageId) {
-  const car = new CarFile(bytes, MODELS[id]), { gl } = q, at = car.image('ATLAS').img, page = carPages(car).find((p) => p.id === pageId);
+  const car = new CarFile(bytes, MODELS[id]), { gl } = q, at = car.image('ATLAS').img, pages = carPages(car);
+  const show = (which) => { const page = pages.find((p) => p.id === which); if (page) q.setPage(page, page.overlays.map(({ img: name, x, y, turn, scale }) => ({ x, y, turn, scale, img: car.image(name).img }))); };
   q.look.materials = null;
   for (const m of ['Exterior', 'Glas', 'Interior', 'Tires']) q.setMesh(m, car.mesh(m));
   if (q.painted) gl.deleteFramebuffer(q.painted);
   gl.deleteTexture(q.tex.bw); q.painted = null; delete q.tex.bw;
   q.texture2d('bw', at.width, at.height, at.channels > 2 ? 'RGB' : 'R', at.data);
-  if (page) q.setPage(page, page.overlays.map(({ img: name, x, y, turn, scale }) => ({ x, y, turn, scale, img: car.image(name).img })));
+  show(pageId);
   q.setLook({ materials: materials(car, null), ...reflections(car, null), driveRefl: car.driveReflections(), horizon: car.image('Gridtexture/horizon_new.png').img, dy: car.rideHeight() });
+  return show;
 }
 
-/** what a view shows, w x h: once drawn by the preview's program for the car and once by Audi's: [pixels, pixels] */
+/** what a view shows, w x h: once drawn by the preview's program for the car and once by Audi's: [pixels, pixels, where the reflections of body
+ *  and glass are looked up from] */
 export function audisProgram(q, carBytes, id, view, w, h) {
   const car = new CarFile(carBytes, MODELS[id]), { gl } = q, mine = q.car.p;
   const text = (name) => { const [o, n] = car.entry(name); return new TextDecoder().decode(car.buf.subarray(o + 4, o + 4 + n)).replace(/\0+$/, ''); };
@@ -44,7 +48,7 @@ export function audisProgram(q, carBytes, id, view, w, h) {
     q.viewName = view; q.snapshot(x, 0, 0, w, h);
     return x.getImageData(0, 0, w, h).data;
   };
-  const first = shot();
+  const first = shot(), points = {};
   // the preview draws as always, but every list of triangles goes to Audi's program, with the values that the preview has set
   gl.drawElements = (...draw) => {
     const real = Object.getPrototypeOf(gl).drawElements;
@@ -59,8 +63,10 @@ export function audisProgram(q, carBytes, id, view, w, h) {
       uniform1f: { SpecularExponent: value('uExp'), BlendIntensity: value('uBlend'), lightConstant0: att[0], lightConstant1: att[1] },
       uniform1i: { Texture: mode === 1 || mode === 3 ? 1 : 0, TextureCube: value('uWindow') ? 3 : 2 },
     };
-    const was = gl.getParameter(gl.VERTEX_ARRAY_BINDING), points = gl.getVertexAttrib(gl.getAttribLocation(mine, 'aPos'), gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING), list = gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING);
-    gl.useProgram(p); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, points); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, list);
+    const from = [...value('uRA')].map((v) => Math.round(v * 1000) / 1000).join(' ');
+    if (mode === 4) points.glass = from; else if (from !== '0 0 0') points.body = from;          // the wheels have none
+    const was = gl.getParameter(gl.VERTEX_ARRAY_BINDING), corners = gl.getVertexAttrib(gl.getAttribLocation(mine, 'aPos'), gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING), list = gl.getParameter(gl.ELEMENT_ARRAY_BUFFER_BINDING);
+    gl.useProgram(p); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, list);
     [[3, 0], [3, 12], [2, 24]].forEach(([n, off], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, off); });
     for (const [how, values] of Object.entries(set)) for (const [n, v] of Object.entries(values)) {
       const at = gl.getUniformLocation(p, n);
@@ -69,7 +75,19 @@ export function audisProgram(q, carBytes, id, view, w, h) {
     real.apply(gl, draw);
     gl.useProgram(mine); gl.bindVertexArray(was);
   };
-  try { return [first, shot()]; } finally { delete gl.drawElements; for (const p of [body, glass, flat]) gl.deleteProgram(p); gl.deleteVertexArray(vao); }
+  try { return [first, shot(), points]; } finally { delete gl.drawElements; for (const p of [body, glass, flat]) gl.deleteProgram(p); gl.deleteVertexArray(vao); }
+}
+
+/** pictures of the other screens (pictures() in build.js), taken by two cameras: by name, how far apart they are where there is something in them */
+export function pictures(list, cameras, model, opts) {
+  return Object.fromEntries(list.map((p) => {
+    const ch = p.img.channels, rgba = cameras.map((c) => carPicture(c, model, p, opts.blackOptic)), on = [[], []];
+    for (let i = 0; i < p.img.width * p.img.height; i++) {
+      const alpha = rgba.map((d) => (ch === 4 ? d[4 * i + 3] / 255 : 1));
+      if (alpha[0] || alpha[1]) rgba.forEach((d, k) => on[k].push(...[0, 1, 2].map((c) => d[ch * i + c] * alpha[k]), 0));          // on black, as in the MMI
+    }
+    return ['picture ' + p.id, compare(...on, 24)];
+  }));
 }
 
 /** two pictures: how far apart on average, and the share of pixels that differ by more than `much` (0..255) */

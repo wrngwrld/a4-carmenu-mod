@@ -53,65 +53,55 @@ export function decodePng(png) {
   let p = 0;
   for (const b of idat) { all.set(b, p); p += b.length; }
   const raw = unzlibSync(all);
-  const ch = CHANNELS[colorType], stride = width * ch;
-  const out = new Uint8Array(stride * height);
+  const ch = CHANNELS[colorType], n = width * ch, out = new Uint8Array(n * height);
   for (let y = 0; y < height; y++) {
-    const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride;
-    for (let x = 0; x < stride; x++) {
-      const a = x >= ch ? out[dst + x - ch] : 0;
-      const b = y > 0 ? out[dst - stride + x] : 0;
-      const c = x >= ch && y > 0 ? out[dst - stride + x - ch] : 0;
-      let v = raw[src + x];
-      if (f === 1) v += a;
-      else if (f === 2) v += b;
-      else if (f === 3) v += (a + b) >> 1;
-      else if (f === 4) {
-        const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
-        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-      }
-      out[dst + x] = v & 0xff;
+    const f = raw[y * (n + 1)], i = y * (n + 1) + 1, o = y * n, u = o - n;          // a row's filter, its bytes, where they go, the row above
+    if (f === 0 || (f === 2 && !y)) { out.set(raw.subarray(i, i + n), o); continue; }
+    if (f === 2) { for (let x = 0; x < n; x++) out[o + x] = raw[i + x] + out[u + x]; continue; }
+    for (let x = 0; x < ch; x++) out[o + x] = raw[i + x] + (f === 1 || !y ? 0 : f === 3 ? out[u + x] >> 1 : out[u + x]);          // nothing on the left yet
+    if (f === 1 || (f === 4 && !y)) for (let x = ch; x < n; x++) out[o + x] = raw[i + x] + out[o + x - ch];
+    else if (f === 3) for (let x = ch; x < n; x++) out[o + x] = raw[i + x] + ((out[o + x - ch] + (y ? out[u + x] : 0)) >> 1);
+    else for (let x = ch; x < n; x++) {
+      const a = out[o + x - ch], b = out[u + x], c = out[u + x - ch], pa = b > c ? b - c : c - b, pb = a > c ? a - c : c - a, pc = a + b > 2 * c ? a + b - 2 * c : 2 * c - a - b;
+      out[o + x] = raw[i + x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
     }
   }
   return { width, height, channels: ch, colorType, data: out };
 }
 
-/** one row with a PNG filter: d data, i its row, u the row above (or -1), n bytes, c channels, step: only every so many
- *  pixels. Returns how large the result is; writes it to out at o, if given. */
-function filterRow(f, d, i, u, n, c, step, out, o) {
-  let sum = 0;
-  const put = (x, r) => { r &= 0xff; if (out) out[o + x] = r; sum += r < 128 ? r : 256 - r; };
-  if (f === 0) {
-    if (out) { out.set(d.subarray(i, i + n), o); return 0; }
-    for (let x = 0; x < n; x += step) { const r = d[i + x]; sum += r < 128 ? r : 256 - r; }
-  } else if (f === 1) {
-    for (let x = 0; x < n; x += step) put(x, x >= c ? d[i + x] - d[i + x - c] : d[i + x]);
-  } else if (f === 2) {
-    for (let x = 0; x < n; x += step) put(x, u < 0 ? d[i + x] : d[i + x] - d[u + x]);
-  } else if (f === 3) {
-    for (let x = 0; x < n; x += step) put(x, d[i + x] - (((x >= c ? d[i + x - c] : 0) + (u < 0 ? 0 : d[u + x])) >> 1));
-  } else {
-    for (let x = 0; x < n; x += step) {
-      const a = x >= c ? d[i + x - c] : 0, b = u < 0 ? 0 : d[u + x], e = x >= c && u >= 0 ? d[u + x - c] : 0;
-      const pa = b > e ? b - e : e - b, pb = a > e ? a - e : e - a, pc = Math.abs(a + b - 2 * e);
-      put(x, d[i + x] - (pa <= pb && pa <= pc ? a : pb <= pc ? b : e));
-    }
+/** the PNG filter (0 to 4) with the smallest result for a row: d data, i the row, u the row above (or -1), n bytes, c channels, step: judged by
+ *  every so many bytes */
+function smallestFilter(d, i, u, n, c, step) {
+  let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0;
+  for (let x = 0; x < n; x += step) {
+    const v = d[i + x], a = x >= c ? d[i + x - c] : 0, b = u < 0 ? 0 : d[u + x], e = x >= c && u >= 0 ? d[u + x - c] : 0;
+    const pa = b > e ? b - e : e - b, pb = a > e ? a - e : e - a, pc = a + b > 2 * e ? a + b - 2 * e : 2 * e - a - b;
+    let r = v; s0 += r < 128 ? r : 256 - r;
+    r = (v - a) & 0xff; s1 += r < 128 ? r : 256 - r;
+    r = (v - b) & 0xff; s2 += r < 128 ? r : 256 - r;
+    r = (v - ((a + b) >> 1)) & 0xff; s3 += r < 128 ? r : 256 - r;
+    r = (v - (pa <= pb && pa <= pc ? a : pb <= pc ? b : e)) & 0xff; s4 += r < 128 ? r : 256 - r;
   }
-  return sum;
+  const sums = [s0, s1, s2, s3, s4];
+  return sums.indexOf(Math.min(...sums));
 }
 
 /** the picture's rows with a filter each: `mode`, or 'adaptive': for every row the one with the smallest result (on large
  *  pictures judged by a part of the pixels) */
-function filterRows({ width, height, channels: ch, data }, mode) {
-  const stride = width * ch, out = new Uint8Array((stride + 1) * height), step = stride > 2000 ? 7 : 1;
+function filterRows({ width, height, channels: c, data: d }, mode) {
+  const n = width * c, out = new Uint8Array((n + 1) * height), step = n > 2000 ? 7 : 1;
   for (let y = 0; y < height; y++) {
-    const i = y * stride, u = y ? i - stride : -1, o = y * (stride + 1);
-    let best = mode;
-    if (mode === 'adaptive') {
-      let least = Infinity;
-      for (let f = 0; f < 5; f++) { const sum = filterRow(f, data, i, u, stride, ch, step); if (sum < least) { least = sum; best = f; } }
+    const i = y * n, u = y ? i - n : -1, o = y * (n + 1) + 1, f = mode === 'adaptive' ? smallestFilter(d, i, u, n, c, step) : mode;
+    out[o - 1] = f;
+    if (f === 0 || (f === 2 && u < 0)) { out.set(d.subarray(i, i + n), o); continue; }
+    if (f === 2) { for (let x = 0; x < n; x++) out[o + x] = d[i + x] - d[u + x]; continue; }
+    for (let x = 0; x < c; x++) out[o + x] = d[i + x] - (f === 1 || u < 0 ? 0 : f === 3 ? d[u + x] >> 1 : d[u + x]);          // nothing on the left yet
+    if (f === 1 || (f === 4 && u < 0)) for (let x = c; x < n; x++) out[o + x] = d[i + x] - d[i + x - c];
+    else if (f === 3) for (let x = c; x < n; x++) out[o + x] = d[i + x] - ((d[i + x - c] + (u < 0 ? 0 : d[u + x])) >> 1);
+    else for (let x = c; x < n; x++) {
+      const a = d[i + x - c], b = d[u + x], e = d[u + x - c], pa = b > e ? b - e : e - b, pb = a > e ? a - e : e - a, pc = a + b > 2 * e ? a + b - 2 * e : 2 * e - a - b;
+      out[o + x] = d[i + x] - (pa <= pb && pa <= pc ? a : pb <= pc ? b : e);
     }
-    out[o] = best;
-    filterRow(best, data, i, u, stride, ch, 1, out, o + 1);
   }
   return out;
 }
@@ -145,26 +135,29 @@ export function colourHeader(png) {
 export const NATIVE = typeof CompressionStream !== 'undefined';
 export const zlibNative = async (bytes) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
 
-const MODES = ['adaptive', 1, 4, 0, 2];      // the likeliest to fit first
+/** the filters, the likeliest to pack this picture best first (measured on all cars): the bodies' large textures always pack best with 4 */
+const filtersFor = ({ height, channels }) => (height >= 1024 ? [4, 'adaptive'] : channels === 3 ? [1, 'adaptive', 4, 0, 2] : ['adaptive', 1, 4, 0, 2]);
+
 /** PNG of `img` with the IHDR of `header` (an existing PNG): the smallest this encoder can make, or with `room` the
- *  first one of at most `room` bytes (much faster), null if there is none. quick: with the browser's packer */
-export async function encodePng(img, header, room = 0, quick = false) {
+ *  first one of at most `room` bytes (much faster), null if there is none. quick: with the browser's packer.
+ *  known: gets the filter that packs best and the size; if it has a filter already, only that one is tried */
+export async function encodePng(img, header, room = 0, quick = false, known = {}) {
   const ihdr = header.subarray(8, 33), frame = 8 + 25 + 12 + 12;           // signature, IHDR, IDAT's frame, IEND
   let best = null;
-  for (const mode of MODES) {
-    const raw = filterRows(img, mode), z = quick ? await zlibNative(raw) : zlibSync(raw, { level: 9, mem: 12 });
-    if (!best || z.length < best.length) best = z;
-    if (img.data.length < 4096 || (room && best.length + frame <= room - 12)) break;
-    // the other modes save at most 1 % on the big textures (measured: 0.6) and 10 % on the smaller pictures
-    if (room && best.length + frame > room * (img.width >= 2048 ? 1.015 : 1.12)) break;
+  for (const filter of known.filter === undefined ? filtersFor(img) : [known.filter]) {
+    const raw = filterRows(img, filter), z = quick ? await zlibNative(raw) : zlibSync(raw, { level: 9, mem: 12 });
+    if (!best || z.length < best.length) { best = z; known.filter = filter; known.size = z.length + frame; }
+    if (img.data.length < 4096 || (room && known.size <= room - 12)) break;
+    // the other filters save at most 1 % on the big textures (measured: 0.6) and 10 % on the smaller pictures
+    if (room && known.size > room * (img.height >= 1024 ? 1.015 : 1.12)) break;
   }
-  if (room && best.length + frame > room) return null;
+  if (room && known.size > room) return null;
   return concat([Uint8Array.from(SIG), ihdr, chunk('IDAT', best), chunk('IEND', new Uint8Array(0))]);
 }
 
 /** PNG of exactly `length` bytes, or null if it does not fit */
-export async function encodePngExact(img, header, length, quick = false) {
-  const png = await encodePng(img, header, length, quick);
+export async function encodePngExact(img, header, length, quick = false, known = {}) {
+  const png = await encodePng(img, header, length, quick, known);
   if (!png) return null;
   const room = length - png.length;
   if (room < 0 || (room > 0 && room < 12)) return null;

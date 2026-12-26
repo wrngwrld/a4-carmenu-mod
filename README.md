@@ -161,7 +161,7 @@ You need a computer only once, to prepare the two SD cards.
 6. Choose your car at the top. If it is not an A4 Avant or sedan, this copies its original files to the card.
 7. **The first time, stop here and make the [rescue card](rescue_card/README.md)** with the files that are now in `a4carmenu_backup/`. Then
    start the script again.
-8. Choose your look and tap **Install on the MMI**. Building takes the phone two to three minutes. Leave the page open until it says
+8. Choose your look and tap **Install on the MMI**. Building takes the phone one to three minutes. Leave the page open until it says
    *Your look is on its way*.
 9. Watch the MMI: `written and checked` for every file, 20 seconds of saving, `DONE`, restart.
 
