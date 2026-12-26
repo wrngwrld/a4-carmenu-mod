@@ -102,12 +102,13 @@ if (built) {
 if (built) {
   const car = new CarFile(built.CARMENU_AU492, model), was = new CarFile(orig.CARMENU_AU492, model), { faces } = car.cube(MAT.PAINT);
   check('reflections: Audi has black on four sides', was.cube(MAT.PAINT).faces.map((f) => f.split('/').pop()).join() === 'minus_y.png,minus_z.png,plus_y.png,minus_y.png,minus_y.png,minus_y.png', was.cube(MAT.PAINT).faces.join());
-  check('reflections: one picture on all sides', faces.every((f, i) => f === (i === 2 ? 'Cubemap/plus_y.png' : 'Cubemap/minus_z.png')), faces.join());
+  check('reflections: one picture on all sides, black below', faces.every((f, i) => f === `Cubemap/${{ 2: 'plus_y', 3: 'minus_y' }[i] || 'minus_z'}.png`), faces.join());
   check('reflections: the windows keep theirs', car.cube(MAT.GLASS).faces.join() === was.cube(MAT.GLASS).faces.join());
   const shown = reflections(was, DEFAULTS), filed = reflections(car, null);
   check('reflections: the preview shows what is in the file', ['cube', 'cubeWindow'].every((k) => shown[k].every((f, i) => f.every((v, j) => v === filed[k][i][j]))));
   for (const gloss of [0.2, 0.4, 0.6, 0.75, 0.9]) {
     const { side, top } = surroundings({ gloss }), row = (y) => side[256 * y + 100], max = (px) => px.reduce((a, v) => Math.max(a, v), 0);
+    check(`gloss ${gloss}: dark towards the black below`, row(255) < 6, row(255));
     check(`gloss ${gloss}: every row one tone`, side.every((v, i) => v === side[256 * Math.floor(i / 256)]));
     // satin spreads the narrow lamps, so they get weaker
     check(`gloss ${gloss}: light above the horizon`, row(115) > 1.5 * row(170) && row(115) > row(40) && max(top) > (gloss < 0.5 ? 0.3 : 0.7) * 255, [row(40), row(115), row(170), max(top)].join());
@@ -579,6 +580,9 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) for (const kind 
     const long = (g) => { const s = g.subs.find((x) => x.mat === MAT.PAINT).indices, P = g.positions; let k = 0; for (let i = 0; i < s.length; i += 3) { const x = [0, 1, 2].map((j) => P[3 * s[i + j]]), z = [0, 1, 2].map((j) => Math.abs(P[3 * s[i + j] + 2])); if (Math.max(...x) - Math.min(...x) > 1.5 && Math.max(...z) < 1) k++; } return k; };
     check(`${what}: nothing across the inside`, long(N) <= long(E), `${long(N)}, Audi's ${long(E)}`);
     check(`${what}: normals`, off(N) <= off(E), `${off(N)}, Audi's ${off(E)}`);
+    // the flat dark parts in front (grille, intakes) face where they reflect the dark on every page: DARK in tools/bumpers/rs4.mjs
+    const facing = ([x, y]) => [...new Set(N.subs.find((s) => s.mat === MAT.PAINT).indices)].filter((i) => N.positions[3 * i] < -2.9 && Math.abs(N.normals[3 * i] - x) < 0.01 && Math.abs(N.normals[3 * i + 1] - y) < 0.01).length;
+    check(`${what}: grille and intakes stay dark`, facing([-0.978, -0.208]) > 60 && facing([-0.62, -0.78]) + facing([-0.86, -0.48]) < 20, [facing([-0.978, -0.208]), facing([-0.62, -0.78]), facing([-0.86, -0.48])].join());
     let sym = 0; const pts = new Set(); const k = (x, y, z) => [x, y, z].map((v) => v.toFixed(2)).join();
     for (const x of N.subs) for (const i of new Set(x.indices)) pts.add(k(N.positions[3 * i], N.positions[3 * i + 1], Math.abs(N.positions[3 * i + 2])) + (N.positions[3 * i + 2] > 0));
     for (const q of pts) if (q.endsWith('true') && !pts.has(q.slice(0, -4) + 'false')) sym++;

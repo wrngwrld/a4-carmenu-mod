@@ -7,6 +7,9 @@ import { lampUV, refine, ss } from './refine.mjs';
 const { front: F, rear: R } = JSON.parse(readFileSync(new URL('./rs4_parts.json', import.meta.url)));
 const S = 2048, COMB = [686, 1496, 400, 294], COMBS = [1090, 1636, 312, 148], AXLES = [-2.223, 2.005];
 const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+// Grille, intakes and lip are flat, so they reflect one point of the surroundings all over: facing down more than this, they turn
+// light grey as a whole on pages that look at the car from above (rain sensor, wiper change)
+export const DARK = norm([-.978, -.208, 0]);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], sub = (a, b) => a.map((v, i) => v - b[i]);
 const itp = (X, Y, x) => { if (x <= X[0]) return Y[0]; for (let i = 1; i < X.length; i++) if (x <= X[i]) return Y[i - 1] + (Y[i] - Y[i - 1]) * (x - X[i - 1]) / (X[i] - X[i - 1] || 1); return Y.at(-1); };
 
@@ -345,8 +348,8 @@ export function build(E, atlas, region, id, tires) {
     const raw = across(G), end = Math.sign(G[0][0][0]), out = way(G, raw, end), i = height(G[0]) > height(G.at(-1)) ? 0 : G.length - 1, back = (d, up) => G[i].map((p, j) => { const n = raw(i, j).map((x) => x * out); return [p[0] - d * n[0], p[1] + (end < 0 && p[0] > -3.36 && p[0] < -2.978 ? Math.min(up, -.004) : end < 0 && p[0] > -2.68 ? Math.max(up, -.001) : end < 0 && p[0] < -3.3 ? Math.min(up, .002) : up), p[2] - d * n[2]]; });      // not in front of the lamp's edge and the grille beside it
     put([back(.004, -.012), back(.006, .010)], chart, { rows: 2, cols, soft: .06, stock: end < 0 ? 'front' : 'rear', free: true });
   }
-  for (const [k, G] of Object.entries(F.blade)) if (!k.startsWith('upright')) put(G, k === 'shelf' || k === 'nose' ? (p, _, t) => grey((112 - 66 * ss((Math.abs(p[2]) - .35) / .9)) * (.35 + .65 * t)) : tone('gloss'), { rows: k === 'shelf' ? 3 : 2, cols: 18, ...(k === 'shelf' || k === 'nose' ? { n: norm([-.62, -.78, .1]) } : {}) });
-  for (const [k, G] of Object.entries(F.lip)) put(G, tone({ duct: 'black', top: 'edge', front: 'dark' }[k] || 'gloss'), { rows: 2, cols: 14, ...(k === 'duct' ? { mat: 337 } : {}), n: norm({ duct: [-.6, -.8, 0], top: [-.80, -.55, 0], front: [-.95, -.3, .1], under: [-.2, -.98, 0] }[k]) });
+  for (const [k, G] of Object.entries(F.blade)) if (!k.startsWith('upright')) put(G, k === 'shelf' || k === 'nose' ? (p, _, t) => grey((112 - 66 * ss((Math.abs(p[2]) - .35) / .9)) * (.35 + .65 * t)) : tone('gloss'), { rows: k === 'shelf' ? 3 : 2, cols: 18, ...(k === 'shelf' || k === 'nose' ? { n: DARK } : {}) });
+  for (const [k, G] of Object.entries(F.lip)) put(G, tone({ duct: 'black', top: 'edge', front: 'dark' }[k] || 'gloss'), { rows: 2, cols: 14, ...(k === 'duct' ? { mat: 337 } : {}), n: norm({ duct: DARK, top: DARK, front: DARK, under: [-.2, -.98, 0] }[k]) });
   const sizeB = (k) => (k === 'diff' ? [7, 15] : k === 'band_o' ? [3, 20] : k === 'bar' ? [4, 3] : k.startsWith('fin') ? [4, 2] : [2, 7]);
   for (const [k, G] of Object.entries(R.black)) put(G, tone(k.startsWith('fin') || k === 'bar' ? 'ring' : 'gloss'), { rows: sizeB(k)[0], cols: sizeB(k)[1], ...(k.startsWith('band') ? { n: norm([.72, -.69, 0]) } : {}), ...(k === 'diff' ? { mat: 337, n: norm([.72, -.69, 0]) } : {}) });
   put(R.under, tone('black'), { rows: 2, cols: 8, mat: 337, n: [.2, -.98, 0] }); put(R.trim, tone('trim'), { rows: 4, cols: 34 });
@@ -373,7 +376,7 @@ export function build(E, atlas, region, id, tires) {
   const pics = [], spread = (box, z0, y1, unit) => (p) => [(box[0] + (Math.abs(p[2]) - z0) * unit) / S, 1 - (box[1] + (y1 - p[1]) * unit) / S];
   { // the grille's: in the shadow of bonnet and frame, brightest in its middle, a shadow under the rings
     const unit = 500, z0 = -.006, y1 = 1.056, Y = [1.047, 1.037, 1.0, .95, .91, .885, .80, .70, .60, .52, .50, .4935], edge = (y) => { let b = 0; for (let i = 1; i < FI.length; i++) { const [a, c] = [FI[i - 1], FI[i]]; if ((a[1] - y) * (c[1] - y) <= 0 && a[1] !== c[1]) b = Math.max(b, a[0] + (c[0] - a[0]) * (y - a[1]) / (c[1] - a[1])); } return b; };
-    put(Y.map((y) => Array.from({ length: 9 }, (_, i) => { const z = edge(y) * i / 8; return [fx(z, y) + .050, y, z]; })), spread(COMB, z0, y1, unit), { rows: Y.length, cols: 9, n: norm([-.62, -.78, 0]) });
+    put(Y.map((y) => Array.from({ length: 9 }, (_, i) => { const z = edge(y) * i / 8; return [fx(z, y) + .050, y, z]; })), spread(COMB, z0, y1, unit), { rows: Y.length, cols: 9, n: DARK });
     pics.push({ box: COMB, grey: honeycomb(COMB, { z0, y1, unit, size: .107, top: 190, shade: (z, y) => {
       const d = toLine([z, y], FI), rings = Math.hypot(Math.max(0, z - .20) / .09, (y - .915) / .085);
       return (.30 + .70 * ss(d / .10)) * (.45 + .55 * ss((1.05 - y) / .22)) * (1 - .30 * ss((z - .15) / .6)) * (1 - .45 * Math.exp(-(rings ** 2))); } }) });
@@ -384,11 +387,11 @@ export function build(E, atlas, region, id, tires) {
     const half = (Q) => { const o = []; for (const p of Q) { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (p[1] - o.at(-2)[1]) - (o.at(-1)[1] - o.at(-2)[1]) * (p[0] - o.at(-2)[0]) <= 0) o.pop(); o.push(p); } return o.slice(0, -1); }, hull = [...half(q), ...half(q.slice().reverse())].map(([z, y]) => [z - .004 * (1 - ss((z - .9) / .15)), y - .010 * (1 - ss((y - .5) / .1))]);      // reaches behind the opening's inner and lower edge
     const zs = hull.map((p) => p[0]), z0 = Math.min(...zs), z1 = Math.max(...zs), y1 = Math.max(...hull.map((p) => p[1])), low = Math.min(...hull.map((p) => p[1])), unit = Math.min((COMBS[2] - 4) / (z1 - z0), (COMBS[3] - 4) / (y1 - low)), line = [...hull, hull[0]];
     const at = (z) => { const o = []; for (let i = 1; i < line.length; i++) { const [a, c] = [line[i - 1], line[i]]; if ((a[0] - z) * (c[0] - z) <= 0 && a[0] !== c[0]) o.push(a[1] + (c[1] - a[1]) * (z - a[0]) / (c[0] - a[0])); } return [Math.max(...o), Math.min(...o)]; }, Z = Array.from({ length: 13 }, (_, i) => z0 + (z1 - z0) * Math.max(.002, Math.min(.998, i / 12)));
-    put([0, .5, 1].map((t) => Z.map((z) => { const [a, b] = at(z); return [P(z) + .034, a + (b - a) * t, z]; })), spread(COMBS, z0 - 2 / unit, y1 + 2 / unit, unit), { rows: 3, cols: 13, n: norm([-.62, -.78, 0]) });
-    put([Z.map((z) => [P(z) + .034, at(z)[0] - .001, z]), Z.map((z) => [P(z) + .040, at(z)[0] + .045 * ss((at(z)[0] - .655) / .02), z])], tone('black'), { rows: 2, cols: 13, mat: 337, n: norm([-.62, -.78, 0]) });      // up to the opening's roof, seen from below
+    put([0, .5, 1].map((t) => Z.map((z) => { const [a, b] = at(z); return [P(z) + .034, a + (b - a) * t, z]; })), spread(COMBS, z0 - 2 / unit, y1 + 2 / unit, unit), { rows: 3, cols: 13, n: DARK });
+    put([Z.map((z) => [P(z) + .034, at(z)[0] - .001, z]), Z.map((z) => [P(z) + .040, at(z)[0] + .045 * ss((at(z)[0] - .655) / .02), z])], tone('black'), { rows: 2, cols: 13, mat: 337, n: DARK });      // up to the opening's roof, seen from below
     pics.push({ box: COMBS, grey: honeycomb(COMBS, { z0: z0 - 2 / unit, y1: y1 + 2 / unit, unit, size: .112, top: 150, shade: (z, y) => (.30 + .70 * ss(toLine([z, y], line) / .07)) * (.5 + .5 * ss((at(Math.max(z0, Math.min(z1, z)))[0] - y) / .12)) }) });
-    for (const k of ['rim_top', 'rim_side', 'rim_in']) put([e[k], e[k].map((p) => (k === 'rim_top' ? [p[0] + .11, p[1] + .004, p[2] - .05] : [p[0] + .040, p[1], p[2] - .004]))], tone('black'), { rows: 2, cols: 14, mat: 337, n: norm([-.6, -.78, 0]) });
-    const b = F.slot_back; if (b) put([[b[0], b[1]], [b[3], b[2]]], tone('black'), { rows: 2, cols: 2, n: norm([-.6, -.78, 0]) });
+    for (const k of ['rim_top', 'rim_side', 'rim_in']) put([e[k], e[k].map((p) => (k === 'rim_top' ? [p[0] + .11, p[1] + .004, p[2] - .05] : [p[0] + .040, p[1], p[2] - .004]))], tone('black'), { rows: 2, cols: 14, mat: 337, n: DARK });
+    const b = F.slot_back; if (b) put([[b[0], b[1]], [b[3], b[2]]], tone('black'), { rows: 2, cols: 2, n: DARK });
   }
   // nothing to see through between wheel and wing: a dark wall behind each wheel
   { // and in front of it, where the bumper ends

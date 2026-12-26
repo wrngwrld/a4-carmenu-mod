@@ -191,7 +191,7 @@ export function atlas(car, img, opts, step = 1) {
 
 /** What the car reflects. Audi lights two of the six sides, the other four are black: most of the paint reflects nothing. Here it stands
  *  in a studio: all around a line of light above a dark floor, on top two long lamps. Less gloss: softer, and above 75 % harder edges.
- *  {side, top}: size x size grey, the side's rows from the top down. The same picture on all sides, so none can be in the wrong place. */
+ *  {side, top}: size x size grey, the side's rows from the top down. The same picture on all sides, so none can be in the wrong place; below it is black. */
 const LINE = [[0, 0.01], [80, 0.03], [99, 0.12], [104, 0.85], [122, 1], [128, 0.05], [136, 0.01], [160, 0], [256, 0]];          // narrow, bright and with hard edges: that is what looks like gloss
 const surroundingsFor = {};
 export function surroundings({ gloss, bumpers }) {
@@ -278,6 +278,7 @@ export async function menuFile(originals, opts) {
 /** the windows' reflection images lose half of the light above and their flat grey haze (all zero packs smallest; alpha is not used) */
 const windowFace = (img, top) => img.data.map((v, i) => (!top ? 0 : i % img.channels ? v : Math.round(0.45 * v)));
 
+const BELOW = 3;                                                // of the six sides: +x -x +y -y +z -z
 /** the reflection images of the finished file: [[name, picture]] */
 function reflectionImages(car, opts) {
   const { side, top } = surroundings(opts), body = car.cube(MAT.PAINT).faces, glass = car.cube(MAT.GLASS).faces;
@@ -478,10 +479,11 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
     out.set(png, im.off);
     log(`${HORIZON}: ${im.length} bytes, in colour${step > 1 ? ', step ' + step : ''}`);
   }
-  // the file says which picture is on which side: the four black ones get the lit side's
+  // the file says which picture is on which side: the black ones get the lit side's. Below it stays black: a line of light there would
+  // cut faces that look down in two (bright from the car's middle on). In coloured light it cannot stay, all six have to be of one kind
   const { at: sides, faces } = car.cube(MAT.PAINT), black = [0, 3, 4, 5];
   if (black.some((i) => faces[i] !== faces[0]) || new Set(faces).size !== 3) throw new Error('unexpected reflections');
-  for (const i of black) car.dv.setUint32(sides[i], car.dv.getUint32(sides[1], true), true);
+  for (const i of black) if (i !== BELOW || lightTint(opts)) car.dv.setUint32(sides[i], car.dv.getUint32(sides[1], true), true);
   step('pages');
   for (const [name, outlines] of Object.entries(model.doors)) {
     const im = src.image(name), { png, step } = await doorPng(im, name, outlines, opts);
@@ -507,9 +509,9 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
 export function reflections(car, opts) {
   const made = Object.fromEntries(opts ? reflectionImages(car, opts) : []), grey = {};
   const plain = (img) => (img.channels > 2 ? img.data : greyOf(img)), of = (names) => names.map((n) => grey[n] ||= plain(made[n] || car.image(n).img));
-  const [, side, top] = car.cube(MAT.PAINT).faces;
-  const around = (s, t) => [s, s, t, s, s, s], soft = opts && surroundings({ ...opts, gloss: Math.min(0.5, opts.gloss) }), tint = opts && lightTint(opts), lit = (px) => (tint ? inShine(px, tint) : px);
-  return { cube: of(opts ? around(side, top) : car.cube(MAT.PAINT).faces), cubeWindow: of(car.cube(MAT.GLASS).faces), ...(soft && { cubeSoft: around(lit(soft.side), lit(soft.top)) }) };
+  const [below, side, top] = car.cube(MAT.PAINT).faces, black = new Uint8Array(256 * 256);
+  const around = (s, t, b) => [s, s, t, tint ? s : b, s, s], soft = opts && surroundings({ ...opts, gloss: Math.min(0.5, opts.gloss) }), tint = opts && lightTint(opts), lit = (px) => (tint ? inShine(px, tint) : px);
+  return { cube: of(opts ? around(side, top, below) : car.cube(MAT.PAINT).faces), cubeWindow: of(car.cube(MAT.GLASS).faces), ...(soft && { cubeSoft: around(lit(soft.side), lit(soft.top), black) }) };
 }
 
 /** where drive select's reflections are looked up from in this look (null: as in the file): [body, glass] */
