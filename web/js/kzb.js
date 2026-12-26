@@ -118,6 +118,18 @@ export class CarFile {
     return img.slice(IMAGES.length);
   }
 
+  /** where the texture records of a picture (name as for image()) are: seven numbers, the third is the filter (1: plain, 2: with smaller
+   *  copies), the sixth how sharp it stays at a slant (0 to 8 in Audi's files) */
+  texturesOf(name) {
+    const img = this.ref.indexOf(IMAGES + (this.model.images[name] || name)), out = [];
+    for (const k of Object.keys(this.entries)) {
+      if (!k.startsWith('/Textures/')) continue;
+      const [o, size] = this.body(k);
+      if (size === 28 && this.dv.getUint32(o, true) === 1 && this.dv.getUint32(o + 24, true) === img) out.push(o);
+    }
+    return out;
+  }
+
   /** the reflections of a material: {name, faces: the pictures on the sides +x -x +y -y +z -z, at: where the file has their numbers}.
    *  Which place is which side: found with real pictures of the MMI's screen */
   cube(id) {

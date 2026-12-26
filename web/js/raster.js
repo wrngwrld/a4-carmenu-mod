@@ -33,13 +33,13 @@ export function fillTriangles(mask, w, h, tris) {
   return mask;
 }
 
-/** where a mesh has its picture: a mask (S x S) of its triangles' texture coordinates; use(material): which of them */
+/** where a mesh has its picture: a mask (S x S) of its triangles' texture coordinates; use(material, its three points): which of them */
 export function uvMask({ subs, uvs }, S, use = () => true) {
   const tris = [];
   for (const { mat, indices } of subs) {
-    if (!use(mat)) continue;
     for (let i = 0; i < indices.length; i += 3) {
       const v = [indices[i], indices[i + 1], indices[i + 2]];
+      if (!use(mat, v)) continue;
       const u0 = Math.floor(Math.min(uvs[2 * v[0]], uvs[2 * v[1]], uvs[2 * v[2]])), v0 = Math.floor(Math.min(uvs[2 * v[0] + 1], uvs[2 * v[1] + 1], uvs[2 * v[2] + 1]));
       for (const k of v) tris.push((uvs[2 * k] - u0) * S, (1 - (uvs[2 * k + 1] - v0)) * S);
     }

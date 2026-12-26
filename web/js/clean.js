@@ -13,6 +13,7 @@ export function cleanBody(data, S, region, mask, frayed = []) {
   fill(out, S, region, frayed);
   edges(out, S, region, mask(true), mask(false), body);
   smoothen(out, S, region, body);
+  gaps(out, S, region, body);
   cache.set(data, { region, out });
   return out;
 }
@@ -93,6 +94,15 @@ function edges(px, S, region, painted, others, body) {
     if (n > 0.75 * all && n >= far) gap.push(i);
   }
   if (!gap.length) return;
+  // its ends run into other edges, where fewer are dark: follow it up to there
+  const seen = new Uint8Array(S * S);
+  for (const i of gap) seen[i] = 1;
+  for (let round = 0, rim = gap; round < far && rim.length; round++) {
+    const next = [];
+    for (const i of rim) for (let d = -S; d <= S; d += S) for (let j = i + d - 1; j <= i + d + 1; j++) if (dark[j] && !seen[j]) { seen[j] = 1; next.push(j); }
+    gap.push(...next);
+    rim = next;
+  }
   for (const i of gap) for (let d = -wide * S; d <= wide * S; d += S) for (let j = i + d - wide; j <= i + d + wide; j++) if (region[j] === 1) { again[j] = painted[j]; if (painted[j]) px[j] = was[j]; }
   for (const i of body) if (known[i] && painted[i]) again[i] = 1;
   outward(again);
@@ -162,5 +172,24 @@ function smoothen(px, S, region, body) {
       }
       px[i] = Math.round(v / w);
     }
+  }
+}
+
+const FULL = 87;                      // from this brightness on the paint has its full colour (paintTable in build.js)
+/** Audi's texture is brighter on some cars than on others: there the gaps between the panels are still so bright that the paint covers them.
+ *  What is darker than its surroundings gets as dark as it is where the surroundings are just FULL. Wide shades stay as they are */
+function gaps(px, S, region, body) {
+  const R = Math.round(S / 170), N = S + 1, sum = new Float64Array(N * N), count = new Uint32Array(N * N);
+  for (let y = 0; y < S; y++) for (let x = 0, v = 0, n = 0; x < S; x++) {
+    const i = y * S + x, k = (y + 1) * N + x + 1;
+    if (region[i] === 1) { v += px[i]; n++; }
+    sum[k] = sum[k - N] + v; count[k] = count[k - N] + n;
+  }
+  for (const i of body) {
+    const x = i % S, y = (i - x) / S, l = Math.max(0, x - R), r = Math.min(S, x + R + 1), t = Math.max(0, y - R) * N, b = Math.min(S, y + R + 1) * N;
+    const around = (sum[b + r] - sum[b + l] - sum[t + r] + sum[t + l]) / (count[b + r] - count[b + l] - count[t + r] + count[t + l]);
+    if (around <= FULL || px[i] >= 0.96 * around) continue;
+    const much = Math.min(1, (0.96 - px[i] / around) / 0.08);
+    px[i] = Math.round(px[i] * (1 + (FULL / around - 1) * much));
   }
 }

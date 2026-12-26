@@ -14,7 +14,7 @@ const DOORS = {
   'Overlays_AU491/umluft.png': [['light', [[-4, 26], [10, 28], [24, 38], [44, 49], [60, 58], [56, 66], [30, 60], [-4, 50]]]],   // door
   'Overlays_AU491/zentralverriegelung.png': [['trim', [[180, 90], [272, 90], [272, 144], [180, 144]]]],     // grille with rings
 };
-const SEATS_Q7 = [['cut', [[160, -4], [242, -4], [242, 6], [160, 6]]], ['paint', [[17, 58], [60, 60], [50, 122], [178, 129], [178, 141], [17, 130]]], ['paint', [[208, 66], [224, 68], [210, 100], [180, 136], [150, 130], [150, 106], [176, 100], [200, 90]]]];
+const SEATS_Q7 = [['cut', [[160, -4], [242, -4], [242, 6], [160, 6]]], ['paint', [[17, 58], [60, 60], [50, 122], [178, 129], [178, 141], [17, 130]]], ['paint', [[208, 66], [224, 68], [210, 100], [180, 136], [150, 130], [150, 106], [176, 100], [200, 90]]], ['fade', [19, 58, 61, 134]]];
 const pic = (name, size, kind) => ({ name, size, kind });
 // cameras that are the same for the Avant and the sedan: main menu, trailer assist, boot animation
 const MAIN = [[-0.5928, -0.02307, 0.80502, -0.21373], [0.12562, 0.98471, 0.12072, -0.87881], [0.79549, -0.17269, 0.58083, 24.29421]];
@@ -28,8 +28,10 @@ const CUBE = { 'Cubemap/minus_z.png': 'Cubemap/Mo_2/carCube_minus_z.png', 'Cubem
   'Gridtexture/grid_new.png': 'Gridtexture/car_grid_new.png', 'Overlays_AU491/Saule_rechts.png': 'Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'WeicheMaske2.png' };
 // the three A5: headlights, their picture from above, the third brake light, grey tones for parts inside; no roof rails
 const A5 = { scene: 'A5', tint: 0.3, low: { max: 17, lean: 10, by: 4 }, rims: { min: 17, max: 23, audi: 20 }, keep: [[415, 770, 860, 934], [750, 925, 865, 1000], [803, 1253, 1000, 1275], [1246, 1483, 1360, 1500]],
-  housing: [[941, 1093], [1295, 1087], [1306, 1203], [1315, 1230], [1342, 1247], [1323, 1261], [1210, 1238], [1062, 1199], [938, 1121]],      // the headlights' inside
+  housing: [[951, 1093], [1295, 1087], [1306, 1203], [1315, 1230], [1345, 1247], [1323, 1261], [1301, 1273], [1283, 1279], [1266, 1277], [1230, 1272], [1195, 1265], [1160, 1255], [1125, 1244], [1090, 1232], [1055, 1219], [1020, 1206], [984, 1189], [951, 1172]],      // the headlights' inside
+  plates: [[[462.9, 1226.1], [509.0, 1204.8], [558.1, 1188.7], [581.5, 1242.2], [536.1, 1259.0], [520.8, 1269.3], [479.7, 1270.0]]],      // and their back wall
   frame: [510, 935, 840, 1186], rails: [],
+  blades: [[[481.6, 1325.9], [486.3, 1325.9], [492.9, 1330.7], [509.0, 1330.7], [516.8, 1325.9], [546.1, 1325.9], [554.4, 1330.8], [553.7, 1331.1], [492.2, 1332.7], [488.5, 1331.9]]],      // the bright trims on the front wings and doors
   bootLabels: { a4: 'A5', quattro: 'A5 quattro' } };
 // the Q models: other materials (the numbers: see kzb.js), cladding, grille and rails in materials of their own
 const SHADER = 'car_cubeMapShader/';
@@ -160,7 +162,8 @@ export const MODELS = {
     images: { ATLAS: 'Car_Tex/AU496_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU492_Atlas_RGB.png' },
     nodes: nodes(['AU496/b9/Au496/', 'AU496_RHD/b9/Au496/'], ['Exterior', 'Glas', 'Interior']),
     clips: { AdBlue: 'AdBlue_492' },
-    keep: [[795, 1052, 1280, 1230], [1140, 1025, 1280, 1052], [1362, 1186, 1500, 1234], [1208, 1246, 1305, 1297], [612, 1028, 625, 1256], [5, 1469, 160, 1497], [1268, 1486, 1282, 1500]],      // also the bars of its grille, the silver lip and a dark tone
+    keep: [[795, 1052, 1280, 1230], [1140, 1025, 1280, 1052], [1362, 1186, 1500, 1234], [1208, 1246, 1305, 1297], [612, 1028, 625, 1256], [5, 1469, 235, 1497], [1268, 1486, 1282, 1500]],      // also the bars of its grille, the silver lip and a dark tone
+    plates: [[[1032, 1009], [1143, 1003.5], [1143, 1018], [1051, 1020.5], [1032, 1011]]],      // "allroad" on the front wings
     rails: [[1208, 1246, 1310, 1290], [612, 1028, 625, 1256]],
     doors: {},
     pictures: {
@@ -198,6 +201,7 @@ export const MODELS = {
       A5_NavigationPlus: 'db75657b9a64eb1cb39181ef6b4c13cfe56864fa56fd43227bc80d69501d7460',
       A5_quattro_NavigationPlus: 'fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec' },
     ...A5, keep: [...A5.keep, [1160, 1058, 1192, 1080]],          // the mirrors' glass: here it has the paint's material
+    blades: [[[472.0, 1325.0], [476.1, 1325.0], [482.7, 1329.3], [498.8, 1329.3], [506.8, 1325.0], [538.7, 1325.0], [546.0, 1329.7], [544.9, 1330.3], [484.1, 1331.8], [480.5, 1330.8]]],
     front: { x: 347.3, y: 1447.5 },
     meshes: { Exterior: 'AU493_Exterior', Glas: 'AU493_Glass', Interior: 'AU493_Interior', Tires: 'AU493_Wheels', Reflection: 'AU493_Mirror' },
     driveShine: [[0, -35, 100], [-20, 9, 26]],          // where drive select's reflections are looked up from: Audi left it at zero, these are the Coupé's
@@ -287,7 +291,7 @@ export const MODELS = {
     bootSums: {
       A5_NavigationPlus: 'db75657b9a64eb1cb39181ef6b4c13cfe56864fa56fd43227bc80d69501d7460',
       A5_quattro_NavigationPlus: 'fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec' },
-    ...A5, front: { x: 347.4, y: 1447.4 }, housing: [[938, 1121], [1295, 1121], [1295, 1203], [1342, 1242], [1323, 1261], [1210, 1238], [1062, 1199]],      // its fuel flap lies above
+    ...A5, softTop: true, front: { x: 347.4, y: 1447.4 }, housing: [[951, 1121], [1295, 1121], [1295, 1203], [1345, 1247], [1323, 1261], [1301, 1273], [1283, 1279], [1266, 1277], [1230, 1272], [1195, 1265], [1160, 1255], [1125, 1244], [1090, 1232], [1055, 1219], [1020, 1206], [984, 1189], [951, 1172]],      // its fuel flap lies above
     meshes: { Exterior: 'AU495_Exterieur', Glas: 'AU495_Glass', Interior: 'AU495_Interieur', Tires: 'AU495_Tires', Reflection: 'AU495_Reflection' },
     images: { ...CUBE, ATLAS: 'Car_Tex/AU495_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU494_Atlas_RGB_512x.png' },
     nodes: nodes(['AU495/Q7/AU495/AU495_', 'AU495_RHD/Q7/AU495/AU495_'], ['Exterieur', 'Glass', 'Interieur']),
@@ -330,7 +334,7 @@ export const MODELS = {
     bootSums: {
       Q2_NavigationPlus: 'ca9e9a31dfe8694c98c0ffb014d1f1121331397a2e68be33b60548b93f7c868f',
       Q2_quattro_NavigationPlus: 'e6d372860a13f3602319a6fa2e7ee155b44db256f74e556e05c340a2706a8357' },
-    ...Q, scene: 'Q2', unit: 574.7, low: { max: 24, lean: 14, by: 3 }, rims: { min: 17, max: 22, audi: 19, start: 19 }, front: { x: 174.8, y: 702.4 }, bootBox: { x: 88, y: 36, w: 492, h: 386 }, bootDx: { a4: 0, quattro: -69 }, bootLabels: { a4: 'Q2', quattro: 'Q2 quattro' },
+    ...Q, dull: [[1002, 1484, 1011, 1500, [0.27, -0.91, 0.32]], [1060, 1403, 1083, 1427, [0.71, -0.71, 0]]], raise: ['HUD'], scene: 'Q2', unit: 574.7, low: { max: 24, lean: 14, by: 3 }, rims: { min: 17, max: 22, audi: 19, start: 19 }, front: { x: 174.8, y: 702.4 }, bootBox: { x: 88, y: 36, w: 492, h: 386 }, bootDx: { a4: 0, quattro: -69 }, bootLabels: { a4: 'Q2', quattro: 'Q2 quattro' },
     meshes: { Exterior: 'AU276_Exterieur', Glas: 'AU276_Glass', Interior: 'AU276_Interior', Tires: 'AU276_Tires', Reflection: 'AU276_Reflection' },
     images: { ...CUBE, 'Overlays_AU491/Saule_rechts.png': 'Overlays/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png', ATLAS: 'Car_Tex/Q1_Atlas_BW_1024.png', ATLAS_RGB: 'Car_Tex/Q1_Atlas_RGB_1024.jpg' },
     nodes: nodes(['AU276_car/Q7/Q2/AU276_', 'AU276_car_RHD/Q7/AU276_'], ['Exterior', 'Glass', 'Interior']),
@@ -382,6 +386,7 @@ export const MODELS = {
       361: SHADER + 'Q7_Alu_diffusor', 362: SHADER + 'CarLack_Shader_darker', 344: 'GlassShader/Glass_Sides', 346: 'GlassShader/Glass_Rear', 347: 'GlassShader/Glass_front_rear' },
     trims: [335, 350, 351, 352], windows: [344, 347], white: { mats: [352], at: [0.4407, 0.4099] },
     keep: [[1000, 1424, 1203, 1440], [1031, 1443, 1109, 1484], [1264, 1486, 1274, 1500]],      // brake light, badge, a dark tone
+    dull: [[1079, 1444, 1104, 1467, [0.5, -0.87, 0]]], clearLamps: true,      // the mirrors' glass
     doors: {                                  // pictures with the silver car's roof, pillars, grille and fog lights in them, to polish the 3D car's
       'Fahrzeuginfo.png': [['cut', [[-4, 42], [190, 42], [190, 52], [292, 52], [292, 238], [-4, 238]]]],
       'datum_uhrzeit.png': [['cut', [[-4, 90], [162, 90], [162, 100], [278, 100], [278, 298], [-4, 298]]]],
@@ -436,8 +441,9 @@ export const MODELS = {
     mats: { ...Q_MATS, 335: SHADER + 'Q7_Alu', 350: SHADER + 'Q7_Grillmat', 351: SHADER + 'Chromrand', 352: SHADER + 'Reiling', 361: SHADER + 'Q7_KunstoffMat_x1',
       344: 'GlassShader/Glass_New', 347: 'GlassShader/Glass_Front' },
     trims: [335, 350, 351, 352], windows: [344, 347], white: { mats: [352], at: [0.6277, 0.5979] },
-    frame: [511, 864, 840, 1153], paintedFrame: true,
-    keep: [[851, 503, 1051, 995], [668, 758, 880, 836], [823, 1003, 1018, 1020], [1025, 1385, 1134, 1489], [1246, 1480, 1480, 1500]],      // headlights, brake light, tailpipes and badge, grey tones
+    frame: [511, 864, 840, 1153], paintedFrame: true, dull: [[1058, 1444, 1081, 1467, [0.94, -0.34, 0]]],
+    plates: [[[693, 1225], [981.5, 1203.5], [1044.5, 1200], [1046, 1208.5], [981.5, 1213], [693, 1234]]],      // the shadow below the doors' strip
+    keep: [[851, 503, 1051, 995], [668, 758, 880, 836], [823, 1003, 1018, 1020], [1025, 1385, 1134, 1489], [1246, 1480, 1480, 1500], [0, 1463, 110, 1492], [110, 1467, 159, 1492]],      // front lip, headlights, brake light, tailpipes and badge, grey tones
     doors: {                                  // as in the Q5's
       'Sitze.png': SEATS_Q7, 'Sitzheitzung.png': SEATS_Q7, 'Sitzlueftung.png': SEATS_Q7,       // the silver door, seen through
       'Fahrzeuginfo.png': [['cut', [[-4, 42], [190, 42], [190, 52], [257, 52], [257, 241], [-4, 241]]]],
@@ -481,19 +487,54 @@ const HUD_A5 = [['paint', [[50, 335], [170, 350], [475, 482], [50, 482]]], ['dar
 const ALLROAD = Object.entries(DOORS).filter(([n]) => n !== 'Overlays_AU491/zentralverriegelung.png');            // its grille is another
 Object.assign(MODELS.AU496.doors, Object.fromEntries(ALLROAD), Object.fromEntries(['Overlays_AU492/SideAssist_492.png', 'Overlays_AU492/Sitze_AU492.png'].map((n) => [n, MODELS.AU492.doors[n]])),
   { 'Overlays_AU496/AdBlue_AU496.png': [flap(195, 74), ['trim', [[95, -4], [284, -4], [284, 6], [140, 8], [98, 16]]]] });
+// the air recirculation page's look inside is cut off in the middle of the front door
+for (const id of ['AU491', 'AU492', 'AU496', 'AU493', 'AU494', 'AU495']) for (const n of ['umluft.png', 'umluft_RHD.png']) (MODELS[id].doors[(/A5/.test(MODELS[id].scene) ? '' : 'Overlays_AU491/') + n] ||= []).push(['fade', [0, 30]]);
 Object.assign(MODELS.AU493.doors, { 'Overlays_AU493/HUD_493.png': HUD_A5, 'Overlays_AU493/AdBlue_AU493.png': [flap(126, 8)] });
 Object.assign(MODELS.AU494.doors, { 'HUD.png': HUD_A5, 'adblue.png': [flap(179, 52)] });
 Object.assign(MODELS.AU495.doors, {
+  'Overlays_AU495/AU495_Zentralverriegelung.png': [['cut', [[148, -2], [156, 0], [202, 42], [202, 48], [194, 46], [148, 3]]], ['trim', [[161, 88], [242, 88], [242, 94], [161, 94]]],      // pillar, grille frame, lip
+    ['trim', [[161, 125], [240, 125], [240, 132], [161, 132]]], ['cut', [[161, 133], [251, 133], [251, 141], [161, 141]]]],
   'Overlays_AU495/AU495_HUD_LH.png': [['paint', [[80, 330], [258, 352], [558, 482], [80, 482]]], ['dark', [[262, 340], [657, 474], [657, 482], [558, 482], [262, 354]]],
     ['dark', [[255, 300], [330, 205], [420, 115], [525, 35], [535, 52], [430, 130], [345, 215], [268, 302]]]],      // the windscreen's frame
-  'Overlays_AU495/AU495_AdBlue.png': [flap(216, 62), ['cut', [[184, 108], [210, 108], [210, 117], [184, 117]]]] });
-Object.assign(MODELS.AU276.doors, { 'Overlays/AU276_Lenkradtaste_LHD.PNG': [['paint', [[215, 235], [330, 130], [450, 55], [560, 15], [676, -4], [676, 40], [560, 55], [450, 95], [340, 165], [240, 238]]]] });
+  'Overlays_AU495/AU495_AdBlue.png': [flap(216, 62), ['cut', [[184, 111], [214, 111], [214, 117], [184, 117]]]] });
+// the Q models: pillars, roof edges, grille and bonnet of the silver car in the pictures of nearly every page
+const cut = (x0, y0, x1, y1) => ['cut', [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]], Q2 = 'Overlays/AU276_';
+const AHEAD_Q2 = [cut(460, 231, 473, 243), cut(505, 235, 574, 253), cut(533, 269, 618, 282), cut(544, 300, 632, 316), cut(534, 326, 629, 350)];
+Object.assign(MODELS.AU276.doors, {
+   [Q2 + 'LaneAssist.png']: [cut(47, 116, 69, 135), cut(100, 140, 236, 154), cut(141, 185, 233, 193), cut(100, 227, 254, 247)],
+  [Q2 + 'Presense.png']: [cut(150, 37, 247, 50), cut(131, 72, 151, 98), cut(151, 83, 174, 98), cut(197, 117, 323, 167), cut(223, 169, 307, 186), cut(191, 212, 317, 229)],
+  [Q2 + 'Einparkhilfe.png']: [['cut', [[458, 200], [526, 170], [549, 200], [546, 210], [508, 230], [500, 224], [530, 204], [522, 182], [464, 208]]]],
+  [Q2 + 'StauAssistent.png']: [cut(470, 313, 558, 322), cut(485, 345, 558, 358), cut(470, 374, 578, 386)],
+  [Q2 + 'ACC.PNG']: AHEAD_Q2,  [Q2 + 'Abstand.PNG']: AHEAD_Q2,
+  [Q2 + 'Pausenempfehlung.png']: [cut(452, 184, 576, 196), cut(459, 224, 554, 238), cut(435, 268, 594, 282)],
+  [Q2 + 'Ambientebeleuchtung.png']: [cut(182, 62, 213, 97), cut(3, 92, 147, 163), cut(146, 165, 195, 176), cut(-2, 169, 21, 193)],
+  [Q2 + 'Zentralverriegelung.png']: [cut(90, 5, 206, 14), ['cut', [[200, 6], [207, 6], [232, 30], [228, 34], [200, 14]]], ['cut', [[80, 5], [92, 5], [104, 60], [97, 62], [89, 24]]], ['cut', [[99, 60], [110, 60], [150, 82], [148, 92], [99, 68]]],
+    cut(241, 39, 255, 53), cut(279, 72, 290, 82), cut(230, 88, 291, 97), ['cut', [[213, 93], [306, 93], [306, 150], [213, 154]]], cut(248, 164, 287, 184)],
+  [Q2 + 'Zuheizer.png']: [['cut', [[128, -2], [270, 4], [270, 12], [134, 5], [98, 31], [95, 28]]], ['cut', [[177, 102], [214, 83], [246, 69], [253, 71], [251, 81], [219, 95], [184, 109]]], ['cut', [[-2, 96], [20, 96], [131, 113], [131, 120], [104, 175], [-2, 175]]]], 'Overlays/AU276_Lenkradtaste_LHD.PNG': [['paint', [[215, 235], [330, 130], [450, 55], [560, 15], [676, -4], [676, 40], [560, 55], [450, 95], [340, 165], [240, 238]]]] });
+const PEDAL_Q5 = [['cut', [[28, 46], [60, 18], [95, -4], [256, -4], [256, 18], [225, 10], [170, 5], [105, 6], [75, 22], [52, 46], [46, 52], [28, 52]]]];
 Object.assign(MODELS.AU426.doors, {
+  'laneAssist.png': [['cut', [[78, 108], [195, 108], [232, 150], [240, 180], [240, 222], [78, 222]]]], 'nightvision.png': [cut(215, 244, 285, 290)],
+  'preSense.png': [cut(194, 112, 344, 172), cut(134, 60, 176, 97)], 'umluft.png': [cut(-4, 4, 50, 55)],
+  'fussraumtemperatur.png': [['cut', [[110, -4], [309, -4], [309, 72], [270, 50], [215, 25], [160, 10]]]],
+  'acc.png': [cut(272, 229, 345, 254), cut(366, 264, 456, 310)], 'Abstandwarner.png': [cut(272, 233, 345, 254), cut(366, 264, 456, 310)],
+  'Anhaenger_Luftfeder.png': [cut(25, -4, 145, 50), cut(92, 60, 130, 72), ['cut', [[106, 115], [170, 115], [170, 128], [100, 128]]]],
+  'GaragentorAnlehrnen_Scheinwerfer_Links.png': [cut(40, -4, 212, 12), cut(192, 45, 212, 66), cut(5, 158, 65, 198), cut(65, 124, 209, 218), cut(266, 164, 286, 198)],
+  'GaragentorAnlehrnen_Scheinwerfer_Rechts.png': [cut(42, -4, 212, 12), cut(192, 45, 212, 66), ['cut', [[80, 126], [228, 126], [236, 212], [68, 212], [68, 160], [80, 155]]], cut(216, 163, 286, 200), cut(228, 208, 256, 224)],
+  'GaragentorAnlehrnen_Audiringe.png': [cut(50, -4, 222, 12), cut(200, 45, 222, 64), cut(15, 158, 76, 198), cut(72, 126, 234, 160), cut(168, 160, 236, 198), ['grey', [[72, 160], [168, 160], [168, 197], [72, 197]]],
+    cut(148, 196, 262, 214), cut(70, 197, 90, 212), cut(228, 160, 292, 200), cut(235, 210, 262, 226)],
+  'Feedback_Fahrpedal.png': PEDAL_Q5, 'Feedback_Fahrpedal_RHD.png': PEDAL_Q5,
   'HUD.png': [['dark', [[180, 345], [205, 340], [410, 482], [330, 482]]]],
   'lenkradtaste.png': [['dark', [[305, 148], [420, 76], [520, 42], [639, 10], [639, 38], [540, 62], [430, 98], [318, 155]]], ['dark', [[488, 32], [560, 2], [615, -3], [612, 3], [560, 15]]]],
   'adblue.png': [flap(204, 92), ['paint', [[122, 150], [145, 140], [214, 140], [216, 165], [190, 163], [160, 163], [135, 172], [122, 178]]], ['paint', [[246, 162], [272, 158], [272, 205], [262, 185], [250, 176]]],
     ['trim', [[100, -4], [272, -4], [272, 8], [180, 10], [104, 18]]]] });
+const pedalQ7 = (y) => [['cut', [[30, 60], [30, 45], [60, 26], [95, 10], [130, 7], [256, 22], [256, 29], [225, 20], [130, 15], [98, 16], [62, 33], [50, 42], [50, 60]]],
+  ['paint', [[118, 131], [180, 133], [188, 141], [118, 140]]], ['paint', [[178, 67], [232, 67], [210, 92], [192, 112], [186, 134], [165, 134], [162, 104], [176, 100], [205, 90]]]].map(([w, l]) => [w, l.map(([a, b]) => [a, b + y])]);
 Object.assign(MODELS.AU736.doors, {
+  'Anhaenger_Luftfeder.png': [cut(12, -4, 86, 22)], 'laneAssist.png': [['cut', [[84, 106], [205, 106], [217, 130], [240, 188], [236, 193], [84, 193]]]],
+  'GaragentorAnlehrnen_Scheinwerfer_Links.png': [['cut', [[-4, 3], [136, 3], [136, 56], [131, 81], [-4, 81]]], ['grey', [[136, 3], [152, 3], [152, 60], [136, 56]]]],
+  'GaragentorAnlehrnen_Scheinwerfer_Rechts.png': [cut(84, -4, 225, 77), ['grey', [[70, -4], [84, -4], [84, 44], [70, 44]]], ['cut', [[73, 44], [84, 44], [84, 76], [74, 60]]]],
+  'GaragentorAnlehrnen_Audiringe.png': [cut(78, -4, 234, 38), ['grey', [[78, 38], [166, 38], [166, 74], [78, 74]]], cut(166, 38, 234, 74)],
+  'Feedback_Fahrpedal.png': pedalQ7(0), 'Feedback_Fahrpedal_RHD.png': pedalQ7(-9), 'umluft.png': [cut(-4, 30, 14, 60)],
   'HUD.png': [['paint', [[185, 365], [195, 350], [205, 362], [375, 482], [185, 482]]], ['paint', [[290, 140], [345, 60], [395, -2], [418, -2], [370, 60], [300, 145]]]],
   'lenkradtaste.png': [['paint', [[150, 330], [245, 318], [255, 312], [648, 398], [648, 482], [150, 482]]],
     ['paint', [[228, 222], [330, 140], [425, 70], [520, 20], [590, -5], [648, -5], [648, 28], [560, 45], [440, 100], [345, 165], [268, 222]]]],

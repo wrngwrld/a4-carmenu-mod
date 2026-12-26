@@ -55,7 +55,7 @@ export const ramp=(w,h)=>Uint8Array.from({length:w*h},(_,i)=>Math.round(SHADES[0
 // ---- the panels' own picture: shading, gaps and lids, in a place of the body texture that nothing uses, about as fine as
 // Audi's picture of the body. Across: the way around the corner; down: the height. Both sides of the car share it
 const CHART = { AU492: [933, 1034, 465, 282], AU491: [927, 1034, 471, 239] };
-const HALF = { front: { x: 3.57, top: .985, low: .245, from: 0, to: .565, long: 2.22 }, rear: { x: 3.56, top: .905, low: .335, from: .565, to: 1, long: 2.24 } };
+const HALF = { front: { x: 3.57, top: .985, low: .245, from: 0, to: .565, long: 2.22 }, rear: { x: 3.56, top: .905, low: .335, from: .565, to: 1, long: 2.28 } };
 const way2 = (c, p) => Math.abs(p[2]) + .8 * (c.x - Math.abs(p[0]));
 /** a point's place in the picture, in texels from the picture's corner */
 const place = (id, p) => { const c = HALF[p[0] < 0 ? 'front' : 'rear'], [, , w, h] = CHART[id]; return [2 + (w - 4) * way2(c, p) / c.long, h * c.from + 2 + (h * (c.to - c.from) - 4) * (c.top - p[1]) / (c.top - c.low)]; };
@@ -350,8 +350,8 @@ export function build(E, atlas, region, id, tires) {
   }
   for (const [k, G] of Object.entries(F.blade)) if (!k.startsWith('upright')) put(G, k === 'shelf' || k === 'nose' ? (p, _, t) => grey((112 - 66 * ss((Math.abs(p[2]) - .35) / .9)) * (.35 + .65 * t)) : tone('gloss'), { rows: k === 'shelf' ? 3 : 2, cols: 18, ...(k === 'shelf' || k === 'nose' ? { n: DARK } : {}) });
   for (const [k, G] of Object.entries(F.lip)) put(G, tone({ duct: 'black', top: 'edge', front: 'dark' }[k] || 'gloss'), { rows: 2, cols: 14, ...(k === 'duct' ? { mat: 337 } : {}), n: norm({ duct: DARK, top: DARK, front: DARK, under: [-.2, -.98, 0] }[k]) });
-  const sizeB = (k) => (k === 'diff' ? [7, 15] : k === 'band_o' ? [3, 20] : k === 'bar' ? [4, 3] : k.startsWith('fin') ? [4, 2] : [2, 7]);
-  for (const [k, G] of Object.entries(R.black)) put(G, tone(k.startsWith('fin') || k === 'bar' ? 'ring' : 'gloss'), { rows: sizeB(k)[0], cols: sizeB(k)[1], ...(k.startsWith('band') ? { n: norm([.72, -.69, 0]) } : {}), ...(k === 'diff' ? { mat: 337, n: norm([.72, -.69, 0]) } : {}) });
+  const sizeB = (k) => (k === 'diff' ? [5, 13] : k === 'band_o' ? [3, 20] : k === 'bar' ? [4, 3] : k.startsWith('fin') ? [4, 2] : [2, 7]);
+  for (const [k, G] of Object.entries(R.black)) put(G, tone(k.startsWith('fin') || k === 'bar' ? 'ring' : 'gloss'), { rows: sizeB(k)[0], cols: sizeB(k)[1], ...(k.startsWith('band') || k === 'diff' ? { mat: 337, n: norm([.94, -.09, 0]) } : {}) });
   put(R.under, tone('black'), { rows: 2, cols: 8, mat: 337, n: [.2, -.98, 0] }); put(R.trim, tone('trim'), { rows: 4, cols: 34 });
   put([[[1.38, .60, 0], [1.38, .60, .7], [1.38, .60, 1.29]], [[1.38, .352, 0], [1.38, .352, .7], [1.38, .352, 1.29]]], tone('black'), { rows: 2, cols: 3, mat: 337, n: [.2, -.98, 0] });      // nothing to see through below the car
   { // reflectors, with Audi's own texture
@@ -381,6 +381,8 @@ export function build(E, atlas, region, id, tires) {
       const d = toLine([z, y], FI), rings = Math.hypot(Math.max(0, z - .20) / .09, (y - .915) / .085);
       return (.30 + .70 * ss(d / .10)) * (.45 + .55 * ss((1.05 - y) / .22)) * (1 - .30 * ss((z - .15) / .6)) * (1 - .45 * Math.exp(-(rings ** 2))); } }) });
   }
+  // Audi's black backing is gone where the frame's top bar is: without this one looks past the bar into the car
+  put([1.03, 1.098].map((y) => [0, .28, .56].map((z) => [fx(z, y) + .062, y, z])), tone('black'), { rows: 2, cols: 3, mat: 337, n: DARK });
   { // intakes: honeycomb behind the opening, the opening's walls
     const e = F.edges, some = (L, n) => pick(L.length, n).map((i) => L[i]), P = (z) => itp(F.plan.map((p) => p[0]), F.plan.map((p) => p[1]), z);
     const q = [...some(e.rim_in, 3), ...some(e.rim_top, 6), ...some(e.rim_side, 4), ...some(F.blade.shelf[0], 4)].map((p) => [p[2], p[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -401,9 +403,9 @@ export function build(E, atlas, region, id, tires) {
   // grilles beside the lamps, sills
   for (const f of [true, false]) {
     const [a, b] = vent(f), Y = Array.from({ length: 11 }, (_, i) => a + (b - a) * i / 10), X = (y, d) => (f ? -2.813 - (1.166 - y) * .95 + d : REAR[id].x + (1.386 - y) * 1.02 - d);
-    put((f ? [-.008, .012, .041] : [-.035, .005, .041]).map((d) => Y.map((y) => { const x = X(y, d), z = flank(x, y) || flank(x + (f ? .02 : -.02), y) || 1.2; return [x, y, z + push(x, y, z) - (f ? .040 * (1 - ss((y - .950) / .016)) + (d < 0 ? .008 : 0) : 0)]; })), (p) => tone(Math.round((p[1] - a) / (b - a) * 10) % 2 ? 'dark' : 'black'), { rows: 3, cols: 11, n: norm([f ? -.4 : .4, -.88, .25]) });
+    put((f ? [-.008, .012, .041] : [-.035, .005, .041]).map((d) => Y.map((y) => { const x = X(y, d), z = flank(x, y) || flank(x + (f ? .02 : -.02), y) || 1.2; return [x, y, z + push(x, y, z) - (f ? .040 * (1 - ss((y - .950) / .016)) + (d < 0 ? .008 : 0) : 0)]; })), (p) => tone(Math.round((p[1] - a) / (b - a) * 10) % 2 ? 'dark' : 'black'), { rows: 3, cols: 11, ...(f ? {} : { mat: 337 }), n: norm(f ? [-.41, -.77, .49] : [0, -.71, .71]) });
   }
-  for (const x of [-1.50, 1.30]) { const Y = [.40, .60, .80, 1.0, 1.22]; put(Y.map((y) => { const z = flank(x, y) || 1.25, o = z + push(x, y, z) - .008; return [[x, y, .80], [x, y, (o + .80) / 2], [x, y, o]]; }), tone('black'), { rows: 5, cols: 3, mat: 337, n: [-1, 0, 0] }); }
+  for (const x of [-1.50, 1.30]) { const Y = [.40, .60, .80, 1.0, 1.22]; put(Y.map((y) => { const z = flank(x, y) || 1.25, o = z + push(x, y, z) - .038; return [[x, y, .80], [x, y, o]]; }), tone('black'), { rows: 5, cols: 2, mat: 337, n: [-1, 0, 0] }); }
   const lo = (x) => .352 + .012 * (x + 1.5), hi = (x) => lo(x) + .036 * Math.min(1, (x + 1.52) / .35, (1.31 - x) / .30) + .002, X = [-1.52, -1.40, -1.0, -.5, 0, .5, 1.0, 1.20, 1.31], Z = X.map((x) => { const z = Math.max(1.25, flank(x, .386)); return z + push(x, .386, z); });
   put([X.map((x, i) => [x, hi(x) + .013, Z[i] - .002]), X.map((x, i) => [x, hi(x), Z[i] + .018]), X.map((x, i) => [x, lo(x), Z[i] + .026]), X.map((x, i) => [x, lo(x) - .008, Z[i] - .004])], tone('trim'), { rows: 4, cols: 9 });
   const mesh = { positions: Float64Array.from(pos), subs: subs.map((s) => ({ mat: s.mat, indices: s.indices })) }, wheels = { ...tires, positions: tires.positions.map((v, i, all) => (i % 3 === 2 ? v + Math.sign(v) * TRACK[all[i - 2] < 0 ? 0 : 1] : v)) };

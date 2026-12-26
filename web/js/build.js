@@ -13,7 +13,7 @@ import { BUMPERS, otherBumpers } from './bumpers.js';
 import { cleanBody } from './clean.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
-import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, UNIT } from './wheels.js';
+import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, toHalf, UNIT } from './wheels.js';
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
@@ -85,8 +85,9 @@ function materialEdits(opts, model) {
   const e = [
     [MAT.PAINT, P.AMBIENT, p.ambient], [MAT.PAINT, P.DIFFUSE, p.diffuse], [MAT.PAINT, P.CUBEMAP, p.cube], [MAT.PAINT, P.SPECULAR, p.lamps],
     ...(model.cladding ? [] : [      // cars with cladding keep its matt grey
-      [MAT.PLASTIC, P.DIFFUSE, [0.06, 0.06, 0.065]], [MAT.PLASTIC, P.CUBEMAP, [0.2, 0.2, 0.2]],
-      [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], ...(model.front ? [] : [[MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]]])]),        // in the A5 it is also in the wheel arches and the Cabriolet's roof: matt
+      ...(model.softTop ? [] : [[MAT.PLASTIC, P.DIFFUSE, [0.06, 0.06, 0.065]], [MAT.PLASTIC, P.CUBEMAP, Array(3).fill(model.front ? 0.04 : 0.2)]]),      // the A5s' grille bars are flat: more, and they are full of light patches; the Cabriolet's roof is of it
+      [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], ...(model.front ? [] : [[MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]]])]),        // in the A5 it is also in the wheel arches: matt
+    ...(model.mats?.[362] ? [[362, P.AMBIENT, p.ambient], [362, P.DIFFUSE, p.diffuse], [362, P.CUBEMAP, p.cube], [362, P.SPECULAR, p.lamps]] : []),      // the Q5's edge below the rear window
     ...(model.windows || [MAT.GLASS]).map((id) => [id, P.GLASS_OPACITY, [opts.windowTint]]),
     // the Q models' windows have much stronger lights on them, which look like fog: the A4's values
     ...(model.unit ? model.windows : []).flatMap((id) => [[id, P.SPECULAR, [0.11, 0.119, 0.125]], [id, P.SPEC_EXP, [10]], [id, P.CUBEMAP, [0.145, 0.145, 0.145]]]),
@@ -103,7 +104,7 @@ function materialEdits(opts, model) {
 const materialCache = new WeakMap();
 /** material table as the shaders see it: stock values from the file with the edits applied */
 export function materials(car, opts) {
-  if (!materialCache.has(car)) materialCache.set(car, Object.fromEntries(Object.keys(car.mats).filter((id) => id > 300).map((id) => [id, car.material(+id)])));
+  if (!materialCache.has(car)) materialCache.set(car, Object.fromEntries(Object.keys(car.mats).filter((id) => id > 300).map((id) => [id, { ...car.material(+id), ...(+id === MAT.HEADLIGHT_GLASS && car.model.clearLamps ? { blend: 0 } : {}) }])));      // the Q5's lamps are not darkened by it on the MMI
   const m = Object.fromEntries(Object.entries(materialCache.get(car)).map(([id, v]) => [id, { ...v }]));
   if (!opts) return m;
   const key = { [P.DIFFUSE]: 'diffuse', [P.AMBIENT]: 'ambient', [P.CUBEMAP]: 'cube', [P.SPECULAR]: 'spec' };
@@ -119,7 +120,7 @@ export function materials(car, opts) {
 export const lowerUnits = (opts, model = {}) => (opts ? Math.max(0, Math.min(lowest(model, opts.bumpers).max, opts.lowerCm)) * LOWER_PER_CM * (model.unit ? UNIT / model.unit : 1) : 0);
 
 const masksCache = new WeakMap();
-/** what the body texture's texels are (computed once per file): 0 untouched, 1 body, 2 grille frame / roof rails (and
+/** what the body texture's texels are (computed once per file): 0 untouched, 1 body, 2 grille frame / roof rails (and the A5s' trims on the wings) (and
  *  3: the RS4's trims, see bumpers.js) */
 export function atlasMasks(car) {
   if (masksCache.has(car)) return masksCache.get(car);
@@ -130,12 +131,18 @@ export function atlasMasks(car) {
   const exact = uvMask(ext, S, (mat) => mat === MAT.PAINT), paint = maxFilter(exact, S, S, 7);
   // in the cars that came later some of the inside lies close to painted parts: only what is really painted counts there
   const inside = car.model.bumpers ? null : uvMask(car.mesh('Interior'), S, (mat) => mat === MAT.INTERIOR_BW);
-  const keep = boxMask(S, S, car.model.keep), housing = car.model.housing && polyMask(S, S, [car.model.housing.map((p) => p.map((v) => (v * S) / 1500))], 1);
-  const alu = uvMask(ext, S, (mat) => mat === MAT.ALU);
+  const keep = boxMask(S, S, car.model.keep), inTexels = (l) => l.map((p) => p.map((v) => (v * S) / 1500)), housing = car.model.housing && polyMask(S, S, [inTexels(car.model.housing)], 1);
+  for (const p of car.model.plates || []) polyMask(S, S, [inTexels(p)], 1).forEach((v, i) => { if (v) keep[i] = 1; });
+  if (housing) {      // beside it, in the A5 Sportback partly on the same texels, is the picture of the pillars at the rear window: they are more to be seen
+    const part = (front) => uvMask(ext, S, (mat, v) => mat === MAT.PAINT && front === v.every((i) => ext.positions[3 * i] < -2)), lamps = part(true), body = part(false), near = maxFilter(body, S, S, 7);
+    for (let i = 0; i < S * S; i++) if (body[i] || (near[i] && !lamps[i])) housing[i] = 0;
+  }
+  const alu = uvMask(ext, S, (mat) => mat === MAT.ALU), blades = (car.model.blades || []).map((p) => polyMask(S, S, [inTexels(p)], 1));
   const frameBox = boxMask(S, S, [car.model.frame || GRILLE_FRAME]), rails = boxMask(S, S, car.model.rails || [ROOF_RAILS]);
   const region = new Uint8Array(S * S);
   for (let i = 0; i < S * S; i++) {
     if (car.model.paintedFrame && paint[i] && frameBox[i]) region[i] = 2;            // the Q7's grille frame has the paint's material
+    else if (blades.some((b) => b[i])) region[i] = 2;
     else if (paint[i] && !(exact[i] ? solid : others)[i] && !keep[i] && !housing?.[i] && !(inside?.[i] && !exact[i])) region[i] = 1;
     else if ((alu[i] && frameBox[i]) || rails[i]) region[i] = 2;
   }
@@ -291,18 +298,25 @@ function reflectionImages(car, opts) {
 export function doorPicture(img, outlines, opts) {
   const { width: w, height: h, channels: ch } = img, C = hexToRgb(opts.paint), out = Uint8Array.from(img.data), alpha = ch % 2 === 0, n = alpha ? ch - 1 : ch;      // n: colours (1 or 3); then the alpha, if there is one
   for (const [what, outline] of outlines) {
+    if (what === 'fade') {                                     // Audi's picture ends with a hard edge on the left, which shows on a coloured car: from here to there it comes in
+      const [from, to, top = 0, bottom = h] = outline;
+      for (let i = top * w; i < Math.min(h, bottom) * w; i++) { const t = clamp01((i % w - from) / (to - from)); if (t < 1) for (let c = 0; c < ch; c++) out[ch * i + c] = Math.round(out[ch * i + c] * t * t * (3 - 2 * t)); }
+      continue;
+    }
     if ((what === 'trim' || what === 'dark') && !opts.blackOptic) continue;
     const mask = polyMask(w, h, [outline], 1, what === 'light' || what === 'paint' ? 1.5 : 0.25);
     for (let i = 0; i < w * h; i++) {
       const m = mask[i], p = ch * i;
       if (!m) continue;
       const bright = Math.max(...out.subarray(p, p + n));
+      const hue = what === 'grey' ? (bright - Math.min(...out.subarray(p, p + n))) / (bright || 1) * Math.min(1, bright / 40) : 0;          // grey: all but the coloured goes
       for (let c = 0; c < n; c++) {
-        const f = what === 'paint' ? 0.3 + 1.0 * C[c] : what === 'dark' ? 0.22 : 0;
+        const f = what === 'paint' ? 0.3 + 1.0 * C[c] : what === 'dark' ? 0.22 : hue;
         out[p + c] = Math.round(Math.min(255, out[p + c] * (1 - m + m * f)));
       }
       if (!alpha) continue;
-      if (what === 'light') out[p + n] = Math.round(out[p + n] - Math.min(out[p + n], 1.6 * bright) * m);
+      if (what === 'grey') out[p + n] = Math.round(out[p + n] * (1 - m + m * hue));
+      else if (what === 'light') out[p + n] = Math.round(out[p + n] - Math.min(out[p + n], 1.6 * bright) * m);
       else if (what === 'cut' || what === 'trim') out[p + n] = Math.round(out[p + n] * (1 - m));
       else for (let c = 0; c < n; c++) out[p + c] = Math.min(out[p + c], out[p + n]);
     }
@@ -382,11 +396,23 @@ export function swapGlass(orig, model) {
   return out;
 }
 
+/** Black parts that Audi has in the paint's material (mirror glass, corners of the windows) would turn white with the paint's reflections: they are
+ *  turned to where the light is on no page. model.dull: where they are in the body texture, in 1/1500, and which way (on the left; right: mirrored) */
+function noShine(orig, model) {
+  if (!model.dull) return orig;
+  const out = Uint8Array.from(orig), dv = new DataView(out.buffer), car = new CarFile(orig, model), L = car.meshLayout('Exterior'), m = car.mesh('Exterior');
+  const at = (v) => model.dull.find(([x0, y0, x1, y1]) => { const x = 1500 * (m.uvs[2 * v] - Math.floor(m.uvs[2 * v])), y = 1500 * (Math.ceil(m.uvs[2 * v + 1]) - m.uvs[2 * v + 1]); return x >= x0 && x <= x1 && y >= y0 && y <= y1; });
+  let k = 0;
+  for (const a of L.attrs) { if (a.sem === 1) break; k += 2 * a.cnt; }
+  for (const { mat, indices } of m.subs) if (mat === MAT.PAINT) for (const v of indices) at(v)?.[4].forEach((n, j) => dv.setUint16(L.base + v * L.stride + k + 2 * j, toHalf(j === 2 && m.positions[3 * v + 2] < 0 ? -n : n), true));
+  return out;
+}
+
 /** the car menu file to start from and its body texture's pixels: Audi's, or with other wheels in it.
  *  donor: the bytes of CARMENU_AU493, needed for wheels 'a5'; own: data/wheels.json, for the keys of OWN, with
  *  data/sline.json and data/rs4.json as its `sline` and `rs4`, for the bumpers. */
 export function baseCar(orig, model, opts, donor, own) {
-  orig = swapGlass(orig, model);
+  orig = noShine(swapGlass(orig, model), model);
   // donor: the A5's file, or a function that gives a car menu file by its car
   const file = typeof donor === 'function' ? donor : (id) => (id === 'AU493' ? donor : null), other = RIMS[opts.wheels]?.car || (opts.wheels === 'a5' ? 'AU493' : null);
   if (other && !file(other)) throw new Error(`these rims need CARMENU_${other}.kzb (from the backup)`);
@@ -451,6 +477,13 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
         if (pos[k] !== p.pos[k]) car.dv.setFloat32(off, pos[k], true);
       });
     }
+  }
+  // Body and rims are drawn from smaller copies of their pictures where they are small on the screen, and sharp at a slant: Audi has that in
+  // the Q7 and partly in the A4s. In the other cars panel gaps and rims are ragged without it
+  for (const name of ['ATLAS', 'ATLAS_RGB']) {
+    const own = car.texturesOf(name);
+    if (!own.length) throw new Error(name + ': no texture record');
+    for (const o of own) { car.dv.setUint32(o + 8, 2, true); car.dv.setFloat32(o + 20, 8, true); }
   }
   const at = src.image('ATLAS'), rgb = paintModel(opts).rgb;
   // black, grey, silver and white in Audi's grey texture: only the body's texels coarser, as long as that is enough

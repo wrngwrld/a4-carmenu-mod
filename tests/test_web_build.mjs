@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { atlas, atlasMasks, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, horizon, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
+import { cleanBody } from '../web/js/clean.js';
 import { carPicture } from '../web/js/carpics.js';
 import { CarFile, HALF, MAT, P } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
@@ -60,6 +61,7 @@ if (built) for (const n of NAMES) {
     for (const off of car.cube(MAT.PAINT).at) inside.fill(1, off, off + 4);
     { const [off] = car.record('/Materials/' + car.mats[MAT.PLASTIC], P.CUBEMAP); inside.fill(1, off, off + 12); check('black parts reflect less than in the Python build', new CarFile(a, model).material(MAT.PLASTIC).cube.every((v) => Math.abs(v - 0.2) < 1e-6)); }
   }
+  { const car = new CarFile(orig[n], model); if (n.startsWith('CARMENU')) for (const name of ['ATLAS', 'ATLAS_RGB']) for (const o of car.texturesOf(name)) { inside.fill(1, o + 8, o + 12); inside.fill(1, o + 20, o + 24); } }      // how the texture is read when small: checked in 'cars'
   for (const [, off, len] of ranges) inside.fill(1, off, off + len);
   let diff = 0;
   for (let i = 0; i < a.length; i++) if (!inside[i] && a[i] !== b[i]) diff++;
@@ -150,6 +152,12 @@ if (built) {
       check(name + ' outline gone', left < 4, left);
       continue;
     }
+    if (name === 'Overlays_AU491/umluft_RHD.png') {        // nothing cut out, only its left edge fades
+      const alpha = (i, x) => { let v = 0; for (let y = 0; y < i.height; y++) v = Math.max(v, i.data[4 * (y * i.width + x) + 3]); return v; };
+      check(name + ' edge fades', alpha(b, 0) < 12 && alpha(a, 0) > 40, `${alpha(a, 0)} -> ${alpha(b, 0)}`);
+      check(name + ' rest stays', Math.abs(alpha(a, 60) - alpha(b, 60)) <= 4, `${alpha(a, 60)} -> ${alpha(b, 60)}`);
+      continue;
+    }
     const [door, other] = spots[name];
     if (a.channels === 4) check(name + ' silver cut out', a.data[4 * (door[1] * a.width + door[0]) + 3] > 60 && b.data[4 * (door[1] * a.width + door[0]) + 3] < 30);
     check(name + ' door is dark', at(b, door) < at(a, door) * 0.4 && at(a, door) > 60, `${at(a, door)} -> ${at(b, door)}`);
@@ -209,6 +217,35 @@ if (part('light')) {
   check('A4 sedan: paint beside the tail lamp, rings at the back go with the black optic', what('AU491', [[1787, 1785], [127, 1925]]) === '1,2');
   check('Q2: no paint on the trims at the front', what('AU276', [[800, 760], [815, 759], [813, 767]]) === '0,0,0');
   check('Q5: no paint behind the rings', what('AU426', [[1731, 2037], [1732, 2037], [1733, 2037]]) === '0,0,0');
+  check('A4 allroad: badge on the wing not painted, silver lip to its end', what('AU496', [[1480, 1383], [1530, 1380], [200, 2024], [300, 2024]]) === '0,0,0,0');
+  check('A5s: trims on the wings are no paint', what('AU493', [[715, 1812]]) + what('AU494', [[727, 1814]]) + what('AU495', [[727, 1814]]) === '222');
+  check('A5s: no paint inside the headlights', ['AU493', 'AU494', 'AU495'].map((id) => what(id, [[720, 1680]])).join() === '0,0,0' && what('AU494', [[1500, 1675], [1600, 1695]]) === '0,0');
+  check('A5 Sportback: paint on the pillar beside the rear window', what('AU493', [[1500, 1675], [1600, 1700]]) === '1,1');
+  for (const [id, x, y0, y1] of [['AU494', 0, 1700, 1760], ['AU495', 0, 1700, 1760]]) { const c = open(id), a = c.image('ATLAS').img.data, b = bodyTexture(c), r = atlasMasks(c); let had = 0, has = 0; for (let y = y0; y < y1; y++) { let p = 255, q = 255; for (let X = 1715; X < 1750; X++) if (r[y * 2048 + X] === 1) { p = Math.min(p, a[y * 2048 + X]); q = Math.min(q, b[y * 2048 + X]); } if (p < 60) { had++; if (q < 90) has++; } } check(id + ' clean: the gap beside the boot lid goes on to its end', had > 9 && has > 0.9 * had, `${has} of ${had}`); }
+  for (const id of ['AU491', 'AU492', 'AU493', 'AU494', 'AU495', 'AU496']) {            // Audi's picture ends in the middle of the door
+    const c = open(id), name = Object.keys(MODELS[id].doors).find((n) => n.endsWith('umluft.png')), { img } = c.image(name), out = doorPicture(img, MODELS[id].doors[name], DEFAULTS), n = img.channels, left = (d) => Math.max(...Array.from({ length: img.height }, (_, y) => d[n * y * img.width + n - 1]));
+    check(id + ' air recirculation page: no edge in the door', left(img.data) > 100 && left(out) === 0, left(out));
+  }
+  {                                                                     // a picture's outlines: what goes, what stays
+    const img = { width: 4, height: 1, channels: 4, data: Uint8Array.from([200, 200, 200, 255, 200, 20, 20, 255, 90, 90, 90, 255, 0, 0, 0, 255]) }, all = [[-9, -9], [13, -9], [13, 10], [-9, 10]];
+    const grey = doorPicture(img, [['grey', all]], DEFAULTS), gone = doorPicture(img, [['cut', all]], DEFAULTS), alpha = (d) => [3, 7, 11, 15].map((i) => d[i]);
+    check('pictures: grey goes, red stays', alpha(grey)[0] < 5 && alpha(grey)[1] > 200 && grey[4] > 150 && alpha(grey)[2] < 5 && alpha(grey)[3] < 5, [...grey].join());
+    check('pictures: cut out', gone.every((v) => v < 5), [...gone].join());
+  }
+  {                                                                     // a panel gap on a bright and on a dark panel, a wide shade
+    const S = 1024, all = new Uint8Array(S * S).fill(1), px = (body, gap, from, to) => Uint8Array.from({ length: S * S }, (_, i) => (i % S >= from && i % S < to ? gap : body)), at = (d, x) => d[200 * S + x];
+    const clean = (d) => cleanBody(d, S, all, (own) => new Uint8Array(S * S).fill(own ? 1 : 0)), bright = clean(px(120, 95, 199, 202)), dark = clean(px(70, 50, 199, 202)), wide = clean(px(120, 100, 100, 400));
+    check('gaps: deeper on a bright panel', at(bright, 200) < 80 && at(bright, 170) === 120, at(bright, 200));
+    check('gaps: as they were on a dark one', at(dark, 200) >= 50, at(dark, 200));
+    check('gaps: a wide shade stays', at(wide, 200) === 100, at(wide, 200));
+  }
+  for (const id of ['AU276', 'AU426', 'AU736']) {                       // black parts in the paint's material: turned away from the light, on both sides, and nothing else
+    const m = MODELS[id], a = open(id).mesh('Exterior'), b = baseCar(new Uint8Array(readFileSync(`${root}files/CARMENU_${id}.orig.kzb`)), m, { ...DEFAULTS, wheels: 'a4', lowerCm: 0 }, () => null, wheels).car.mesh('Exterior');
+    let turned = 0, sides = new Set();
+    for (let v = 0; v < a.count; v++) if ([0, 1, 2].some((k) => a.normals[3 * v + k] !== b.normals[3 * v + k])) { turned++; sides.add(Math.sign(a.positions[3 * v + 2])); }
+    check(id + ' mirror glass turned away from the light', turned > 20 && turned < 200 && sides.size === 2, turned);
+    check(id + ' nothing moved by it', a.positions.every((x, i) => x === b.positions[i]));
+  }
   for (const id of ['AU494', 'AU495']) {                                // a lip only a few texels high
     const c = open(id), a = c.image('ATLAS').img.data, b = bodyTexture(c);
     let most = 0;
@@ -437,6 +474,7 @@ if (part('cars')) {
           for (const n of m.files) if (b[n].length !== files[n].length || b[n].every((v, i) => v === files[n][i])) why += n + ' ';
           const now = new CarFile(b['CARMENU_' + m.id], m);
           if (Math.abs(now.rideHeight() + 0.136) > 1e-6) why += 'ride height ';
+          for (const n of ['ATLAS', 'ATLAS_RGB']) if (!now.texturesOf(n).length || now.texturesOf(n).some((o) => now.dv.getUint32(o + 8, true) !== 2 || now.dv.getFloat32(o + 20, true) !== 8)) why += 'filter ' + n + ' ';
           if (now.image('ATLAS').img.channels !== (['#8a0f12', '#1f4f9a', '#ffcc00', '#ff00ff'].includes(paint) ? 3 : 1)) why += 'texture ';
         } catch (e) { why = e.message; }
         check(`${m.label} build ${paint} ${w}`, !why, why);

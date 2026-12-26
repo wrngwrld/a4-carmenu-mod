@@ -108,7 +108,7 @@ export function carPages(car) {
       overlays: layers.map(layerOf).filter(Boolean).map((n) => layer(car, n)).filter((o) => o.img) };
     page.shift = shift;
     for (const n of retouch) { const l = layerOf(n) && layer(car, layerOf(n)); if (l?.img) page.overlays.push({ ...l, retouch: true }); }
-    if (!APART.has(id)) {                    // file offsets of pos: a lowered car is raised there
+    if (!APART.has(id) || car.model.raise?.includes(id)) {                    // file offsets of pos: a lowered car is raised there
       page.at = vec(where, 'CarmenueObjects');
       // some pages have a second clip for right-hand drive. The seats page is a mix of both on every car (seen on
       // screenshots of the MMI), so the car has to be raised in both.
