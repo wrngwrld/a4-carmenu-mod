@@ -4,6 +4,12 @@
 rims, your ride height and your bumpers, on every MMI screen that shows the car. You design it on your phone, in the
 driver's seat.
 
+> [!WARNING]
+> **You install this at your own risk.** It changes files on the MMI of your car. If something goes wrong, the MMI may no longer
+> start and need a repair, and Audi or your dealer may refuse to cover it. There is no warranty, and as far as the law allows
+> nobody in this project is liable for any damage or cost. Not made, checked or supported by Audi.
+> [What can go wrong, and how to prepare](#before-you-start)
+
 ![Animation: Audi's silver A4 Avant turns into your car, step by step: paint, black optic, rims, lowered, RS4 and S line bumpers](docs/img/film.webp)
 
 **[Open the customizer](https://wrngwrld.github.io/mmi-car-customizer/)** ·
@@ -13,7 +19,7 @@ driver's seat.
 **[Undo it](#undo)**
 
 > **For one firmware only:** MIB2 High with `MHI2Q_ER_AUG22_P5092_MU1329`, in an A4, A5, Q2, Q5 or Q7. You need an SD card with
-> M.I.B. ("More Incredible Bash"). Unofficial and at your own risk: read [Before you start](#before-you-start) first.
+> M.I.B. ("More Incredible Bash"). Not sure? [Before you start](#before-you-start) tells you what you need.
 
 ## This is what it looks like in the car
 
@@ -101,6 +107,12 @@ best with a few screenshots from the Tools page. A different model or firmware? 
 
 **What can go wrong.** This changes files of the MMI. In the worst case it no longer starts until it is repaired. Make the
 [rescue card](rescue_card/README.md) before you install anything. It has not been needed so far, so it is also untried.
+
+**It is your decision and your responsibility.** Whoever installs this does so at their own risk. The software is free and
+comes as it is, without any warranty ([license](LICENSE)). As far as the law allows, nobody who works on this project is liable
+for damage to the car, the MMI or its data, for what a repair costs, or for warranty that Audi or a dealer refuses afterwards.
+If you do not want to take that risk, do not install it: the preview works without touching your car. Install only while the
+car is parked.
 
 **What the installer does about it:**
 
