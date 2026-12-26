@@ -12,7 +12,7 @@ const DOORS = {
   'Overlays_AU491/nightvision.png': [['cut', [[132, 246], [139, 244], [160, 242], [160, 264], [132, 264]]]],  // hood
   'Overlays_AU491/laneAssist.png': [['cut', [[50, 162], [75, 162], [75, 193], [50, 193]]]],                 // mirror
   'Overlays_AU491/umluft.png': [['light', [[-4, 26], [10, 28], [24, 38], [44, 49], [60, 58], [56, 66], [30, 60], [-4, 50]]]],   // door
-  'Overlays_AU491/zentralverriegelung.png': [['trim', [[180, 90], [272, 90], [272, 144], [180, 144]]]],     // grille with rings
+  'Overlays_AU491/zentralverriegelung.png': [['grille', [[180, 90], [272, 90], [272, 144], [180, 144]]]],     // grille with rings
 };
 const SEATS_Q7 = [['cut', [[160, -4], [242, -4], [242, 6], [160, 6]]], ['paint', [[17, 58], [60, 60], [50, 122], [178, 129], [178, 141], [17, 130]]], ['paint', [[208, 66], [224, 68], [210, 100], [180, 136], [150, 130], [150, 106], [176, 100], [200, 90]]], ['fade', [19, 58, 61, 134]]];
 const pic = (name, size, kind) => ({ name, size, kind });
@@ -76,6 +76,7 @@ export const MODELS = {
       'Overlays_AU492/SideAssist_492.png': [
         ['cut', [[205, 125], [285, 125], [285, 150], [205, 140]]], ['cut', [[240, 300], [372, 300], [372, 322], [240, 322]]],   // hood, rear
         ['cut', [[150, 143], [167, 143], [167, 166], [150, 166]]], ['cut', [[336, 243], [350, 243], [350, 257], [336, 257]]]],  // mirror
+      'Overlays_AU492/RDK_AU492.png': [['solid', [[204, 98], [224, 101], [230, 106], [231, 112], [226, 118], [214, 122]]], ['solid', [[54, 181], [68, 181], [70, 192], [58, 196]]]],      // mirror, wheel arch
       'Overlays_AU492/AdBLue_AU492.png': [['trim', [[-6, -6], [260, -6], [260, 20], [-6, 20]]],                 // roof rail
         ['paint', [[154, 108], [156, 98], [163, 80], [174, 80], [174, 112], [162, 130], [154, 130], [154, 119], [159, 112]]]],      // fuel flap
       'Overlays_AU492/Sitze_AU492.png': [['trim', [[133, -6], [260, -6], [260, 20], [133, 16]]],                // roof rail
@@ -116,7 +117,8 @@ export const MODELS = {
     nodes: ['AU491', 'AU491_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/Q7/Au491/AU491_${n}`)),
     keep: [[795, 1025, 1280, 1230], [1364, 1051, 1500, 1102], [1208, 1246, 1305, 1297], [15, 1381, 98, 1440]],      // where the Avant has the second one, the sedan has its boot lid; the last one: the rings at the back, here with the paint's material
     rails: [[1208, 1246, 1310, 1290], [15, 1381, 98, 1440]], frayed: [[1302, 1307, 1424, 1318]],
-    doors: { ...DOORS,                       // its pictures of the seats and the steering wheel have no silver car in them
+    doors: { ...DOORS, 'Overlays_AU491/Reifendruckkontrolle.png': [['solid', [[204, 90], [224, 91], [230, 97], [229, 105], [222, 112], [214, 118]]]],      // beside the mirror
+                                             // its pictures of the seats and the steering wheel have no silver car in them
       'Overlays_AU491/sideAssist.png': [
         ['cut', [[205, 125], [285, 125], [285, 150], [205, 140]]], ['cut', [[253, 340], [357, 340], [357, 352], [253, 352]]],        // hood, bumper
         ['cut', [[150, 143], [167, 143], [167, 166], [150, 166]]],                                                                   // mirror

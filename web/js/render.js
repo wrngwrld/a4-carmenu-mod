@@ -61,7 +61,7 @@ const REFL = { driveSelect: refl([64, 21, 92], [-20, 9, 26]), carMenu: refl([-29
 
 // The car menu's sub-pages: the scene fills the 1024 pixel wide screen (camera B9_masterCam, 48.46 degrees across,
 // aspect 1.667), the pictures lie in a frame 650 pixels wide and 480 high at its right edge.
-const PAGE = { w: 1024, h: 614.4, x: 375, y: 67.2, fw: 650, fh: 480, eye: [18.2, 3.6, 4.5], cam: mul3(mat3RotY(92), mat3RotX(-7.7)), fov: 48.46 };
+export const PAGE = { w: 1024, h: 614.4, x: 375, y: 67.2, fw: 650, fh: 480, eye: [18.2, 3.6, 4.5], cam: mul3(mat3RotY(92), mat3RotX(-7.7)), fov: 48.46 };
 function mat3RotZ(a) { const c = Math.cos(deg(a)), s = Math.sin(deg(a)); return [c, -s, 0, s, c, 0, 0, 0, 1]; }
 const euler = ([x, y, z]) => mul3(mat3RotZ(z), mul3(mat3RotY(y), mat3RotX(x)));
 const apply = (R, p, t) => [0, 1, 2].map((i) => R[3 * i] * p[0] + R[3 * i + 1] * p[1] + R[3 * i + 2] * p[2] + t[i]);

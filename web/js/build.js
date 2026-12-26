@@ -4,7 +4,7 @@
 // Everything is an in-place edit: file sizes and directories stay the same.
 import { CarFile, MAT, P } from './kzb.js';
 import { colourHeader, decodePng, encodePng, encodePngExact, NATIVE } from './png.js';
-import { inScene } from './render.js';
+import { inScene, PAGE } from './render.js';
 import { bootLook, packAnimation } from './boot.js';
 import { carPicture, cpuCamera, viewsFor } from './carpics.js';
 import { boxMask, clamp01, gaussianBlur, greyOf, maxFilter, polyMask, smooth, uvMask } from './raster.js';
@@ -304,6 +304,11 @@ export function doorPicture(img, outlines, opts) {
       continue;
     }
     if ((what === 'trim' || what === 'dark') && !opts.blackOptic) continue;
+    if (what === 'grille' && !opts.blackOptic && (opts.bumpers || 'a4') === 'a4') continue;      // Audi's own grille: a black one or another bumper's lies below
+    if (what === 'solid') {                                    // see-through in Audi's picture, but the paint would shine through
+      polyMask(w, h, [outline], 1, 0.6).forEach((m, i) => { if (m) out[ch * i + n] = Math.max(out[ch * i + n], Math.round(255 * m)); });
+      continue;
+    }
     const mask = polyMask(w, h, [outline], 1, what === 'light' || what === 'paint' ? 1.5 : 0.25);
     for (let i = 0; i < w * h; i++) {
       const m = mask[i], p = ch * i;
@@ -317,7 +322,7 @@ export function doorPicture(img, outlines, opts) {
       if (!alpha) continue;
       if (what === 'grey') out[p + n] = Math.round(out[p + n] * (1 - m + m * hue));
       else if (what === 'light') out[p + n] = Math.round(out[p + n] - Math.min(out[p + n], 1.6 * bright) * m);
-      else if (what === 'cut' || what === 'trim') out[p + n] = Math.round(out[p + n] * (1 - m));
+      else if (what === 'cut' || what === 'trim' || what === 'grille') out[p + n] = Math.round(out[p + n] * (1 - m));
       else for (let c = 0; c < n; c++) out[p + c] = Math.min(out[p + c], out[p + n]);
     }
   }
@@ -326,12 +331,15 @@ export function doorPicture(img, outlines, opts) {
 
 /** the page as it is with these options. Many of Audi's pictures are drawn around the car at stock height (glow on
  *  the headlights, holes in the shape of the car): there a lowered car is raised again by as much, with the floor
- *  and its shadow, which move with it. */
+ *  and its shadow, which move with it. Under the see-through car of the tyre pressure page the RS4's wide wings and the S line's lip
+ *  would look out: there it stands a little further back. */
 export function pageFor(page, opts, model) {
-  const low = lowerUnits(opts, model);
-  if (!page.at || !low) return page;
-  return { ...page, pos: inScene(page, [0, low, 0]).map((v, i) => Math.fround(page.pos[i] + v)) };
+  const low = lowerUnits(opts, model), back = page.covered && opts.bumpers && opts.bumpers !== 'a4' ? BACK : 0;
+  if (!page.at || (!low && !back)) return page;
+  const middle = back && inScene(page, [0, 0.7, 0]).map((v, i) => page.pos[i] + v - PAGE.eye[i]);
+  return { ...page, pos: inScene(page, [0, low, 0]).map((v, i) => Math.fround(page.pos[i] + v + (back && back * middle[i]))) };
 }
+const BACK = 0.08;
 
 /** the first of `steps` (how coarse the picture is) whose PNG fits: {png, step}, or null. make(step): the picture.
  *  The browser's fast packer first, for the first `fine` steps, which look the same; then the one that packs smallest (not with `once`). */

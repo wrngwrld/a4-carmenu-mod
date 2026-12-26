@@ -158,6 +158,11 @@ if (built) {
       check(name + ' rest stays', Math.abs(alpha(a, 60) - alpha(b, 60)) <= 4, `${alpha(a, 60)} -> ${alpha(b, 60)}`);
       continue;
     }
+    if (name === 'Overlays_AU492/RDK_AU492.png') {        // the see-through car: solid beside its mirror, where the painted one would shine through
+      check(name + ' solid at the mirror', b.data[2 * (110 * b.width + 213) + 1] > 240 && a.data[2 * (110 * a.width + 213) + 1] < 200, a.data[2 * (110 * a.width + 213) + 1]);
+      check(name + ' rest stays', Math.abs(at(a, [120, 160]) - at(b, [120, 160])) <= 4);
+      continue;
+    }
     const [door, other] = spots[name];
     if (a.channels === 4) check(name + ' silver cut out', a.data[4 * (door[1] * a.width + door[0]) + 3] > 60 && b.data[4 * (door[1] * a.width + door[0]) + 3] < 30);
     check(name + ' door is dark', at(b, door) < at(a, door) * 0.4 && at(a, door) > 60, `${at(a, door)} -> ${at(b, door)}`);
@@ -192,6 +197,14 @@ if (built) {
   check('pages: raised by the lowering, or not at all', !far, far);
   check('right-hand drive clips raised too', pages.filter((p) => p.rhd).length === 5);
   check('stock height: pages stay', pages.every((p) => pageFor(p, { ...DEFAULTS, lowerCm: 0 }) === p));
+  {      // the see-through car of the tyre pressure page covers the wider S line and RS4: they stand further from the camera, in the same place of the picture
+    const p = pages.find((x) => x.id === 'Reifendruckkontrolle'), eye = [18.2, 3.6, 4.5], from = (q) => q.pos.map((v, i) => v - eye[i]), far = (q) => Math.hypot(...from(q));
+    const a4 = pageFor(p, { ...DEFAULTS, bumpers: 'a4' }), rs4 = pageFor(p, { ...DEFAULTS, bumpers: 'rs4' }), other = pages.find((x) => x.id === 'Zentralverriegelung');
+    check('tyre pressure: RS4 stands further back', far(rs4) / far(a4) > 1.06 && far(rs4) / far(a4) < 1.1, far(rs4) / far(a4));
+    check('tyre pressure: only there', pageFor(other, { ...DEFAULTS, bumpers: 'rs4' }).pos.every((v, i) => v === pageFor(other, { ...DEFAULTS, bumpers: 'a4' }).pos[i]));
+    const key = 'Overlays_AU491/zentralverriegelung.png', im = car.image(key).img, grille = (o) => doorPicture(im, model.doors[key], { ...DEFAULTS, blackOptic: false, ...o })[im.channels * (107 * im.width + 232) + im.channels - 1];
+    check('central locking: Audi\'s grille only with Audi\'s bumper', grille({ bumpers: 'a4' }) > 60 && grille({ bumpers: 'rs4' }) < 30 && grille({ bumpers: 'sline' }) < 30);
+  }
   check('start page and icons stay', pages.filter((p) => !p.at).length === 9, pages.filter((p) => !p.at).map((p) => p.id).join());
 }
 // A5 wheels (web/js/wheels.js), if files/CARMENU_AU493.orig.kzb is there
@@ -625,10 +638,12 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) for (const kind 
     for (const x of N.subs) for (const i of new Set(x.indices)) pts.add(k(N.positions[3 * i], N.positions[3 * i + 1], Math.abs(N.positions[3 * i + 2])) + (N.positions[3 * i + 2] > 0));
     for (const q of pts) if (q.endsWith('true') && !pts.has(q.slice(0, -4) + 'false')) sym++;
     check(`${what}: both sides alike`, sym < pts.size * 0.1, `${sym} of ${pts.size}`);
-    // in the car menu file only the mesh and the pictures differ from the same look with Audi's bumpers
+    // in the car menu file only the mesh, the pictures and one page's place differ from the same look with Audi's bumpers
     const at = car.image('ATLAS'), end = L.subs.at(-1).off + L.subs.at(-1).cnt * 2;
     const more = ['Glas', 'Tires'].map((n) => was.meshLayout(n)), lo = Math.min(...more.map((l) => l.base)), hi = Math.max(...more.map((l) => l.base + l.nv * l.stride));      // RS4: windows and wheels move too
     const soft = wide ? ['Cubemap/minus_z.png', 'Cubemap/plus_y.png'].map((n) => was.image(n)) : [];           // the RS4 has softer reflections
+    if (!full.blackOptic) soft.push(was.image('Overlays_AU491/zentralverriegelung.png'));      // without Audi's grille
+    for (const p of carPages(was)) if (p.covered) soft.push(...[...p.at, ...(p.rhd?.at || [])].map((off) => ({ off, length: 4 })));      // tyre pressure: further back
     let else_ = 0;
     for (let i = 0; i < b[name].length; i++) if (b[name][i] !== plain[name][i] && !soft.some((x) => i >= x.off && i < x.off + x.length) && !(i >= L.base && i < end) && !(i >= at.off && i < at.off + at.length) && !(wide && i >= lo && i < hi)) else_++;
     check(`${what}: nothing else changed`, else_ === 0, else_);

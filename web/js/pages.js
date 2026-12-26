@@ -117,6 +117,7 @@ export function carPages(car) {
         page.rhd = { pos: vec(r, 'CarmenueObjects'), rot: vec(r, 'CarmenueObjects', R), at: vec(at, 'CarmenueObjects') };
       }
     }
+    if (id === 'Reifendruckkontrolle') { page.covered = true; if (page.rhd) page.rhd.covered = true; }      // Audi's picture of a see-through car covers the whole car
     if (id === 'Serviceintervalle') {        // the lifting platform goes up within two seconds: shown at the top
       const up = [car.model.scene + '- ', 'B9- ', 'Q7 - '].map((n) => n + 'Transformation - TRANSLATION_Y').find((n) => car.exists('/Animation Data/' + n)), behind = 'ServiceIntervalle_Hinten - LayerRenderTransformation - TRANSLATION_Y';
       if (up) page.lift = last(up);
