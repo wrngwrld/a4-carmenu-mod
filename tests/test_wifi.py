@@ -37,6 +37,19 @@ def free_port():
 
 
 subprocess.run([ROOT + '/tools/make_wifi_card.sh', T + '/card'], check=True, stdout=subprocess.DEVNULL)
+# On the MMI a file moved on the SD card gets a short name (8.3) in capitals, seen in a car with v1.5-beta9: an mv that does the same
+os.makedirs(T + '/bin')
+open(T + '/bin/mv', 'w').write('''#!/usr/bin/env python3
+import os, re, sys
+a, b = sys.argv[-2:]
+if re.match(r'^[a-z0-9_]{1,8}([.][a-z0-9]{1,3})?$', os.path.basename(b)):
+    if os.path.exists(b):
+        os.remove(b)
+    b = os.path.join(os.path.dirname(b), os.path.basename(b).upper())
+os.rename(a, b)
+''')
+os.chmod(T + '/bin/mv', 0o755)
+MMI_PATH = T + '/bin:' + os.environ['PATH']
 WEB, BK, LOOK = T + '/card/mod/a4carmenu/web', T + '/card/a4carmenu_backup', T + '/look'
 os.makedirs(BK)
 os.makedirs(LOOK)
@@ -99,7 +112,7 @@ for p in ('/web/../../../secret.txt', '/web/..%2f..%2f..%2fsecret.txt', '/origin
     st, d, _ = s.ask('GET', p)
     check('not given out: ' + p, st == 404 and b'secret' not in d, st)
 for p, b in (('/look/../evil', b'x'), ('/look/order.txt', b'x'), ('/look/custom.sh', b'x'), ('/look/OPS_AU492.mod.kzb', b'too short'), ('/look/CARMENU_AU493.mod.kzb', b'x'),
-             ('/look/OPS_AU491.mod.kzb', b''), ('/look/boot.canim', b'')):
+             ('/look/OPS_AU491.mod.kzb', b''), ('/look/boot.canim', b''), ('/look/menu_background.mod.png', b''), ('/look/menu_background.png', b'x')):
     check('not taken: ' + p, s.ask('PUT', p, b)[0] == 400)
 check('nothing written', os.listdir(LOOK) == [] and not os.path.exists(T + '/evil'), os.listdir(LOOK))
 check('install without files', s.ask('POST', '/install', 'car=AU492&boot=0')[0] == 409)
@@ -116,6 +129,10 @@ time.sleep(0.3)
 check('broken upload: no install', s.ask('POST', '/install', 'car=AU492&boot=0')[0] == 409 and not os.path.exists(LOOK + '/order.txt'))
 check('sent again', s.ask('PUT', '/look/CARMENU_AU492.mod.kzb', new['CARMENU'])[0] == 200)
 check('boot animation missing', s.ask('POST', '/install', 'car=AU492&boot=1')[0] == 409)
+check('menu background missing', s.ask('POST', '/install', 'car=AU492&boot=0&menu=1')[0] == 409)
+check('menu background: Audi\'s not on the card', s.ask('GET', '/original/menu_background.png')[0] == 404)
+pic = os.urandom(5000)
+check('menu background taken', s.ask('PUT', '/look/menu_background.mod.png', pic)[0] == 200)
 # spare connections that send nothing do not hold up the others
 spare = [socket.create_connection(('127.0.0.1', s.port)) for _ in range(5)]
 t = time.time()
@@ -126,10 +143,10 @@ c = socket.create_connection(('127.0.0.1', s.port))
 c.sendall(b'\xff\xfe nonsense\r\n\r\n')
 c.close()
 check('still there after nonsense', s.ask('GET', '/')[0] == 303)
-check('install', s.ask('POST', '/install', 'car=AU492&boot=0')[:2] == (200, b'ok'))
+check('install', s.ask('POST', '/install', 'car=AU492&boot=0&menu=1')[:2] == (200, b'ok'))
 check('server ends', s.p.wait(5) == 0)
 order = open(LOOK + '/order.txt').read().split('\n')
-check('order', order == ['CAR AU492'] + ['MSHA %s_AU492 %s' % (f, hashlib.sha256(new[f]).hexdigest()) for f in FILES] + ['DO install end', ''], order)
+check('order', order == ['CAR AU492'] + ['MSHA %s_AU492 %s' % (f, hashlib.sha256(new[f]).hexdigest()) for f in FILES] + ['MENUSHA menu ' + hashlib.sha256(pic).hexdigest(), 'DO install end', ''], order)
 
 # an update: numbered files, then the list of their places
 UP = T + '/up'
@@ -157,7 +174,7 @@ def updated(files, version='v9.9', spoil=None):
     if spoil is not None:
         open(CARD_LOOK + '/%d' % spoil, 'ab').write(b'x')
     shutil.copy(ROOT + '/wifi_card/update.sh', CARD_LOOK)
-    r = subprocess.run([SHELL, CARD_LOOK + '/update.sh', UP, sys.executable], env=dict(os.environ, A4_SYNC='true'), capture_output=True, text=True)
+    r = subprocess.run([SHELL, CARD_LOOK + '/update.sh', UP, sys.executable], env=dict(os.environ, A4_SYNC='true', PATH=MMI_PATH), capture_output=True, text=True)
     return r.returncode, r.stdout + r.stderr
 
 
@@ -201,7 +218,7 @@ os.makedirs(T + '/tmp')
 
 def helper(dmdt, number):
     open(LOOK + '/shots.on', 'w').write(str(number) + '\n')
-    return subprocess.Popen([SHELL, ROOT + '/web/shots.sh', T, LOOK, str(number)], env=dict(os.environ, A4_DMDT=T + dmdt, A4_TMP=T + '/tmp'))
+    return subprocess.Popen([SHELL, ROOT + '/web/shots.sh', T, LOOK, str(number)], env=dict(os.environ, A4_DMDT=T + dmdt, A4_TMP=T + '/tmp', PATH=MMI_PATH))
 
 
 def until(what, seconds=20):
@@ -231,6 +248,16 @@ for f in shots():
 open(T + '/a4screens/0089.png', 'w').write('x')           # numbers go on after the highest, 0089 is not octal
 s.ask('POST', '/tools/shoot', 'count=1')
 check('shots: numbers go on', until(lambda: '0090.png' in shots()), shots())
+check('shots: names stay in small letters', sorted(os.listdir(T + '/a4screens')) == ['0089.png', '0090.png', 'dmdt.txt'], os.listdir(T + '/a4screens'))
+open(T + '/a4screens/0095.PNG', 'w').write('capitals')    # as v1.5-beta9 left it in a real car
+until(lambda: 'shots idle 1 1' in info())                  # the last order is done: the next one is taken
+check('shots: capitals: listed and shown', '0095.png' in shots() and s.ask('GET', '/tools/shot/0095.png')[1] == b'capitals', shots())
+s.ask('POST', '/tools/shoot', 'count=1')
+check('shots: capitals: numbers go on', until(lambda: '0096.png' in shots()) and open(T + '/a4screens/0095.PNG').read() == 'capitals', shots())
+check('shots: capitals: deleted', s.ask('DELETE', '/tools/shot/0095.png')[0] == 200 and '0095.PNG' not in os.listdir(T + '/a4screens'))
+open(LOOK + '/shots.new', 'w').write('0096.png\n')
+check('shots: a half written one is left out', '0096.png' not in shots() and '0090.png' in shots(), shots())
+os.remove(LOOK + '/shots.new')
 os.remove(LOOK + '/shots.on')
 check('shots: helper ends with the server', h.wait(10) == 0)
 h = helper('/nothing', 2)

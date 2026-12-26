@@ -27,17 +27,19 @@ shot() {
         last=$now; w=$((w + 1))
     done
     [ "$(size "$P")" -gt 0 ] || return 1
-    cp "$P" "$1.new" 2>/dev/null && mv -f "$1.new" "$1"
+    echo "${1##*/}" > "$L/shots.new"            # not whole yet: the server leaves it out
+    cp "$P" "$1" 2>/dev/null                    # no mv on the card: the MMI writes the new name in capitals (0001.PNG)
     ok=$?
-    rm -f "$P"
+    [ $ok = 0 ] || rm -f "$1"
+    rm -f "$P" "$L/shots.new"
     return $ok
 }
 # next: sets FILE, one after the highest number there is
 next() {
     i=0
-    for f in "$OUT"/[0-9][0-9][0-9][0-9].png; do
+    for f in "$OUT"/[0-9][0-9][0-9][0-9].[pP][nN][gG]; do
         [ -f "$f" ] || continue
-        i=${f##*/}; i=${i%.png}
+        i=${f##*/}; i=${i%.*}
         while :; do case $i in 0?*) i=${i#0} ;; *) break ;; esac; done
     done
     FILE=$OUT/$(printf %04d $((i + 1))).png

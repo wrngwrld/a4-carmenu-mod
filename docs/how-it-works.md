@@ -22,6 +22,7 @@ For everybody who wants to know what happens inside, change something or add a c
 | Parking aid | `OPS_AU492.kzb` | 3 pictures from above, drawn from the 3D model (the tiny cars in the parking icons stay silver) |
 | Trailer assist | `ARA_AU492.kzb` | picture: the car drawn from the 3D model, the floor is Audi's |
 | Boot animation (optional) | `/mnt/persist/var/splash.canim` | the car drawn from the 3D model: paint, trim, wheels, ride height, window tint |
+| Background of the menus (only with v1.5-beta5's coloured light) | `/mnt/app/eso/hmi/lsd/images/HMISystemEvoHigh/27.png` | the light on its horizon in colour; main menu, drive select and other menus share it |
 
 These are the Avant's. Every car has its own files, with its code instead of `AU492`: sedan `AU491`, allroad `AU496`, A5 Sportback,
 Coupé and Cabriolet `AU493`, `AU494` and `AU495`, Q2 `AU276`, Q5 `AU426`, Q7 `AU736`. The allroad shares the Avant's parking aid, the Q2 has no trailer assist.
@@ -44,7 +45,7 @@ from one look to another without restoring in between.
 | `screenshot_card/` | a second M.I.B. script that takes screenshots of the MMI while you go through the menus (its own README) |
 | `tests/` | host tests of the script, the rescue card and the customizer |
 
-`.kzb` and `.canim` files are never committed (`.gitignore`).
+`.kzb` and `.canim` files and the menus' background are never committed (`.gitignore`).
 
 **Releases:** write `release_notes/v1.1.md` (first line: a one-line summary for the title; then the notes,
 like `release_notes/v1.0.md`; the install section is added by `tools/release_notes.sh`), commit it, then
@@ -83,8 +84,7 @@ has to know about the change.
   its material, so the material stays bright and the body is made dark (or the paint's brightness) in the
   texture; grille frame and roof rails black. The rims
   are in the tyre mesh (`AU492_Tires`), the rest in `AU492_Exterior`.
-- **Reflection images** (`Cubemap/*`, `Cubemap_Window/*`): the paint's are Audi's own, blurred below 55 % gloss, with
-  harder edges above it; the
+- **Reflection images** (`Cubemap/*`, `Cubemap_Window/*`): what the paint reflects is drawn anew, see *Paint* below; the
   flat grey haze on all glass removed.
 - **Ride height**: translation y of the Exterior, Glas and Interior nodes (left- and right-hand drive).
 - **Pictures**: the car in them is drawn anew from the 3D model. Every PNG is replaced by one with the same
@@ -96,6 +96,36 @@ Node transform: 0x6b2 = [flags, sx, sy, sz, rx, ry, rz, tx, ty, tz]; 0x6b4/5/6 =
 Meshes: half-float positions, normals and UVs, one index list per material.
 KZB format and tools: Toprr's database,
 https://github.com/Toprr/audi-a6-a7-c7-mib2-high-diy-info-database-carplay-cockpit-overlay-vehicle-data-3d-car-model-kzb-mods (GPL-3.0).
+
+**Paint (`paintModel`, `paintTable` and `surroundings` in `web/js/build.js`).** The MMI's shader adds up: body texture x light + the
+lamps' spots + what the car reflects, equally strong at every angle. The car stands in a box of six pictures. Audi fills two of
+them, one light from the side and one from above; the other four are the same black one, so in drive select half of the visible paint
+reflects nothing, and 79 % on the car menu's first page. The customizer draws a studio instead: all around a line of light above a
+dark floor, on top two long lamps, softer with less gloss. The lights are narrow, bright and have hard edges, because that is what looks like gloss:
+wide soft ones looked dull. The RS4 gets them a little softer, its wide body is not as even as Audi's. The file's list of which picture is on which side
+(`Textures/Car_Cube_Map`) gives the lit side's picture to the four black ones; as it is the same all around, none can be in the wrong
+place. Coloured paints reflect less (the light is white, too much of it turns them milky) and get deeper, not only darker, in the shade.
+As on a metallic paint there is little base light and much from the lamps, so that the colour changes over the panels. All of that is in the
+body texture and in neutral material values, because the headlights share the paint's material: a coloured shine would colour them, too.
+
+Where the reflections are looked up from in drive select (`ReflectionAdjustment_DS`) is zero in the A5 Sportback's file, and in the left-hand drive Q5
+a place that shows hardly any. They get the Coupé's and the right-hand drive Q5's (`driveShine` in `web/js/models.js`).
+
+The shader itself stays as it is. Its text is in the file, but beside it is the compiled program for the MMI's graphics chip, which is
+probably what runs; a mistake there could keep the MMI from starting.
+
+**Is the preview what the MMI shows?** Five steps, two of them are tests (`tests/test_page.mjs exact`, with `tests/exact_view.js`):
+
+1. The finished file, drawn just as it is, looks like the preview, on every page of the car menu and on all nine cars: the same in
+   black, about 0.2 of 255 levels apart in colours, whose texture has to be packed a little coarser.
+2. The preview's program for the car draws what Audi's own draws. Its text from the car's file runs in the browser as it is:
+   fewer than one in ten thousand pixels differ, on all nine cars.
+3. A file that was in a real car, rebuilt with the same checksum, against that car's screenshots (drive select and parking aid): the paint is
+   0 to 1 levels apart, from black to the brightest reflection. Edges differ, because the MMI smooths them in its own way.
+4. All nine cars in Audi's own MMI software running on a computer (not part of this repository), 265 pages of the car menu: 1.2 of 255
+   levels apart on average, edges included. The pages for right-hand drive were looked at in the same way.
+5. v1.5-beta10 in a real A4 Avant (green, S line, 20 cm lower): screenshots of drive select and 25 pages of the car menu are 1.5 of 255 levels
+   apart from the preview on average, edges included; for half of all pixels it is 0 to 1.
 
 **Rim design (`web/js/wheels.js`).** The firmware has five rim designs, one per model family (A4, A5, Q2, Q5,
 Q7). The A5's wheel mesh (`AU493_Wheels` in `CARMENU_AU493.kzb`: 13520 vertices, 1280 tyre and 5176 rim
@@ -113,7 +143,8 @@ texture; parts with a picture of their own, such as the drum, get their mean bri
 left out if the car keeps its own.
 
 **Low cars (`lean` in `web/js/wheels.js`).** When a car goes very low, its wheels lean in by up to 5 degrees around their hubs. How
-far they may stand out is measured on the car's own wings, in a view from the side.
+far they may stand out is measured on the car's own wings, in a view from the side. The top of the tyre, which the wing hides, gives way where
+the wing gets narrower, so the wheel itself stays outside.
 
 **Own wheels.** They come from `tools/make_wheels.py`, which models them from measured outlines and paints their
 texture (no Audi data) into `web/data/wheels.json`: 860 to 1182 triangles per wheel. `resize` scales any rim around its hub and
@@ -157,6 +188,20 @@ format was worked out by HightowerxXXx (https://github.com/HightowerxXXx/MHI2Q_S
 the 3D model as in the other pictures; the lit lamps and their glow move down with it. The floor behind the car comes from
 the quattro's animation, where the same car stands further left; that is why both files are needed.
 
+**Coloured light: in v1.5-beta5 only, not offered for now.** Behind the menus it did not work: the MMI has a fixed list with the format of each
+of its pictures, and its background is grey with transparency there. Whatever the file is, only its blue channel is taken, as grey (found with
+the MMI's own program running on a computer). The calculation is still in the code, and the installer still puts Audi's background back.
+
+**How it is made (`lightTint`, `horizon`, `menuGlow` in `web/js/build.js`).** The car menu's horizon (`Gridtexture/horizon_new.png`) is a grey
+picture; in colour it only fits into its place without its fine noise, so it is smoothed (0.13 of 255 off on average). The two lit
+reflection pictures get a touch of the colour (`inShine`, how much: `lightStrength`), and all six are then stored as RGB, because the graphics chip wants one format; drive
+select uses the same ones, and the pictures on the other screens are drawn with them. Bright light stays nearly white and takes the
+colour where it fades: the same all over painted the car. The headlights share the paint's
+material, so they take a trace of it. The background of the menus is a file of
+its own, `27.png` (1154 x 480, the screen shows it from x = 65; compared with screenshots of the main menu and drive select: about 0.5 of 255 off).
+Its colour fades out on the floor; the boot animation's floor gets the same (`sceneLight`). The installer treats it like the boot animation: only Audi's or one of ours is replaced, and a problem
+with it never stops the car's files.
+
 **The car menu's pages (`web/js/pages.js`).** Every page has an animation clip in `/Animation Clips` that
 refers to one-key entries in `/Animation Data`: position and rotation (Z·Y·X) of `CarmenueObjects`, position and
 strength of the two lights (they move with the car) and the two reflection points. The shaders'
@@ -189,9 +234,10 @@ node tests/test_web_build.mjs        # customizer build (defaults) against the P
 tests/test_screens.sh /bin/ksh       # the screenshot script with a stand-in for the MMI's tool
 tests/test_web_package.sh /bin/ksh   # a customizer package (red, 6 cm) with the real script
 tests/test_boot.sh /bin/ksh          # a customizer package with a boot animation; needs both .canim files in files/
+tests/test_menu.sh /bin/ksh          # a customizer package with coloured light behind the menus
 tests/test_release.sh dash ksh       # no Audi files needed: syntax, release zips, backup on unknown files
 node tests/random_looks.mjs 10         # ten random looks for each car: does everything fit? (slow, not part of all.sh)
-node tests/test_page.mjs             # click test of the page in Chrome, on a computer and as in the car (not part of all.sh)
+node tests/test_page.mjs             # click test of the page in Chrome, on a computer and as in the car; is the preview exact? (not part of all.sh)
 ```
 
 All but `test_release.sh` need the `.kzb` files (build them first); the customizer's tests need Node, the click test also Chrome and
@@ -207,8 +253,7 @@ All but `test_release.sh` need the `.kzb` files (build them first); the customiz
   lettering. If the MMI shows no animation at the moment, it may show this one. The rescue card replaces it
   with Audi's black one.
   Changing the start-up screen's coding can bring back Audi's. Tried in a car with both letterings.
-- The pictures (main menu, compass, parking aid, trailer assist) have their light baked in: the gloss does not change
-  them. The paint only goes on the painted panels (`NOT_PAINT` in `web/js/build.js`).
+- The pictures from above (parking aid) always have soft reflections: a panel of light with an edge would lie on the roof like a slab.
 - Every paint is made the same way: it is in the body texture, so that the headlights and reflections, which share
   its material, stay white. Coloured paints need a colour version of Audi's grey texture for that. Tried in a car
   in blue. Black, silver and white keep a grey one.
@@ -218,27 +263,27 @@ All but `test_release.sh` need the `.kzb` files (build them first); the customiz
 - The preview is the MMI's own model, materials, reflection images, lights and positions, drawn in the browser.
   Drive select and 23 of the A4 Avant's car menu pages were compared with screenshots of the MMI: the car, the pictures and
   the light on the paint match, nearly pixel for pixel. The pages are the left-hand drive ones.
-- Drive select's floor is calculated: on the MMI it is a picture of the menus that is not in the car's files. The tracks,
+- Drive select's floor is calculated: on the MMI it is the background of the menus (`27.png`). The tracks,
   raised tiles and shadow are Audi's own. The menu itself is not shown.
 - Many pictures the car menu lays over the car (headlight glow, seats, garage door with a hole in the car's shape ...)
   are drawn for the stock ride height. Packages from the customizer raise the car on those pages by as much as it
   is lowered, together with the floor, so that it fits; the body still sits lower over the wheels. The
   ready-made look does not: there the pictures sit about 10 pixels too high.
 - Some of these pictures contain bits of the stock car's silver paint or chrome. Packages from the customizer take
-  them out or give them your look, on nine pages (listed in `doors` in `web/js/models.js`; the other cars have their own, fewer); chrome trim only with
-  black optic. The ready-made look leaves them. The see-through car on *Tyre pressure* stays grey, and the silver
+  them out or give them your look, in the pictures for left- and for right-hand drive (measured for every car, listed in `doors` in
+  `web/js/models.js`); chrome trim only with black optic. The ready-made look leaves them. The see-through car on *Tyre pressure* stays grey, and the silver
   cars on the parking aid, cruise control, distance warning and traffic jam pages are other cars.
 - Not shown: the plug-in hybrid's consumption page (no A4 has it) and the right-hand drive pictures.
 
 ## The ready-made look
 
 The repository also has a fixed look, made by the Python scripts in `tools/`: gloss black, black optic,
-Audi's silver rims, about 9 cm lower, darker windows. The customizer's
-defaults give the same look, but with the 20 inch rotor wheels.
+Audi's silver rims, about 9 cm lower, darker windows. It is older than
+the customizer's paint and reflections; else the customizer's defaults are the same look, but with the 20 inch rotor wheels.
 
 ![Stock against a black look](img/ready-made.jpg)
 
-Stock (left) and the customizer's defaults (right): the main menu picture and Audi drive select.
+Stock (left) and the customizer's defaults, still with the older paint (right): the main menu picture and Audi drive select.
 
 To install it without the customizer you need the firmware archive: `make_files.sh`
 ([below](#build-from-the-firmware-archive)) builds the modified files into `sd_package/mod/a4carmenu/`. Then use `install` as in

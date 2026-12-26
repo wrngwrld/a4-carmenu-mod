@@ -139,7 +139,7 @@
       <p class="hint in-car-only" id="carState" aria-live="polite"></p>
       <button id="build" class="button metal wide">Build package</button>
       <div id="buildBar" class="bar" hidden></div>
-      <p class="hint" id="buildHint"><span class="from-pc">Takes a few seconds on a computer, about half a minute on a phone.</span><span class="in-car-only">Takes two to three minutes. Keep this page open.</span></p>
+      <p class="hint" id="buildHint"><span class="from-pc">Takes a few seconds, on a phone a little longer.</span><span class="in-car-only">Takes one to three minutes. Keep this page open.</span></p>
       <div id="sent" class="sent" hidden>
         <h3 id="sentTitle"></h3>
         <p>The MMI checks every file and installs it; you can follow it on its screen. Then it restarts by itself.
@@ -178,7 +178,7 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'draw', 'jpeg', 'kzb', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'rims', 'sha256', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'clean', 'draw', 'jpeg', 'kzb', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'rims', 'sha256', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
   if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/wheels.json', 'data/sline.json', 'data/rs4.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>

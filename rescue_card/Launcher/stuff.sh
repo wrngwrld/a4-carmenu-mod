@@ -40,6 +40,15 @@ if [ -f $B ] && [ "$(z $K)" = 40 ]; then
 fi'
 ( P=/net/mmx; eval "$A4B" ) 2>/dev/null
 on -f mmx /bin/sh -c "P=; $A4B; sync" 2>/dev/null
+# The background of the menus, if Audi's is on this card (menu_background.png, from the installer's backup).
+A4M='M=$P/mnt/app/eso/hmi/lsd/images/HMISystemEvoHigh/27.png
+for c in $C; do
+    S=$c/a4carmenu/menu_background.png; [ -f "$S" ] || continue
+    set -- $(ls -l "$S"); [ "$5" = 163230 ] || continue
+    cp "$S" $M.a4new && mv -f $M.a4new $M && break
+done'
+( P=/net/mmx; C="${2} /net/mmx/fs/sda0 /net/mmx/fs/sdb0"; eval "$A4M" ) 2>/dev/null
+on -f mmx /bin/sh -c "P=; C='/fs/sda0 /fs/sdb0'; $A4M; sync" 2>/dev/null
 sync 2>/dev/null
 ls -l /net/mmx/mnt/persist/var/splash.canim 2>&1 | $TEE -i -a $LOG
 ls -l /net/mmx$A4D/*_AU*.kzb* 2>&1 | $TEE -i -a $LOG

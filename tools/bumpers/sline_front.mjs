@@ -1,7 +1,7 @@
 // S line front (model year 2019) for the A4's 3D model: outlines measured on photos, in the model's units: [z, y]
 import {fillTriangles,maxFilter} from '../../web/js/raster.js';
 import {hull} from './hull.mjs';
-import {RAMP,SHADES} from './rs4.mjs';
+import {DARK,RAMP,SHADES} from './rs4.mjs';
 const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const line=P=>z=>{if(z<=P[0][0])return P[0][1];for(let i=1;i<P.length;i++)if(z<=P[i][0])return P[i-1][1]+(P[i][1]-P[i-1][1])*(z-P[i-1][0])/(P[i][0]-P[i-1][0]);return P.at(-1)[1]};
 const along=(p,n)=>{const len=[0];for(let i=1;i<p.length;i++)len.push(len[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return Array.from({length:n+1},(_,k)=>{const t=len.at(-1)*k/n;let i=1;while(i<p.length-1&&len[i]<t)i++;return lerp(p[i-1],p[i],(t-len[i-1])/(len[i]-len[i-1]||1))})};
@@ -66,10 +66,10 @@ export function build(m,atlas,region,id){const X=hull(m);m={...m,subs:m.subs.map
  for(const side of [1,-1]){const G=(rows,k,uv,n,soft)=>grid(rows.map(r=>r.map(([z,y,o])=>point(y,z,o,side))),k,uv,n,soft&&((r,c)=>[soft[r],skin(rows[r][c][1],rows[r][c][0],side)]));
   // the opening, a little behind the bumper, with its walls
   const n=12,zz=Array.from({length:n+1},(_,i)=>.641+(1.224-.641)*i/n),deep=z=>-.032*Math.min(1,(z-.641)/.10),rows=[0,.5,1].map(t=>zz.map(z=>{const a=Math.min(topY(z),line([[1.19,.714],[1.214,.70],[1.227,.69]])(z)),b=botY(z);return[z,a+(b-a)*t]}));
-  G(rows.map(r=>r.map(([z,y])=>[z,y,deep(z)])),'pic',(r,c)=>picUV(...rows[r][c]),[-.86,-.48,.18*side]);
+  G(rows.map(r=>r.map(([z,y])=>[z,y,deep(z)])),'pic',(r,c)=>picUV(...rows[r][c]),DARK);
   const rim=along([...TOP,...OUT.slice(1)],14),low=along(BOT,10);
-  G([rim.map(p=>[...p,p[0]<.75?-.0008:.004]),rim.map(p=>[...p,deep(p[0])-.004])],'gloss',null,[-.45,-.89,0]);
-  G([low.map(p=>[...p,deep(p[0])-.004]),low.map(p=>[p[0],p[1]-.012,.004])],'gloss',null,[-.45,-.89,0]);
+  G([rim.map(p=>[...p,p[0]<.75?-.0008:.004]),rim.map(p=>[...p,deep(p[0])-.004])],'gloss',null,DARK);
+  G([low.map(p=>[...p,deep(p[0])-.004]),low.map(p=>[p[0],p[1]-.012,.004])],'gloss',null,DARK);
   // the U around the lamp's pocket
   const Lg=(o,i,n,k)=>G([along(o,n).map(p=>[...p,-.016]),along(o,n).map((p,j)=>[...lerp(p,along(i,n)[j],.3),k]),along(i,n).map(p=>[...p,k-.004]),along(i,n).map(p=>[...lerp(p,FOG,.03),-.026])],'trim');
   Lg([U1[0],U1[1]],[U0[0],U0[1]],4,.004);Lg([U1[1],[1.02,.459],U1[2]],[U0[1],[1.02,.482],U0[2]],5,.008);Lg([U1[2],U1[3]],[U0[2],U0[3]],4,.006);
@@ -77,7 +77,7 @@ export function build(m,atlas,region,id){const X=hull(m);m={...m,subs:m.subs.map
   const N=12,UPN=[-.60,.77,.22*side],CR=[[.748,.674],[.873,.713],[1.05,.755],[1.17,.780],[1.222,.788]],E=along(CR,N),I=along([[.748,.667],[.80,.664],[.909,.674],[1.05,.697],[1.17,.713],[1.222,.714]],N),w=i=>Math.min(1,.04+i/N*1.05)*(i>N-4?1-.24*(i-N+4):1),turn=i=>Math.max(0,(i-N+4)/4)*.75,B=E.map(([z,y],i)=>[z,Math.max(I[i][1]+.002,y-.046*w(i))]),g=i=>Math.min(1,(i/5)**1.1),H=.017;
   grid([E.map(([z,y])=>point(y,z,.0008,side)),B.map(([z,y],i)=>point(y,z,.0015+H*g(i),side))],'bright',null,null,(rr,c)=>[1,lerp(UPN,skin(B[c][1],Math.min(1.25,B[c][0]+.02),side),turn(c))]);                       // the narrow band that catches the light
   G([B.map((p,i)=>[...p,.0015+H*g(i)]),I.map((p,i)=>[...p,.0015+.75*H*g(i)])],'body',null,null,[.6,.6]);        // and the panel below it
-  G([I.map((p,i)=>[...p,.0015+.75*H*g(i)]),I.map(p=>[...p,-.010])],'gloss',null,[-.45,-.89,0]);
+  G([I.map((p,i)=>[...p,.0015+.75*H*g(i)]),I.map(p=>[...p,-.010])],'gloss',null,DARK);
   // round the corner: a fold, then the side panel back to the car's flank
   {const ys=[.788,B.at(-1)[1],.714,.65,.58,.52,.455],fz=1.217,ox=[.0008,.0015+H,.0015+.75*H,.013,.013,.013,.013],fold=ys.map((y,i)=>point(y,fz+.0012*i,ox[i],side)),out=ys.map(y=>point(Math.min(.797,y+.012),1.2622,-.0012,side)),mid=ys.map((y,i)=>lerp(fold[i],out[i],.45)),inn=ys.slice(2).map(y=>point(y,1.214,-.012,side));
    grid([fold,mid,out],'body',null,null,(rr,c)=>{const q=[fold,mid,out][rr][c],f=faces([-2.95,q[1],q[2]])||skin(ys[c],1.25,side);return[[.45,.9,1][rr],f]});grid([inn,fold.slice(2)],'gloss',null,[-.45,-.6,-.6*side])}

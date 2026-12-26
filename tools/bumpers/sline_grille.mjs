@@ -7,6 +7,7 @@ const RIBS = [[.447, .269], [.442, .266], [.436, .262, .087], [.425, .255, .085]
 const HIGH = .024, NOSE = .007, WIDE = .64, TONE = { edge: 62, dark: 8, band: 42, insert: 108, facet: 54, rib: 13 };
 const ss = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
+import { DARK } from './rs4.mjs';
 export function grille(r, E) {
   const tris = [], I = E.subs.find((s) => s.mat === 337).indices, pos = [...r.positions], nor = [...r.normals], uvs = [...r.uvs], subs = r.subs.map((s) => ({ mat: s.mat, indices: [...s.indices] })), out = subs.find((s) => s.mat === 336).indices;
   for (let t = 0; t < I.length; t += 3) { const p = [0, 1, 2].map((j) => [...E.positions.subarray(3 * I[t + j], 3 * I[t + j] + 3)]); if (p.every((q) => q[0] < -3.38 && q[1] > .5)) tris.push(p); }
@@ -17,7 +18,7 @@ export function grille(r, E) {
   const depth = (y, h, z) => { for (let a = z; a >= z - .06; a -= .002) for (let q = 0; q < .03; q += .001) { const x = front(y + h - q, a) || front(y + h + q, a); if (x) return x; } throw new Error(`no slat at ${y + h}, ${z}`); };
   const add = (p, uv, n) => { pos.push(...p); nor.push(...n); uvs.push(...uv); return pos.length / 3 - 1; };
   const uv = (k, z, t) => [(PLACE[0] + 2 + (PLACE[2] - 4) * z / WIDE) / S, 1 - (PLACE[1] + ROW * k + 2 + (ROW - 4) * (1 - t)) / S];
-  const N = [-.62, -.78, 0], quad = (G, side) => { for (let i = 0; i + 1 < G.length; i++) for (let j = 0; j + 1 < G[0].length; j++) { const [a, b, c, d] = [G[i][j], G[i][j + 1], G[i + 1][j + 1], G[i + 1][j]]; out.push(...(side > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c])); } };
+  const N = DARK, quad = (G, side) => { for (let i = 0; i + 1 < G.length; i++) for (let j = 0; j + 1 < G[0].length; j++) { const [a, b, c, d] = [G[i][j], G[i][j + 1], G[i + 1][j + 1], G[i + 1][j]]; out.push(...(side > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c])); } };
   SLATS.forEach((y0, k) => {
     const from = k < 3 ? .215 : 0, Z = k < 3 ? [from, .34, .44, ends[k] - .11, ends[k] - .085, ends[k] - .04, ends[k]] : [0, .25, .40, ends[k] - .11, ends[k] - .085, ends[k] - .04, ends[k]], rows = [.0005, NOSE, k ? HIGH : .013];
     for (const side of [1, -1]) quad(rows.map((h) => Z.map((z) => { const x = depth(y0, h, z); return add([x - .0045, y0 + h, z * side], uv(k, z, h / HIGH), N); })), side);

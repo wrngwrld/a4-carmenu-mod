@@ -68,6 +68,8 @@ function show() {
   for (const id of cars) for (const [k, label] of Object.entries(PICTURES)) { const f = now.files.find(([n]) => n === `${k}_${id}`); if (f) row($('files'), label, f[1]); }
   const boot = now.files.find(([n]) => n === 'BOOT');
   if (boot) row($('files'), 'Boot animation', boot[1] === 'none' ? 'original' : boot[1]);
+  const menu = now.files.find(([n]) => n === 'MENU');
+  if (menu) row($('files'), 'Background of the menus', menu[1]);
   $('card').textContent = `Version on the card: ${now.version}. As it was when the script was started.`;
   const open = new Set([...$('logs').children].filter((d) => d.open).map((d) => d.dataset.name));
   if (!open.size) $('logs').replaceChildren(...now.logs.map(({ name, size }) => {

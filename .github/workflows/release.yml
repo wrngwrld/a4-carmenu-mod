@@ -1,14 +1,15 @@
-# On every push to main: the checks that work without Audi's files.
+# On every push to main or develop: the checks that work without Audi's files.
 # On a tag v*: the same checks, then a GitHub release with the zips of the SD card, the Wi-Fi card and the rescue card.
 # Make a release: write release_notes/v1.1.md (first line: one-line summary, then the notes; the install
-# section is added by tools/release_notes.sh), commit it, then  git tag v1.1 && git push origin v1.1
-# A test version: git tag v1.5-beta1 and so on. It takes the notes of v1.5.md and becomes a pre-release, which cards only get
+# section is added by tools/release_notes.sh), commit it, merge develop into main, then there  git tag v1.1 && git push origin v1.1
+# New things go on the branch develop, main has what is finished.
+# A test version: git tag v1.5-beta1 and so on, on develop. It takes the notes of v1.5.md and becomes a pre-release, which cards only get
 # offered with "Offer test versions" switched on.
 name: release
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
     tags: ['v*']
   workflow_dispatch:
 

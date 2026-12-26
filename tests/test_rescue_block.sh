@@ -59,6 +59,16 @@ for way in directly 'on the MMX'; do
     rm -f "$B"; run /nowhere >/dev/null
     check "none stays none, $way" "$(ls "$V" | wc -l | tr -d ' ')" 0
 done
+# the menus' background: Audi's from the card, both ways; a file of another size is not used, none on the card: left alone
+M=$T/mmx/mnt/app/eso/hmi/lsd/images/HMISystemEvoHigh; mkdir -p "$M"; PIC=$ROOT/files/menu_background.png
+blk=$blk0; printf ours > "$M/27.png"; run /nowhere >/dev/null
+check "background: not on the card" "$(cat "$M/27.png")" ours
+cp "$PIC" "$T/mmx/fs/sda0/a4carmenu/"; run /nowhere >/dev/null
+cmp -s "$M/27.png" "$PIC"; check "background restored" $? 0
+printf ours > "$M/27.png"; blk=$(echo "$blk0" | sed 's/^( P=.*$/:/'); run /nowhere >/dev/null
+cmp -s "$M/27.png" "$PIC"; check "background restored on the MMX" $? 0
+printf x >> "$T/mmx/fs/sda0/a4carmenu/menu_background.png"; printf ours > "$M/27.png"; run /nowhere >/dev/null
+check "background: wrong size not used" "$(cat "$M/27.png"; ls "$M" | wc -l | tr -d ' ')" ours1
 printf 'one from the customizer' > "$B"; rm -f "$A/animated_black_800_480.canim"; run /nowhere >/dev/null
 check "no black one: left alone" "$(cat "$B")" 'one from the customizer'
 echo "rescue block: $pass passed, $failn failed"

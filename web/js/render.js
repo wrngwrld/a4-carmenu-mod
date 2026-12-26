@@ -56,12 +56,14 @@ function lookAtRot(eye, target) {   // camera-to-world rotation (row-major)
 // Where the reflections are looked up from (the shaders' ReflectionAdjustment, in world space). The car's nodes
 // bind it to a point + (18.2, 3.6, 4.5): in drive select their own ReflectionAdjustment_DS, in the car menu the
 // (Window)ReflectionAdjustmentNode, which every page's animation clip places (here: 0_Default_Position).
-const refl = (body, glass) => ({ body: [body[0] + 18.2, body[1] + 3.6, body[2] + 4.5], glass: [glass[0] + 18.2, glass[1] + 3.6, glass[2] + 4.5] });
-const REFL = { driveSelect: refl([64, 21, 92], [-20, 9, 26]), carMenu: refl([-29, -20, 38], [0, 7, 0]) };
+// Only the glass in drive select is looked up from its point as it is (both seen in what the MMI hands to its graphics chip).
+const EYE = [18.2, 3.6, 4.5], from = (p) => p.map((v, i) => v + EYE[i]);
+const refl = (body, glass) => ({ body: from(body), glass: from(glass) }), reflDrive = (body, glass) => ({ body: from(body), glass });
+const REFL = { driveSelect: reflDrive([64, 21, 92], [-20, 9, 26]), carMenu: refl([-29, -20, 38], [0, 7, 0]) };
 
 // The car menu's sub-pages: the scene fills the 1024 pixel wide screen (camera B9_masterCam, 48.46 degrees across,
 // aspect 1.667), the pictures lie in a frame 650 pixels wide and 480 high at its right edge.
-const PAGE = { w: 1024, h: 614.4, x: 375, y: 67.2, fw: 650, fh: 480, eye: [18.2, 3.6, 4.5], cam: mul3(mat3RotY(92), mat3RotX(-7.7)), fov: 48.46 };
+export const PAGE = { w: 1024, h: 614.4, x: 375, y: 67.2, fw: 650, fh: 480, eye: [18.2, 3.6, 4.5], cam: mul3(mat3RotY(92), mat3RotX(-7.7)), fov: 48.46 };
 function mat3RotZ(a) { const c = Math.cos(deg(a)), s = Math.sin(deg(a)); return [c, -s, 0, s, c, 0, 0, 0, 1]; }
 const euler = ([x, y, z]) => mul3(mat3RotZ(z), mul3(mat3RotY(y), mat3RotX(x)));
 const apply = (R, p, t) => [0, 1, 2].map((i) => R[3 * i] * p[0] + R[3 * i + 1] * p[1] + R[3 * i + 2] * p[2] + t[i]);
@@ -76,7 +78,7 @@ const DRIVE = { eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 60, w: 1440, 
 
 /** The floor behind it. On the MMI this is a picture of the menus, not part of the car's files: here it is calculated,
  *  tiles in the same perspective and a light above their middle. */
-function driveFloor() {
+export function driveFloor() {
   const w = 1024, h = 548, data = new Uint8Array(w * h);
   const V = [[0, 6], [5, 9], [20, 21], [35, 37], [45, 47], [55, 56], [65, 63], [66, 80], [68, 66], [70, 58], [74, 54], [80, 49], [90, 43], [100, 38], [140, 40], [180, 42], [290, 43], [410, 40], [548, 39]];
   const level = (y) => { let k = 1; while (V[k][0] < y && k < V.length - 1) k++; const [[a, p], [b, q]] = [V[k - 1], V[k]]; return p + ((q - p) * (y - a)) / (b - a); };
@@ -134,7 +136,7 @@ precision highp float;
 in vec3 vPos; in vec3 vNrm; in vec2 vUv; in vec3 vAd; in vec3 vSp;
 uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 unlit, 4 glass, 5 only where it is
 uniform sampler2D uBW, uRGB; uniform samplerCube uCube, uCubeWin;
-uniform vec3 uCubeCol; uniform float uBlend;
+uniform vec3 uCubeCol; uniform float uBlend; uniform bool uWindow;
 uniform vec3 uRA;
 out vec4 o;
 void main() {
@@ -142,8 +144,8 @@ void main() {
   vec3 tex = (uMode == 1 || uMode == 3) ? texture(uRGB, vUv).rgb : texture(uBW, vUv).rgb;
   if (uMode == 2 || uMode == 3) { o = vec4(tex, 1.0); return; }
   vec3 R = reflect(normalize(vPos - uRA), normalize(vNrm));
-  if (uMode == 4) { o = vec4(vSp + texture(uCubeWin, R).r * uCubeCol, uBlend); return; }
-  o = vec4(vAd * tex + vSp + texture(uCube, R).r * uCubeCol, 1.0);
+  if (uMode == 4) { o = vec4(vSp + (uWindow ? texture(uCubeWin, R).rgb : texture(uCube, R).rgb) * uCubeCol, uBlend); return; }
+  o = vec4(vAd * tex + vSp + texture(uCube, R).rgb * uCubeCol, 1.0);
 }`;
 const BG_VS = `#version 300 es
 in vec2 aP; out float vY;
@@ -230,59 +232,68 @@ export class Preview {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.floor);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-4.2, -1.95, 4.2, -1.95, 4.2, 1.95, -4.2, -1.95, 4.2, 1.95, -4.2, 1.95]), gl.STATIC_DRAW);
     this.tex = {};
-    this.parts = this.painted = null;
+    this.given = {};                      // by texture: the picture it was made from
+    this.parts = this.painted = this.mirror = this.gridBuf = null;
     this.scene = false;
   }
 
-  /** meshes of the car (once per file) */
+  /** has the texture this picture already? While a slider moves, only what it changes goes to the graphics card */
+  has(key, img) {
+    if (this.given[key] === img) return true;
+    this.given[key] = img;
+    return false;
+  }
+
+  /** the bound texture is drawn from smaller copies where it is small, and sharp at a slant (as in the car's files, buildCarmenu in build.js) */
+  smooth(slant = 8) {
+    const { gl } = this, sharp = gl.getExtension('EXT_texture_filter_anisotropic');
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, Math.max(1, slant));
+  }
+
+  /** the meshes of a car, in place of the last one's */
   setMeshes(meshes) {
-    this.parts = [];
+    this.parts ||= [];
     for (const [name, m] of Object.entries(meshes)) this.setMesh(name, m);
   }
 
-  /** add or replace one mesh */
+  /** add or replace one mesh. It is drawn with the next look: a new car's meshes do not fit the last one's paint */
   setMesh(name, m) {
-    const gl = this.gl;
-    {
-      const vbo = gl.createBuffer(), data = new Float32Array(m.count * 8);
-      for (let v = 0; v < m.count; v++) {
-        data.set(m.positions.subarray(3 * v, 3 * v + 3), 8 * v);
-        data.set(m.normals.subarray(3 * v, 3 * v + 3), 8 * v + 3);
-        data.set(m.uvs.subarray(2 * v, 2 * v + 2), 8 * v + 6);
-      }
-      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      const vao = gl.createVertexArray();
-      gl.bindVertexArray(vao);
-      for (const [attr, size, off] of [['aPos', 3, 0], ['aNrm', 3, 12], ['aUv', 2, 24]]) {
-        const loc = gl.getAttribLocation(this.car.p, attr);
-        gl.enableVertexAttribArray(loc);
-        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 32, off);
-      }
-      const subs = m.subs.map((s) => {
-        const ibo = gl.createBuffer();
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
-        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.indices, gl.STATIC_DRAW);
-        return { mat: s.mat, ibo, count: s.indices.length };
-      });
-      gl.bindVertexArray(null);
-      const part = { name, vao, vbo, subs, lowered: name !== 'Tires' && name !== 'Reflection' };
-      const i = this.parts.findIndex((p) => p.name === name);
-      if (i >= 0) {                       // free the old buffers
-        const old = this.parts[i];
-        gl.deleteVertexArray(old.vao);
-        if (old.vbo) gl.deleteBuffer(old.vbo);
-        for (const s of old.subs) gl.deleteBuffer(s.ibo);
-        this.parts[i] = part;
-      } else this.parts.push(part);
+    const gl = this.gl, vbo = gl.createBuffer(), data = new Float32Array(m.count * 8);
+    for (let v = 0; v < m.count; v++) {
+      data.set(m.positions.subarray(3 * v, 3 * v + 3), 8 * v);
+      data.set(m.normals.subarray(3 * v, 3 * v + 3), 8 * v + 3);
+      data.set(m.uvs.subarray(2 * v, 2 * v + 2), 8 * v + 6);
     }
-    this.draw?.();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    for (const [attr, size, off] of [['aPos', 3, 0], ['aNrm', 3, 12], ['aUv', 2, 24]]) {
+      const loc = gl.getAttribLocation(this.car.p, attr);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 32, off);
+    }
+    const subs = m.subs.map((s) => {
+      const ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.indices, gl.STATIC_DRAW);
+      return { mat: s.mat, ibo, count: s.indices.length };
+    });
+    gl.bindVertexArray(null);
+    const part = { name, vao, vbo, subs, lowered: name !== 'Tires' && name !== 'Reflection' }, i = this.parts.findIndex((p) => p.name === name);
+    if (i < 0) { this.parts.push(part); return; }
+    const old = this.parts[i];
+    gl.deleteVertexArray(old.vao);
+    for (const buffer of [old.vbo, ...old.subs.map((x) => x.ibo)]) gl.deleteBuffer(buffer);
+    this.parts[i] = part;
   }
 
-  /** what surrounds the car in the car menu: {grid: mesh, reflection: mesh, images: {grid, horizon, shade, shadow}} */
-  setScene({ grid, reflection, images }) {
-    const parts = this.parts;
-    this.parts = [];                      // built like the car's meshes, drawn separately
+  /** what surrounds the car in the car menu: {grid: mesh, reflection: mesh, images: {grid, horizon, shade, shadow}, slant: how sharp the floor is at one} */
+  setScene({ grid, reflection, images, slant }) {
+    const { parts } = this;
+    this.parts = this.mirror ? [this.mirror] : [];                      // built like the car's meshes, drawn separately
     this.setMesh('Reflection', reflection);
     [this.mirror] = this.parts;
     this.parts = parts;
@@ -291,17 +302,18 @@ export class Preview {
       for (const v of indices) verts.push(...[0, 1, 2].map((c) => grid.positions[3 * v + c]), grid.uvs[2 * v], 1 - grid.uvs[2 * v + 1]);
     }
     const gl = this.gl;
-    this.gridBuf = gl.createBuffer();
+    this.gridBuf ||= gl.createBuffer();
     this.gridCount = verts.length / 5;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.gridBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
-    for (const [k, img] of Object.entries(images)) this.picture('scene_' + k, img, k === 'grid');
+    for (const [k, img] of Object.entries(images)) this.picture('scene_' + k, img, k === 'grid', slant);
     this.scene = true;
     this.draw();
   }
 
   /** an RGBA texture from a decoded picture of any kind */
-  picture(key, img, tiled = false) {
+  picture(key, img, tiled = false, slant = 8) {
+    if (this.has(key, img)) return;
     const gl = this.gl, n = img.width * img.height, ch = img.channels, px = new Uint8Array(4 * n);
     for (let i = 0; i < n; i++) {
       for (let c = 0; c < 3; c++) px[4 * i + c] = img.data[ch * i + (ch > 2 ? c : 0)];
@@ -310,14 +322,11 @@ export class Preview {
     const t = this.tex[key] ||= gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, img.width, img.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    if (tiled) gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, tiled ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    if (tiled) this.smooth(slant); else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     const wrap = tiled ? gl.REPEAT : gl.CLAMP_TO_EDGE;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
-    const aniso = tiled && gl.getExtension('EXT_texture_filter_anisotropic');
-    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   }
 
   /** page of the car menu (models.js) and its pictures: [{img, x, y, turn}] */
@@ -364,8 +373,7 @@ export class Preview {
     gl.bindTexture(gl.TEXTURE_2D, t);
     const internal = format === 'R' ? gl.LUMINANCE : gl.RGB8, fmt = format === 'R' ? gl.LUMINANCE : gl.RGB;   // grey in all three channels
     gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, fmt, gl.UNSIGNED_BYTE, data);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    this.smooth();
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     const wrap = key === 'shadow' ? gl.CLAMP_TO_EDGE : gl.REPEAT;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
@@ -373,12 +381,15 @@ export class Preview {
   }
 
   cube(key, faces, size) {
+    if (this.has(key, faces)) return;
     const gl = this.gl;
     let t = this.tex[key];
     if (!t) { t = this.tex[key] = gl.createTexture(); }
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
-    faces.forEach((f, i) => gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.R8, size, size, 0, gl.RED, gl.UNSIGNED_BYTE, f));
-    gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+    const format = faces[0].length > size * size ? gl.RGB : gl.LUMINANCE;
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    faces.forEach((f, i) => gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, format, size, size, 0, format, gl.UNSIGNED_BYTE, f));
+    gl.generateMipmap(gl.TEXTURE_CUBE_MAP);        // some cars' files say no to this, but it is closer to pictures of the real screen, which the MMI smooths at the end
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -386,18 +397,19 @@ export class Preview {
   }
 
   /**
-   * look: {materials, atlasRGB {w,h,data}, cube [side, up, down] grey 256²,
-   *        cubeWindow [side, up], shadow {w,h,data}, dy, lights: {driveSelect, carMenu}}
+   * look: {materials, atlasRGB {w,h,data}, cube, cubeWindow (reflections() in build.js), shadow {w,h,data}, dy,
+   *        lights: {driveSelect, carMenu}}
    * Only what is given is replaced.
    */
   setLook(look) {
     this.look = { ...this.look, ...look };
     if (look.atlasRGB) this.texture2d('rgb', look.atlasRGB.w, look.atlasRGB.h, 'RGB', look.atlasRGB.data);
     if (look.shadow) this.texture2d('shadow', look.shadow.w, look.shadow.h, 'R', look.shadow.data);
-    // Textures/Car_Cube_Map: one picture each for a side light and the light above, the other four black. The
-    // side light is at -x (+x -x +y -y +z -z): found by comparing with photos of the real screen.
-    if (look.cube) { const [s, u, d] = look.cube; this.cube('cube', [d, s, u, d, d, d], 256); }
-    if (look.cubeWindow) { const [s, u] = look.cubeWindow; this.cube('cubeWin', [s, s, u, s, s, s], 256); }
+    if (look.cube) this.cube('cube', look.cube, 256);
+    if (look.cubeWindow) this.cube('cubeWin', look.cubeWindow, 256);
+    if (look.cubeSoft) this.cube('cubeSoft', look.cubeSoft, 256);
+    if (look.horizon) this.picture('scene_horizon', look.horizon);
+    if (look.floor) this.picture('drivefloor', look.floor);
     this.draw();
   }
 
@@ -422,7 +434,6 @@ export class Preview {
       this.tex.bw = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, this.tex.bw);
       gl.texStorage2D(gl.TEXTURE_2D, Math.log2(S) + 1, gl.RGBA8, S, S);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.painted);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex.bw, 0);
     }
@@ -444,7 +455,7 @@ export class Preview {
     gl.disableVertexAttribArray(loc);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex.bw);
-    gl.generateMipmap(gl.TEXTURE_2D);
+    this.smooth();
   }
 
   /** takes the pictures of the other screens in the present look, as cpuCamera in carpics.js */
@@ -456,7 +467,7 @@ export class Preview {
     } };
   }
 
-  photo({ R, t, C, eye, F, cx, cy, lights, body, glass }, w, h, wantLamps) {
+  photo({ R, t, C, eye, F, cx, cy, lights, body, glass, soft }, w, h, wantLamps) {
     const gl = this.gl, W = 2 * w, H = 2 * h, n = 0.5;            // twice as large and with multisampling, then made smaller
     const target = (format, samples, width, height, depth) => {
       const fb = gl.createFramebuffer(), made = [];
@@ -483,7 +494,7 @@ export class Preview {
     };
     // upside down, so that the first row read is the top one
     const proj = frustum((-cx * n) / F, ((w - cx) * n) / F, (cy * n) / F, (-(h - cy) * n) / F, n, 100);
-    const cam = { R, t, s: 1, eye, refl: { body, glass }, lamps: lights }, vp = mul4(proj, view(C, eye));
+    const cam = { R, t, s: 1, eye, refl: { body, glass }, lamps: lights, soft, photo: true }, vp = mul4(proj, view(C, eye));
     const clear = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, many.fb); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); };
     clear();
     this.drawCar(cam, vp, this.parts);
@@ -517,7 +528,7 @@ export class Preview {
       const w = Math.min(PAGE.w, Math.max(PAGE.fw, PAGE.fh * aspect)), h = w / aspect;
       const win = { w, h, x0: PAGE.w - w, y0: PAGE.h / 2 - h / 2 }, top = win.y0 - PAGE.y, k = (2 * Math.tan(deg(DRIVE.fov / 2)) * n) / DRIVE.w;
       const proj = frustum((win.x0 - DRIVE.cx) * k, (win.x0 + w - DRIVE.cx) * k, (DRIVE.cy - top - h) * k, (DRIVE.cy - top) * k, n, f);
-      return { eye: DRIVE.eye, C: DRIVE.cam, proj, lights: 'driveSelect', R: mat3RotY(DRIVE.turn), s: DRIVE.scale, win, drive: true };
+      return { eye: DRIVE.eye, C: DRIVE.cam, proj, lights: 'driveSelect', R: mat3RotY(DRIVE.turn), s: this.look.driveScale || DRIVE.scale, win, drive: true };
     }
     if (this.viewName === 'carMenu' && this.page && this.scene) {
       const P = this.page, R = euler(P.rot);
@@ -553,7 +564,7 @@ export class Preview {
 
     if (cam.drive) this.drawDrive(cam.win, false); else if (cam.win) this.drawFloor(cam, vp); else this.drawStudio(cam, vp);
     const page = cam.win && !cam.drive ? this.page : {};
-    if (!page.hidden) this.drawCar(page.lift ? { ...cam, t: apply(cam.R, [0, page.lift, 0], cam.t) } : cam, vp, this.parts);
+    if (!page.hidden) this.drawCar(page.shift ? { ...cam, t: apply(cam.R, page.shift.car, cam.t) } : cam, vp, this.parts);
     if (cam.drive) this.drawDrive(cam.win, true); else if (cam.win) this.drawOverlays(cam.win);
   }
 
@@ -590,7 +601,6 @@ export class Preview {
 
   /** drive select's mode: [{img, x, y, kind}], kind: 'floor', 'shadow' (black, cut out) or 'top' (over the car) */
   setDrive(pictures) {
-    if (!this.tex.drivefloor) this.picture('drivefloor', driveFloor());
     this.drive = pictures.map(({ img, ...p }, i) => { this.picture('drive' + i, img); return { ...p, key: 'drive' + i, w: img.width, h: img.height }; });
     this.draw();
   }
@@ -615,16 +625,18 @@ export class Preview {
     const far = mul4(vp, model(mul3(euler([rx, ry, rz]), mat3RotY(-ry)), 1, cam.t));
     const [y0, y1] = [27 - 35, 27 + 35], z = 250, x = -450;
     this.textured('scene_horizon', far, [x, y1, z, 0, 0, x, y0, z, 0, 1, x, y0, -z, 1, 1, x, y1, z, 0, 0, x, y0, -z, 1, 1, x, y1, -z, 1, 0]);
-    if (!this.page.hidden && !this.page.lift) this.drawCar(cam, vp, [this.mirror]);
+    if (!this.page.hidden) this.drawCar({ ...cam, t: apply(cam.R, this.page.shift.mirror, cam.t) }, vp, [this.mirror]);
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    this.textured('scene_grid', mul4(vp, model(cam.R, 0.97, apply(cam.R, [0, 0.01, 0], cam.t))), this.gridBuf, { gain: 0.92, count: this.gridCount });
-    if (this.page.id === 'Serviceintervalle') {          // the lifting platform's column (SI_pole)
-      const R = mul3(cam.R, euler([0, -108, -9.92])), w = 39 * 0.011, h = 235 * 0.011;
-      const mvp = mul4(vp, model(R, 1, apply(cam.R, [-4.28, 2.45, 0], cam.t)));
-      this.textured('scene_pole', mvp, [-w, h, 0, 0, 0, -w, -h, 0, 0, 1, w, -h, 0, 1, 1, -w, h, 0, 0, 0, w, -h, 0, 1, 1, w, h, 0, 1, 0]);
-    } else if (this.page.id !== 'Oelstand') {
-      const [a, b, c, e, y] = [-0.118 - 5, -0.118 + 5, -0.017 - 4.75, -0.017 + 4.75, 0.1];
-      this.textured('scene_shadow', mul4(vp, model(cam.R, 1, cam.t)), [a, y, c, 0, 0, b, y, c, 1, 0, b, y, e, 1, 1, a, y, c, 0, 0, b, y, e, 1, 1, a, y, e, 0, 1], { kind: 1 });
+    const { floor, shadow, pole } = this.page.shift, at = ({ pos }, R = cam.R, s = 1) => mul4(vp, model(R, s, apply(cam.R, pos, cam.t)));
+    this.textured('scene_grid', at(floor, cam.R, floor.size[0]), this.gridBuf, { gain: 0.92, count: this.gridCount });
+    if (this.page.id === 'Serviceintervalle') {          // the lifting platform's column
+      const [w, h] = pole.size.map((v) => v / 2);
+      this.textured('scene_pole', at(pole, mul3(cam.R, euler(pole.rot))), [-w, h, 0, 0, 0, -w, -h, 0, 0, 1, w, -h, 0, 1, 1, -w, h, 0, 0, 0, w, -h, 0, 1, 1, w, h, 0, 1, 0]);
+    }
+    const { shade = 1 } = this.page;
+    if (shade && this.page.id !== 'Oelstand') {
+      const [w, d] = shadow.size.map((v) => v / 2);
+      this.textured('scene_shadow', at(shadow), [-w, 0, -d, 0, 0, w, 0, -d, 1, 0, w, 0, d, 1, 1, -w, 0, -d, 0, 0, w, 0, d, 1, 1, -w, 0, d, 0, 1], { kind: 1, gain: shade });
     }
   }
 
@@ -650,12 +662,12 @@ export class Preview {
     gl.useProgram(P.p);
     gl.uniformMatrix4fv(P.u.uViewProj, false, vp);
     gl.uniform3fv(P.u.uEye, cam.eye);
-    const lights = cam.lamps || L.lights[cam.lights], points = cam.refl || (cam.lights === 'driveSelect' && L.driveRefl && refl(...L.driveRefl)) || REFL[cam.lights];
+    const lights = cam.lamps || L.lights[cam.lights], points = cam.refl || (cam.lights === 'driveSelect' && L.driveRefl && reflDrive(...L.driveRefl)) || REFL[cam.lights];
     gl.uniform3fv(P.u.uLPos, lights.flatMap((l) => l.pos));
     gl.uniform3fv(P.u.uLCol, lights.flatMap((l) => l.color));
     const nrm = new Float32Array([cam.R[0], cam.R[3], cam.R[6], cam.R[1], cam.R[4], cam.R[7], cam.R[2], cam.R[5], cam.R[8]]);
     gl.uniformMatrix3fv(P.u.uNrm, false, nrm);
-    [['uBW', 'bw', gl.TEXTURE_2D], ['uRGB', 'rgb', gl.TEXTURE_2D], ['uCube', 'cube', gl.TEXTURE_CUBE_MAP], ['uCubeWin', 'cubeWin', gl.TEXTURE_CUBE_MAP]]
+    [['uBW', 'bw', gl.TEXTURE_2D], ['uRGB', 'rgb', gl.TEXTURE_2D], ['uCube', cam.soft ? 'cubeSoft' : 'cube', gl.TEXTURE_CUBE_MAP], ['uCubeWin', 'cubeWin', gl.TEXTURE_CUBE_MAP]]
       .forEach(([u, k, target], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(target, this.tex[k]); gl.uniform1i(P.u[u], i); });
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
@@ -671,11 +683,11 @@ export class Preview {
           const m = L.materials[s.mat];
           const mode = only ? 5 : glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
           gl.uniform1i(P.u.uMode, mode);
-          gl.uniform3fv(P.u.uRA, part.lowered ? points[glass ? 'glass' : 'body'] : [0, 0, 0]);   // the wheels' and the mirrored car's nodes set no point
+          gl.uniform3fv(P.u.uRA, part.lowered ? points[glass ? 'glass' : 'body'] : m?.at || [0, 0, 0]);   // the wheels' and the mirrored car's nodes set no point
           if (m) {
             gl.uniform3fv(P.u.uAmb, m.ambient); gl.uniform3fv(P.u.uDif, m.diffuse); gl.uniform3fv(P.u.uSpec, m.spec);
             gl.uniform3fv(P.u.uCubeCol, m.cube); gl.uniform1f(P.u.uExp, m.exp);
-            gl.uniform1f(P.u.uBlend, m.blend ?? 1);
+            gl.uniform1f(P.u.uBlend, m.blend ?? 1); gl.uniform1i(P.u.uWindow, m.window);
             gl.uniform1fv(P.u.uLAtt, glass ? m.lc : lights.map((l) => l.att));
           }
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.ibo);
@@ -684,32 +696,34 @@ export class Preview {
       }
     };
     if (!only) pass(false);
+    // through the windows the MMI shows no other pane from behind (CullMode of Composers/Carmenuepass_transparent, only there). photo()'s pictures
+    // are upside down, and the ones the build draws have both sides (draw.js)
+    if (!cam.photo) gl.enable(gl.CULL_FACE);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     pass(true);
-    gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(null);
   }
 
-  /** drag to turn, wheel to zoom (switches to the free view) */
+  /** drag to turn, wheel or two fingers to zoom (switches to the free view) */
   enableOrbit(onSwitch) {
-    let last = null;
-    const c = this.canvas;
-    c.addEventListener('pointerdown', (e) => { last = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); });
-    c.addEventListener('pointerup', () => { last = null; });
+    const c = this.canvas, down = new Map();            // the fingers on the canvas (or the mouse): where they are
+    const turn = (yaw, pitch, zoom) => {
+      const o = this.orbit;
+      if (this.viewName !== 'orbit') { this.viewName = 'orbit'; onSwitch?.('orbit'); }
+      o.yaw += yaw; o.pitch = Math.max(-5, Math.min(70, o.pitch + pitch)); o.dist = Math.max(7, Math.min(30, o.dist * zoom));
+      this.draw();
+    };
+    const apart = () => { const [a, b] = [...down.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
+    c.addEventListener('pointerdown', (e) => { down.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); });
+    for (const ev of ['pointerup', 'pointercancel']) c.addEventListener(ev, (e) => down.delete(e.pointerId));
     c.addEventListener('pointermove', (e) => {
-      if (!last) return;
-      const dx = e.clientX - last[0], dy = e.clientY - last[1];
-      last = [e.clientX, e.clientY];
-      if (this.viewName !== 'orbit') { this.viewName = 'orbit'; onSwitch?.('orbit'); }
-      this.orbit.yaw -= dx * 0.4;
-      this.orbit.pitch = Math.max(-5, Math.min(70, this.orbit.pitch + dy * 0.3));
-      this.draw();
+      const from = down.get(e.pointerId), to = [e.clientX, e.clientY];
+      if (!from) return;
+      const was = down.size > 1 && apart();
+      down.set(e.pointerId, to);
+      if (was) turn(0, 0, was / apart()); else turn((from[0] - to[0]) * 0.4, (to[1] - from[1]) * 0.3, 1);
     });
-    c.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      if (this.viewName !== 'orbit') { this.viewName = 'orbit'; onSwitch?.('orbit'); }
-      this.orbit.dist = Math.max(7, Math.min(30, this.orbit.dist * (1 + e.deltaY * 0.001)));
-      this.draw();
-    }, { passive: false });
+    c.addEventListener('wheel', (e) => { e.preventDefault(); turn(0, 0, 1 + e.deltaY * 0.001); }, { passive: false });
   }
 }

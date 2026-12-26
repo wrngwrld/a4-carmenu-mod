@@ -12,7 +12,7 @@ export const BOOT = {
   quattro: { label: 'A4 quattro', dx: -71 },     // the same car, further left
 };
 
-const W = 1024, H = 480, SHADE = 0, CAR = 1, GLOW = 5;      // picture numbers: the dark car at the start, car with floor, light around the lamps
+const W = 1024, H = 480, HORIZON = 66, SHADE = 0, CAR = 1, GLOW = 5;      // picture numbers: the dark car at the start, car with floor, light around the lamps
 const ARGS = { 17: 5, 204: 1, 201: 1, 162: 1, 161: 1, 228: 1, 202: 1, 205: 1 };      // numbers after a command
 
 const unpacked = new WeakMap();        // the originals, unpacked once
@@ -34,7 +34,7 @@ export function readAnimation(bytes) {
   return { raw, dv, cmds, images: images.map((m) => ({ ...m, data: m.ch === 3 ? rgba(m) : raw.subarray(m.off, m.off + 4 * m.w * m.h) })) };
 }
 
-const BOX = { x: 88, y: 56, w: 492, h: 366 };                // the part of the picture with the car (model.views.boot); the Q models are higher (model.bootBox)
+const BOX = { x: 88, y: 56, w: 492, h: 366 };                // the part of the picture with the car as Audi has it (model.views.boot); the Q models are higher (model.bootBox)
 const SHADOW = [[60, 318], [432, 318], [440, 352], [52, 352]];         // on the floor under the car
 /** Audi's scene is at night: the light is on the front, around the lamps, and fades towards the roof. y: 0 (roof) .. 1 */
 const night = (v, y) => (0.3 + 0.65 * Math.exp(-(((y - 0.58) / (y < 0.58 ? 0.2 : 0.62)) ** 2))) * Math.pow(v, 0.94);
@@ -46,17 +46,20 @@ function emptyFloor(quattro) {
   return (x, y) => { const m = clamp01((x - 470) / 42); return at(W - 1 - x, y) * (1 - m) + at(x, y) * m; };
 }
 
-/** the animation in this look. files: {name: bytes} with both of Audi's; camera: see carpics.js; returns what
- *  readAnimation returns */
-export function bootLook(files, model, which, camera) {
-  const dx = model.bootDx?.[which] ?? BOOT[which].dx, { x: X0, y: Y0, w: CW, h: CH } = model.bootBox || BOX, anim = readAnimation(files[model.boot[which]]);
+/** the animation in this look. files: {name: bytes} with both of Audi's; camera: see carpics.js; light: coloured light on
+ *  the scene (sceneLight in build.js) or null; returns what readAnimation returns */
+export function bootLook(files, model, which, camera, light = null) {
+  const dx = model.bootDx?.[which] ?? BOOT[which].dx, { x: X0, y: Y0, w: CW, h: HIGH } = model.bootBox || BOX, CH = H - Y0, anim = readAnimation(files[model.boot[which]]);
   if (anim.images.length !== 6 || anim.images[CAR].w !== W || anim.images[CAR].h !== H) throw new Error('unexpected boot animation');
   const floor = emptyFloor(readAnimation(files[model.boot.quattro])), px = anim.images[CAR].data;
+  const lit = Array.from({ length: H }, (_, y) => (light ? light(y - HORIZON) : [1, 1, 1]));
+  if (light) for (let o = 0; o < px.length; o++) if (o % 4 < 3) px[o] = Math.min(255, Math.round(px[o] * lit[Math.floor(o / (4 * W))][o % 4]));
+  // drawn down to the picture's edge: a very low car reaches below the box
   const { data } = camera.view('boot', CW, CH), shadow = polyMask(CW, CH, [SHADOW], 1, 8);
   for (let y = 0; y < CH; y++) {
     for (let x = 0; x < CW; x++) {
       const i = y * CW + x, X = X0 + dx + x, Y = Y0 + y, o = 4 * (Y * W + X), ground = floor(X, Y) * (1 - 0.8 * shadow[i]) * (1 - data[4 * i + 3]);
-      for (let c = 0; c < 3; c++) px[o + c] = Math.round(255 * clamp01(ground + night(data[4 * i + c], y / CH)));
+      for (let c = 0; c < 3; c++) px[o + c] = Math.round(255 * clamp01(ground * lit[Y][c] + night(data[4 * i + c], y / HIGH)));
     }
   }
   const down = Math.round((-camera.dy * DOWN * (model.unit || 668.4)) / 668.4);

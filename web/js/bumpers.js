@@ -78,9 +78,9 @@ export function otherBumpers(from, model, img, region, set) {
     for (let i = 0; i < t.length; i += 4) for (let j = 0; j < 3; j++) dv.setUint16(sub.off + 6 * t[i] + 2 * j, t[i + 1 + j], true);
   }
 
-  if (set.track) {                                               // the wheels move out with the body
+  if (set.track) {                                               // the wheels move out with the body: [front, rear]
     const { base, stride, nv } = src.meshLayout('Tires');
-    for (let i = 0; i < nv; i++) { const o = base + i * stride + 4, z = HALF[dv.getUint16(o, true)]; dv.setUint16(o, toHalf(z + Math.sign(z) * set.track), true); }
+    for (let i = 0; i < nv; i++) { const o = base + i * stride, x = HALF[dv.getUint16(o, true)], z = HALF[dv.getUint16(o + 4, true)]; dv.setUint16(o + 4, toHalf(z + Math.sign(z) * set.track[x < 0 ? 0 : 1]), true); }
   }
 
   // texture: the shadow around the old openings evened out, the new parts' pictures where nothing else is

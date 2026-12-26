@@ -64,6 +64,11 @@ BOOTDIR=${A4_BOOTDIR:-/mnt/app/eso/hmi/splashscreen}
 [ -d "$BOOTDIR" ] || BOOTDIR=/eso/hmi/splashscreen
 BOOTPLAY=${A4_BOOTPLAY:-/mnt/persist/var/splash.canim}
 BSHA=
+# The background of the menus, main menu and drive select among them: only changed if the package has one
+# (menu_background.mod.png; MENUSHA is its SHA-256, filled in by the customizer). MENUO: Audi's.
+MENUPIC=${A4_MENU:-/mnt/app/eso/hmi/lsd/images/HMISystemEvoHigh/27.png}
+MENUO=549eb36026521ab6aaf5de27d7e9a6d6bfe27812e10e9e8bb288b614ae243dee
+MENUSHA=
 LOOK=              # folder of a look that came from the phone (MODE wifi)
 # info NAME: sets OSHA (original), MSHA (modified), OLD (earlier modified versions that may be installed)
 info() {
@@ -347,6 +352,17 @@ backup_car() {
     fi
 }
 
+# the menu background: is this checksum one that this card installed?
+menu_ours() { [ -n "$1" ] && [ -f "$INSTALLED" ] && grep "^MENU $1\$" "$INSTALLED" >/dev/null 2>&1; }
+# Audi's is saved to the card once; non-zero if there is one to save and it did not work
+menu_save() {
+    [ -f "$MENUPIC" ] && [ "$(sha "$MENUPIC")" = "$MENUO" ] || return 0
+    [ "$(sha "$BK/menu_background.png")" = "$MENUO" ] && return 0
+    mkdir -p "$BK" 2>/dev/null; cp "$MENUPIC" "$BK/menu_background.png" 2>/dev/null; flush
+    [ "$(sha "$BK/menu_background.png")" = "$MENUO" ] || { rm -f "$BK/menu_background.png" 2>/dev/null; return 1; }
+    say "menu background saved: $BK/menu_background.png"
+}
+
 # The Wi-Fi card starts often: it only looks at the two A4 and at cars that it has installed something for. The phone reads
 # another car's originals straight from the unit, and they are saved before anything is written.
 START=$CARS
@@ -390,6 +406,7 @@ if [ "$MODE" = backup ] || [ "$MODE" = wifi ]; then
             say "note: $n.canim could not be copied (only needed for the boot animation)"
         fi
     done
+    menu_save || say "note: the menu background could not be copied (only needed for coloured light behind the menus)"
     if [ "$MODE" = backup ]; then
         if [ -n "$bad" ]; then
             say "FAILED for the $bad (see above). The original files of the $good are in $BK (nothing on the unit was changed)."
@@ -414,7 +431,13 @@ if [ "$MODE" = wifi ]; then
         b=$(sha "$BOOTPLAY")
         if [ -f "$INSTALLED" ] && grep "^BOOT $b\$" "$INSTALLED" >/dev/null 2>&1; then b=modified; else b=original; fi
     fi
-    stat "BOOT $b"; mv -f "$STAT" "$L/status.txt" 2>/dev/null
+    stat "BOOT $b"
+    if [ -f "$MENUPIC" ]; then
+        b=$(sha "$MENUPIC")
+        if [ "$b" = "$MENUO" ]; then b=original; elif menu_ours "$b"; then b=modified; else b=unknown; fi
+        stat "MENU $b"
+    fi
+    cp "$STAT" "$L/status.txt" 2>/dev/null; rm -f "$STAT"
     # screenshots for the Tools page, beside the server; it ends when shots.on is gone
     if [ -f "$PKG/web/shots.sh" ]; then
         echo $$ > "$L/shots.on"
@@ -425,7 +448,7 @@ if [ "$MODE" = wifi ]; then
     rm -f "$L/shots.on"
     MODE=; new=
     [ -f "$L/order.txt" ] && while read -r k a b; do
-        case $k in CAR) new=$a ;; DO) [ "$b" = end ] && MODE=$a ;; BSHA) BSHA=$b ;; esac
+        case $k in CAR) new=$a ;; DO) [ "$b" = end ] && MODE=$a ;; BSHA) BSHA=$b ;; MENUSHA) MENUSHA=$b ;; esac
     done < "$L/order.txt"
     case $MODE in
         install) LOOK=$L ;;
@@ -464,6 +487,8 @@ put() {
     return 0
 }
 
+noted() { grep "^$n $WANT\$" "$INSTALLED" >/dev/null 2>&1; }
+
 mount -uw /mnt/app 2>/dev/null || true
 for n in $NAMES; do
     info $n
@@ -471,7 +496,10 @@ for n in $NAMES; do
     TARGET=$TDIR/$n.kzb
     # Already right: skip.  (A restore over an original still writes: that is the test run.)
     [ "$MODE" = install ] && [ "$(sha "$TARGET")" = "$WANT" ] && { say "$n: already up to date"; continue; }
-    [ "$MODE" = install ] && { mkdir -p "$BK"; ( echo "$n $WANT" >> "$INSTALLED" ) 2>/dev/null; }   # before the write
+    if [ "$MODE" = install ] && ! noted; then       # before the write: a file that is not on this list would be refused by the next look
+        mkdir -p "$BK" 2>/dev/null; ( echo "$n $WANT" >> "$INSTALLED" ) 2>/dev/null
+        noted || { say "FAILED: the card cannot be written (locked or full?). $n and the files after it were not changed."; exit 1; }
+    fi
     put "$SRC" "$WANT"
     case $? in
         0) say "$n: written and checked" ;;
@@ -544,6 +572,37 @@ if [ "$MODE" = install ] && [ -n "$BSHA" ]; then
 elif [ "$MODE" = restore ] && [ -f "$BOOTPLAY" ] && boot_ours "$(sha "$BOOTPLAY")"; then
     mount -uw /mnt/persist 2>/dev/null || true
     if boot_back; then say "boot animation: the one from before is back"; else say "boot animation: not changed ($ERR)"; fi
+fi
+
+# The menu background: ours if this package has one, otherwise Audi's again if one of ours is there. One that is neither Audi's
+# nor ours stays. A problem here never touches the files above.
+menu_change() {     # menu_change SHA: that one (ours or Audi's) becomes the background
+    [ -f "$MENUPIC" ] || { ERR="$MENUPIC not found"; return 1; }
+    now=$(sha "$MENUPIC")
+    [ "$now" = "$1" ] && return 0
+    [ "$now" = "$MENUO" ] || menu_ours "$now" || { ERR="the present one is neither Audi's nor from this card"; return 1; }
+    menu_save
+    f=$PKG/menu_background.orig.png
+    [ "$(sha "$f")" = "$MENUO" ] || f=$BK/menu_background.png
+    [ "$(sha "$f")" = "$MENUO" ] || { ERR="Audi's is not on the card"; return 1; }
+    new=$f
+    if [ "$1" != "$MENUO" ]; then
+        new=${LOOK:-$PKG}/menu_background.mod.png
+        [ "$(sha "$new")" = "$1" ] || { ERR="menu_background.mod.png on the card is damaged or missing"; return 1; }
+        mkdir -p "$BK" 2>/dev/null
+        ( echo "MENU $1" >> "$INSTALLED" ) 2>/dev/null || { ERR="the card cannot be written"; return 1; }
+    fi
+    TARGET=$MENUPIC
+    put "$new" "$1" && return 0
+    e=$ERR
+    [ "$(sha "$MENUPIC")" = "$now" ] || put "$f" "$MENUO" || e="$e; Audi's could not be put back: use MODE restore or the rescue card"
+    ERR=$e
+    return 1
+}
+if [ "$MODE" = install ] && [ -n "$MENUSHA" ]; then
+    if menu_change "$MENUSHA"; then say "menu background: written and checked"; else say "menu background: not changed ($ERR)"; fi
+elif [ -f "$MENUPIC" ] && menu_ours "$(sha "$MENUPIC")"; then
+    if menu_change "$MENUO"; then say "menu background: Audi's is back"; else say "menu background: not changed ($ERR)"; fi
 fi
 
 # 5. Give the unit time to write everything to its flash memory, then restart it. Only here, after success: after FAILED the MMI must not restart.

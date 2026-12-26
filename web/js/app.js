@@ -1,5 +1,5 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { buildSteps, DEFAULTS, optionsFor, rimsFor, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
+import { buildSteps, DEFAULTS, driveShine, MENU, optionsFor, rimsFor, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, viewsFor } from './carpics.js';
 import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard } from './car.js';
@@ -9,7 +9,7 @@ import { customScript, makeZip } from './pack.js';
 import { carPages, driveModes } from './pages.js';
 import { Progress } from './progress.js';
 import { greyOf } from './raster.js';
-import { Preview } from './render.js';
+import { driveFloor, Preview } from './render.js';
 import { clearFiles, loadFile, saveFile } from './store.js';
 import { BUMPERS } from './bumpers.js';
 import { isBeta } from './versions.js';
@@ -25,7 +25,7 @@ const PICTURE_NAMES = { MAINWIZARD: 'Main menu', MEKKA_COMPASS: 'Navigation comp
 // every file the page knows, by its checksum: the cars' own, their boot animations and the A5's for its wheels. Some are the
 // same for several cars (the A5's trailer assist), so a checksum can have several names
 const KNOWN = new Map();
-for (const [n, s] of [...Object.values(MODELS).flatMap((m) => [...Object.entries(m.sums), ...Object.entries(m.bootSums)]), [DONOR.name, DONOR.sha]]) KNOWN.set(s, [...new Set([...(KNOWN.get(s) || []), n])]);
+for (const [n, s] of [...Object.values(MODELS).flatMap((m) => [...Object.entries(m.sums), ...Object.entries(m.bootSums)]), [DONOR.name, DONOR.sha], [MENU.name, MENU.sha]]) KNOWN.set(s, [...new Set([...(KNOWN.get(s) || []), n])]);
 
 let model, opts, originals = {}, car, pages, drive, preview, hasStock = false, picCache = [];
 
@@ -33,11 +33,10 @@ let model, opts, originals = {}, car, pages, drive, preview, hasStock = false, p
 
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 const hashes = {};                 // checksums asked for: number -> what waits for it
-let asked = 0, hashed = 0, builder = null;
+let hashed = 0, builder = null;
 worker.onmessage = ({ data: m }) => {
   if (m.hashed) { hashes[m.hashed](m.sha); delete hashes[m.hashed]; }
-  else if (m.ready) { if (m.ready === asked) shapeReady(m); }
-  else if (m.error && m.of === 'preview') { $('busy').hidden = true; $('caption').textContent = 'No preview: ' + m.error; }
+  else if (m.ready || (m.error && m.of === 'preview')) shapeReady(m);
   else builder?.(m);
 };
 worker.onerror = (e) => builder?.({ error: e.message || 'worker failed' });
@@ -52,7 +51,8 @@ function loadOpts() {
     const kept = JSON.parse(localStorage.getItem('a4carmenu.opts') || '{}'), o = { ...DEFAULTS, ...kept };
     if (kept.wheels && !kept.rimSize) o.rimSize = rimSize({ wheels: kept.wheels });      // from before sizes could be chosen: as it was
     if (!BUMPERS[o.bumpers]) o.bumpers = DEFAULTS.bumpers;
-    delete o.track; delete o.rims; delete o.rearLights;  // options of v1.0 and v1.1
+    delete o.track; delete o.rims; delete o.rearLights; delete o.finish;  // options of v1.0, v1.1 and v1.5-beta2
+    o.light = DEFAULTS.light; o.lightStrength = DEFAULTS.lightStrength;   // v1.5-beta5 let one choose them; not offered for now (docs/how-it-works.md)
     return o;
   } catch { return { ...DEFAULTS }; }
 }
@@ -120,7 +120,7 @@ async function addFiles(items) {
   showMissing(bad);
   if (car && car.model === model) {        // the A5 file or the boot animations added later: the look itself stays as it is
     syncControls();
-    showBoot(opts);
+    repaint();                             // the pictures and the boot animation follow
     return;
   }
   showModel();
@@ -206,24 +206,35 @@ async function fromRepo() {
 
 // ------------------------------------------------------------------ preview
 
-let cubes = {};                    // the reflection images by gloss: only it changes them
-const cubesFor = (o) => cubes[o ? o.gloss : 'stock'] ||= reflections(car, o);
+let cubes = {};                    // the reflection images: only gloss and bumpers change them
+const cubesFor = (o) => ({ ...(cubes[o ? `${o.gloss} ${o.bumpers}` : 'stock'] ||= reflections(car, o)), floor: floor ||= driveFloor() });
+let floor;                         // drive select's
 
-let shape = {}, shown = '';        // the meshes with the chosen wheels and bumpers, and which the graphics card has
-const shapeOf = (o) => `${o.wheels} ${o.rimSize} ${o.bumpers} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean
-/** asks the worker for the chosen wheels and bumpers, if the preview does not have them yet */
+let shape = {}, shown = '', making = '';        // the meshes with the chosen wheels and bumpers; which of them the graphics card has, and which the worker is at
+const shapeOf = (o) => `${model.id} ${o.wheels} ${o.rimSize} ${o.bumpers} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean
+/** asks the worker for the chosen wheels and bumpers, if the preview does not have them yet. One order at a time: a slider gives dozens of them,
+ *  and in the car each takes seconds */
 function askShape() {
-  if (shown === shapeOf(opts)) return;
-  $('busy').hidden = false;
-  worker.postMessage({ prepare: { id: ++asked, car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, lowerCm: opts.lowerCm } } });
-}
-function shapeReady({ shape: of, tires, exterior, body, region }) {
-  $('busy').hidden = true;
+  const want = shapeOf(opts);
   if (!preview.setBody) return;
-  shape = { Tires: tires, Exterior: exterior }; shown = shapeOf(of);
-  if (!comparing) setShape(shape);
-  preview.setBody('look', body, region);
-  repaint();
+  $('busy').hidden = shown === want;
+  if (shown === want || making) return;
+  making = want;
+  worker.postMessage({ prepare: { car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, lowerCm: opts.lowerCm } } });
+}
+/** the worker's answer. What has been chosen since is next */
+function shapeReady({ ready: id, error, tires, exterior, body, region }) {
+  const made = making, want = car && shapeOf(opts);
+  making = '';
+  if (error && made === want) { $('busy').hidden = true; $('caption').textContent = 'No preview: ' + error; return; }
+  if (!car) return;                          // another car was chosen, and its files are not here yet
+  if (id === model.id && shown !== want) {
+    shape = { Tires: tires, Exterior: exterior }; shown = made;
+    if (!comparing) setShape(shape);
+    preview.setBody('look', body, region);
+    repaint();
+  }
+  askShape();
 }
 
 const setShape = (meshes) => { for (const [name, m] of Object.entries(meshes)) preview.setMesh(name, m); };
@@ -233,7 +244,7 @@ let comparing = false, picturesLater = 0;
 function repaint() {
   if (!car || !shown || comparing) return;
   preview.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1);
-  preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts, model), ...cubesFor(opts) });
+  preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts, model), driveRefl: driveShine(car, opts), ...cubesFor(opts) });
   clearTimeout(picturesLater);
   picturesLater = setTimeout(() => { if (comparing) return; showPage(opts); drawPictures(opts); picturesLater = setTimeout(() => showBoot(opts), 250); }, 200);
 }
@@ -256,7 +267,7 @@ function ambient(off, light) {
 }
 function showPage(o) {
   const page = pages.find((p) => p.id === pageId);
-  preview.setPage?.(pageFor(page, o, model), page.overlays.map(({ img: name, x, y, turn, scale, light }) => {
+  preview.setPage?.(pageFor(page, o, model), page.overlays.filter((l) => !(o && l.retouch)).map(({ img: name, x, y, turn, scale, light }) => {
     let img = overlayCache[name] ||= car.image(name).img;
     if (light) img = overlayCache[light] ||= ambient(img, car.image(light).img);
     return { x, y, turn, scale, img: o && model.doors[name] ? { ...img, data: doorPicture(img, model.doors[name], o) } : img };
@@ -349,9 +360,9 @@ function start() {
   const rgb = car.image('ATLAS_RGB').img, sh = car.image(car.exists('/Resource Files/Images/Car_Tex/Schatten.png') ? 'Car_Tex/Schatten.png' : 'Car_Tex/car_Schatten.png').img;
   const lights = { driveSelect: car.lights('driveSelect'), carMenu: car.lights('carMenu') };
   if (preview.look) preview.look.materials = null;          // nothing is drawn before the paint is there
-  preview.setLook({ ...cubesFor(opts), lights, driveRefl: car.driveReflections(), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: greyOf(sh) } });
+  preview.setLook({ ...cubesFor(opts), lights, driveScale: car.driveScale(), driveRefl: driveShine(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: greyOf(sh) } });
   const pic = (name) => car.image(name).img;
-  preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('Reflection'),
+  preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('Reflection'), slant: car.slantOf('grid_new'),
     images: { grid: pic('Gridtexture/grid_new.png'), horizon: pic('Gridtexture/horizon_new.png'), shade: pic('Overlays_AU491/WeicheMaske2.png'), shadow: sh, pole: pic('Overlays_AU491/Saule_rechts.png') } });
   showDrive();
   if (!preview.ready) { preview.enableOrbit?.(setView); preview.ready = true; }
@@ -465,7 +476,7 @@ function controls() {
       if (!hasStock) { preview.setBody('stock', car.image('ATLAS').img.data, null); hasStock = true; }
       setShape({ Tires: car.mesh('Tires'), Exterior: car.mesh('Exterior'), ...(model.glassSwapped ? { Glas: new CarFile(carmenu(), model).mesh('Glas') } : {}) });
       preview.paint('stock', paintTable(opts), 1);
-      preview.setLook({ materials: materials(car, null), ...cubesFor(null), dy: car.rideHeight() });
+      preview.setLook({ materials: materials(car, null), ...cubesFor(null), driveRefl: driveShine(car, null), dy: car.rideHeight() });
       showPage(null); drawPictures(null); showBoot(null);
     } else { setShape({ ...shape, ...(model.glassSwapped ? { Glas: car.mesh('Glas') } : {}) }); repaint(); }
   };
@@ -578,7 +589,7 @@ async function build() {
   const bar = new Progress($('buildBar'), [...steps, ...(IN_CAR ? [['send', 0.6 * work]] : [])], (s) => (s === 'send' ? 'Sending to the MMI' : `Building: ${STEP_NAMES[s]}`));
   try {
     say('Building …');
-    const { built, boot, shas, bootSha } = await new Promise((ok, no) => {
+    const { built, boot, menu, shas, bootSha, menuSha } = await new Promise((ok, no) => {
       builder = (news) => {
         if (news.step) bar.step(news.step);
         else if (news.log) say('  ' + news.log);
@@ -591,8 +602,9 @@ async function build() {
       say(`${shas[n]}  ${n}.mod.kzb`);
     }
     if (boot) say(`${bootSha}  boot.canim`);
+    if (menu) say(`${menuSha}  menu_background.mod.png`);
     if (IN_CAR) {
-      const files = [...m.files.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : [])];
+      const files = [...m.files.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : []), ...(menu ? [['menu_background.mod.png', menu, menuSha]] : [])];
       say('Sending to the MMI …');
       bar.step('send');
       await install(m.id, files, (n, all) => bar.at(n / all));
@@ -602,8 +614,8 @@ async function build() {
     }
     const get = async (p) => { const r = await fetch('../sd_package/mod/' + p); if (!r.ok) throw new Error('cannot read sd_package/mod/' + p); return r.text(); };
     const zip = makeZip({
-      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), m.id, shas, summary(m, o), bootSha),
-      sha256Py: await get('a4carmenu/sha256.py'), originals, built, boot, optionsJson: JSON.stringify(o, null, 1),
+      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), m.id, shas, summary(m, o), bootSha, menuSha),
+      sha256Py: await get('a4carmenu/sha256.py'), originals, built, boot, menu, optionsJson: JSON.stringify(o, null, 1),
     });
     const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
     const a = $('download');

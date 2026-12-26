@@ -11,7 +11,7 @@ time takes about 30 minutes.
 ## 1. Download the latest release
 
 From [**Releases**](https://github.com/wrngwrld/mmi-car-customizer/releases) download these two zips and unzip them. For a car
-other than the A4 Avant and sedan take v1.5 or its test version (*v1.5-beta…*):
+other than the A4 Avant and sedan it has to be v1.5 or newer:
 
 - `a4carmenu-sd-card-….zip`: the installer for your M.I.B. card
 - `a4carmenu-rescue-card-….zip`: the rescue card (step 3)
@@ -56,7 +56,7 @@ needs a second SD card and your car's files from step 2.
    is unless you choose one). The preview shows drive select, every page of the car menu, or the car from all sides. Hold
    **Hold for stock** to compare with Audi's original. Below are the pictures of the other screens. *Save this view as a
    picture* saves what you see, to share it.
-4. **3 SD card package:** *Build package* takes a few seconds on a computer, about half a minute on a phone. Then *Download zip*.
+4. **3 SD card package:** *Build package* takes a few seconds. Then *Download zip*.
 
 You can also run the page from a copy of this repository: open a terminal in its folder, start a small web server with
 `python3 -m http.server 8000` (Windows: `py -m http.server 8000`) and open **http://localhost:8000/web/**.
@@ -85,7 +85,8 @@ needed in between.
 - **Normal way:** leave the package you installed on the card, set `mod/a4carmenu/MODE` to `restore`, Run Custom Script. The MMI
   restarts by itself, or hold the volume knob.
   It uses the originals in the package or the card's `a4carmenu_backup/`. A boot animation from the customizer is
-  replaced by the one that was there before (saved on the card as `a4carmenu_backup/boot_before_….canim`).
+  replaced by the one that was there before (saved on the card as `a4carmenu_backup/boot_before_….canim`), a coloured
+  background of the menus (v1.5-beta5) by Audi's (`a4carmenu_backup/menu_background.png`).
 - **The MMI does not start any more** (Audi logo over and over): the rescue card (step 3).
 - **Last resort:** a full firmware update of the MMI through its software update mode (SWDL) restores
   everything; other mods would have to be installed again.

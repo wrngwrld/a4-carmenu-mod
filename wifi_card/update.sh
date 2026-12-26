@@ -16,7 +16,7 @@ copy_all() {
 put() {
     if [ "$1" = new ]; then s=$L/$4; else s=$1/$3; [ -f "$s" ] || return 0; fi          # a file that is new has no older one
     case $3 in */*) mkdir -p "$2/${3%/*}" || return 1 ;; esac
-    cp "$s" "$2/$3.new" && mv -f "$2/$3.new" "$2/$3"
+    cp "$s" "$2/$3"                             # no mv on the card: the MMI writes the new name in capitals (APP.JS)
 }
 cp "$M/a4carmenu/sha256.py" "$L/sha256.py" || { say "FAILED: the card cannot be written. The old version stays."; exit 1; }
 while read -r n h p; do
