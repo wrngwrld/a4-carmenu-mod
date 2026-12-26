@@ -42,7 +42,8 @@ const SEATS_A4 = { Sitze: [0, -25, 0] };
 // On the Q5 and Q7 the MMI places it itself, whatever the file says (seen in Audi's software): there it is only made stronger
 // the A4s' light: across bonnet and roof as on the A5, where Audi's own point draws it lengthwise and in patches along the doors. Drive select's point, and
 // the main menu's, whose picture then reflects as strongly as drive select. light: the studio's line, see build.js
-const ACROSS = { light: 'across', driveShine: [[0, -10, 130], [-20, 9, 26]], menuShine: [31, -4, 10] };
+const GLOSSY = { light: 'across', menuShine: [31, -4, 10] };           // on the A5s and the Q2 only these: their drive select has the light across already. On Q5 and Q7 the doors turned grey with it
+const ACROSS = { ...GLOSSY, driveShine: [[0, -10, 130], [-20, 9, 26]] };
 const ABOVE = { pos: [-8, 60, 18], att: 0.8 }, STRONGER = { att: 1.4 };
 const SHADER = 'car_cubeMapShader/';
 const Q = { cladding: true, frame: [0, 0, 0, 0], rails: [], trims: [335], windows: [344], raise: ['HUD'] };      // raise: more pages on which a lowered car is raised, because the 3D door shows beside the picture
@@ -201,7 +202,7 @@ export const MODELS = {
   },
 
   AU493: {
-    id: 'AU493', key: 'a5-sportback', label: 'A5 Sportback', tried: false,
+    id: 'AU493', ...GLOSSY, key: 'a5-sportback', label: 'A5 Sportback', tried: false,
     sums: {
       MEKKA_COMPASS_AU493: '25603f67fee42f54cabc6a864c67b968301365cd9a57ee29ef7affae876e5bf2',
       OPS_AU493: 'fe223eb67e187b83caa33b7b24f08942a130429f50921a27ff0f5004e9696ba9',
@@ -249,7 +250,7 @@ export const MODELS = {
   },
 
   AU494: {
-    id: 'AU494', key: 'a5-coupe', label: 'A5 Coupé', tried: false,
+    id: 'AU494', ...GLOSSY, key: 'a5-coupe', label: 'A5 Coupé', tried: false,
     sums: {
       MEKKA_COMPASS_AU494: '74a42f2830184af0d497374f100eadf03f47f7d1a438994d24971857c5b5587c',
       OPS_AU494: 'fc461d6d98839de33089682087b363a7ae45d33b40a65fd615469bf44a17696b',
@@ -293,7 +294,7 @@ export const MODELS = {
   },
 
   AU495: {
-    id: 'AU495', key: 'a5-cabrio', label: 'A5 Cabriolet', tried: false,
+    id: 'AU495', ...GLOSSY, key: 'a5-cabrio', label: 'A5 Cabriolet', tried: false,
     sums: {
       MEKKA_COMPASS_AU495: '9cc9fd36f7fdb247953a0c79423e147a8d87485a3385c255be78bd7d7d2aa2b1',
       OPS_AU495: '461707894d0271d987f40eb09b69d0d3f9250c08c1820cb2c572185a82c9fd71',
@@ -337,7 +338,7 @@ export const MODELS = {
   },
 
   AU276: {
-    id: 'AU276', key: 'q2', label: 'Q2', tried: false,
+    id: 'AU276', ...GLOSSY, key: 'q2', label: 'Q2', tried: false,
     sums: {
       MEKKA_COMPASS_AU276: '091bbc6b5f07e59b8cfd09a63188191148dbfabe355b297bc903807c5a9bfa1f',
       OPS_AU276: '72100d3278a129c353fc9ab3225bd78735e05bde6db19593e0c87757bccf4cdf',

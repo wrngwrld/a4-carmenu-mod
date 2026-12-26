@@ -109,7 +109,16 @@ As on a metallic paint there is little base light and much from the lamps, so th
 body texture and in neutral material values, because the headlights share the paint's material: a coloured shine would colour them, too.
 
 Where the reflections are looked up from in drive select (`ReflectionAdjustment_DS`) is zero in the A5 Sportback's file, and in the left-hand drive Q5
-a place that shows hardly any. They get the Coupé's and the right-hand drive Q5's (`driveShine` in `web/js/models.js`).
+a place that shows hardly any. They get the Coupé's and the right-hand drive Q5's (`driveShine` in `web/js/models.js`). On the A4s Audi's place
+draws the light lengthwise and in patches along the doors, so they get one that lays it across bonnet and roof, as on the A5.
+
+On the A4s, the A5s and the Q2 the studio's line of light has one hard edge and fades to the other side (`light: 'across'`), and the main menu's picture reflects
+as strongly as drive select (`menuShine`: the place and that it does). Q5 and Q7 keep the narrow line: with the other one their doors turned grey in the main menu.
+The slider *Reflections* (`shine`) scales what the paint reflects. It is white on every paint, and on black it is all one sees, so very dark paints start at
+35 % (`startShine`).
+
+Audi keeps the colours of most pictures of the car multiplied with the alpha (`multiplied` in `web/js/carpics.js`). Kept in another way, the car's edge
+is a dotted white line in the MMI.
 Drive select's first lamp stands behind the car on the A4s, the Q5 and the Q7, so that the bonnet is in the shade. The A4s get the A5's place, above the
 car (`driveLamp`). On the Q5 and Q7 the MMI places that lamp itself and ignores the file's place, but not its strength: there it is stronger instead. On white, the shade that Audi painted on doors and wings is taken back too (`paintTable`), or it reads as grey.
 
